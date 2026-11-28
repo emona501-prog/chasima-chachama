@@ -261,7 +261,9 @@ public class GuardService extends AccessibilityService {
     private long lastPinLockAt = 0;
 
     private void check(String pkg) {
-        if (Pin.locked(this) && !Rules.isPhone(pkg) && !currentCls.contains("PinLockActivity")) {
+        // 💬 הצ'אט עם אבא תמיד פתוח – גם בנעילה (הסולם נפתח אז במצב "רק צ'אט")
+        boolean chat = pkg.equals(getPackageName()) && (currentCls.contains("SulamActivity") || currentCls.contains("ChatActivity"));
+        if (Pin.locked(this) && !chat && !Rules.isPhone(pkg) && !currentCls.contains("PinLockActivity")) {
             long now = System.currentTimeMillis();
             if (now - lastPinLockAt > 1500) {
                 lastPinLockAt = now;
@@ -274,6 +276,7 @@ public class GuardService extends AccessibilityService {
             JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
             if (lost != null && lost.optBoolean("on", false)) {
                 if (!Trail.on(this)) Trail.start(this, "lost");
+                if (chat) return;
                 showLost();
                 return;
             }

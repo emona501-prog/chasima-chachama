@@ -92,6 +92,7 @@ public class SulamActivity extends Activity {
         setContentView(web);
         live = new java.lang.ref.WeakReference<>(this);
         String view = getIntent() != null ? getIntent().getStringExtra("view") : null;
+        if (lockedNow()) view = "chatonly";
         web.loadUrl("file:///android_asset/sulam/index.html" + (view != null && view.matches("[a-z]+") ? "#" + view : ""));
 
         tts = new TextToSpeech(getApplicationContext(), st -> {
@@ -137,9 +138,22 @@ public class SulamActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         String view = i.getStringExtra("view");
-        if (view != null && view.matches("[a-z]+") && web != null)
-            web.evaluateJavascript("try{introEnd();go('" + view + "')}catch(e){}", null);
+        if (lockedNow()) view = "chatonly";
+        if ("chatonly".equals(view) && web != null) web.evaluateJavascript("try{chatOnly(true)}catch(e){}", null);
+        else if (view != null && view.matches("[a-z]+") && web != null)
+            web.evaluateJavascript("try{chatOnly(false);introEnd();go('" + view + "')}catch(e){}", null);
     }
+
+    /** הנגן נעול (3 קודים שגויים / נעילה מרחוק) – פתוח רק הצ'אט עם אבא */
+    static boolean lockedNow(android.content.Context c) {
+        try {
+            if (Pin.locked(c)) return true;
+            org.json.JSONObject lost = Cfg.cfg(c).optJSONObject("lost");
+            return lost != null && lost.optBoolean("on", false);
+        } catch (Exception e) { return false; }
+    }
+
+    private boolean lockedNow() { return lockedNow(this); }
 
     /** שמירת קובץ שהגיע בצ'אט לתיקיית ההורדות בנגן */
     static String saveDownload(android.content.Context c, String name, String mime, String b64) {
@@ -168,6 +182,7 @@ public class SulamActivity extends Activity {
     protected void onResume() {
         super.onResume();
         live = new java.lang.ref.WeakReference<>(this);
+        if (web != null) { final boolean lk = lockedNow(); web.postDelayed(() -> web.evaluateJavascript("try{chatOnly(" + lk + ")}catch(e){}", null), 300); }
         // חוזרים מברסלב PRO – מבקשים ממנו לשלוח שוב (ואם כבר שלח – הדף יקבל את האחרון)
         String d = Cfg.p(this).getString("bp", "");
         if (!d.isEmpty() && web != null) web.postDelayed(() -> pushBp(d), 400);

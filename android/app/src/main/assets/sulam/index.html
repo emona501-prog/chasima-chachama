@@ -100,6 +100,7 @@ main{padding:12px;max-width:620px;margin:auto}
 .chal .cg.lock{opacity:.55;filter:grayscale(.5)}
 .chal .cg button{flex:none;padding:8px 10px;font-size:13px}
 /* צ'אט עם אבא */
+body.chatonly .chatbar{bottom:env(safe-area-inset-bottom)}body.chatonly .pend{bottom:calc(62px + env(safe-area-inset-bottom))}
 .chat{display:flex;flex-direction:column;gap:8px;padding:6px 0 150px}
 .cm{max-width:80%;padding:9px 12px;border-radius:18px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word;position:relative}
 .cm.k{align-self:flex-start;background:linear-gradient(135deg,#7c3aed,#6366f1);border-bottom-right-radius:5px}
@@ -1756,6 +1757,7 @@ function sparkle(){ const r = $("lad").getBoundingClientRect(); burst(28, ()=>({
 let CUR = "today";
 function go(v){
   CUR = v;
+  if(CHATONLY && v !== "chat") v = "chat";
   if(v !== "chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   ["today","cal","kupa","stats","set","help","box","chat"].forEach(x => $("v-"+x).classList.toggle("hide", x!==v));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v===v));
@@ -1763,7 +1765,15 @@ function go(v){
   if(v!=="chat") scrollTo(0,0); miniScroll();
 }
 function renderAll(){ if(CUR==="today") renderToday(); else go(CUR); renderCoin(); }
-window.onBack = () => { if(!$("intro").classList.contains("hide")){ introEnd(); return true; } if($("modal").innerHTML){ closeModal(); return true; } if(CUR==="help"){ go("set"); return true; } if(CUR==="box"||CUR==="chat"){ go("today"); return true; } if(CUR!=="today"){ go("today"); return true; } if(VIEW!==dk(new Date())){ VIEW=dk(new Date()); renderToday(); return true; } return false; };
+// 🔒 מצב "רק צ'אט": כשהנגן נעול (נעילה מרחוק / 3 קודים שגויים) – אפשר רק לכתוב לאבא
+var CHATONLY = false;
+function chatOnly(on){
+  CHATONLY = !!on;
+  const nv = document.querySelector("nav"); if(nv) nv.classList.toggle("hide", CHATONLY);
+  document.body.classList.toggle("chatonly", CHATONLY);
+  if(CHATONLY){ try{ introEnd(); }catch(e){} if(CUR !== "chat") go("chat"); }
+}
+window.onBack = () => { if(CHATONLY) return false; if(!$("intro").classList.contains("hide")){ introEnd(); return true; } if($("modal").innerHTML){ closeModal(); return true; } if(CUR==="help"){ go("set"); return true; } if(CUR==="box"||CUR==="chat"){ go("today"); return true; } if(CUR!=="today"){ go("today"); return true; } if(VIEW!==dk(new Date())){ VIEW=dk(new Date()); renderToday(); return true; } return false; };
 
 /* ---------- סולם קטן צף ---------- */
 const MR = k => 178 - k*16;   // גובה שלב k בסולם הקטן
@@ -1843,6 +1853,7 @@ function greet(){
 }
 if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal('<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את נחמן המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
 if(location.hash === "#chat"){ setTimeout(()=>go("chat"), 50); }
+if(location.hash === "#chatonly"){ setTimeout(()=>chatOnly(true), 50); }
 else {
   const t = dk(new Date()), m = introMode();
   if(m === "always" || (m === "day" && LS.get("introDay") !== t)){ LS.set("introDay", t); playIntro(0, () => setTimeout(greet, 300)); }

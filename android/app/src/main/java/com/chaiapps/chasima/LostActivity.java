@@ -51,6 +51,10 @@ public class LostActivity extends Activity {
             LinearLayout c = Ui.card(this, l);
             Ui.text(this, c, msg, 20, 0xFFFDE68A, true);
         }
+        Ui.button(this, l, "💬 לכתוב לאבא", Ui.GREEN, v -> {
+            try { startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chatonly")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+        });
         Ui.text(this, l, "חסימה חכמה", 14, 0x99FFFFFF, false).setPadding(0, Ui.dp(this, 30), 0, 0);
     }
 
