@@ -725,19 +725,27 @@ const PRAISE = {
 let VOICES = null;   // הקלטות של אבא: voice/list.json → {small:["a.mp3",...], ...}
 fetch("voice/list.json").then(r=>r.ok?r.json():null).then(j=>{ VOICES=j; }).catch(()=>{});
 let curAudio = null;
-function say(txt, cat){
+// 🎙️ הקלטות של אבא: voice/list.json → {small:[{f:"s01.mp3", t:"כל הכבוד!"}, ...]} – הטקסט על המסך תואם למה שאבא אומר
+function vFile(e){ return typeof e === "string" ? e : e.f; }
+function say(txt, cat, file){
   if(!L.voice) return;
-  if(cat && VOICES && VOICES[cat] && VOICES[cat].length){
-    try{ if(curAudio) curAudio.pause(); curAudio = new Audio("voice/"+rnd(VOICES[cat])); curAudio.play(); return; }catch(e){}
+  if(!file && cat && VOICES && VOICES[cat] && VOICES[cat].length){
+    const m = VOICES[cat].find(e => typeof e === "object" && e.t === txt);
+    file = m ? m.f : (VOICES[cat].some(e => typeof e === "object") ? "" : vFile(rnd(VOICES[cat])));
+  }
+  if(file){
+    try{ if(curAudio) curAudio.pause(); curAudio = new Audio("voice/" + file); curAudio.play(); return; }catch(e){}
   }
   const clean = String(txt).replace(/[^\u0590-\u05FF\s!?,.'"״׳0-9-]/g, " ");
   try{ if(NB) NB.say(clean); else if(window.speechSynthesis){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(clean); u.lang = "he-IL"; speechSynthesis.speak(u); } }catch(e){}
 }
 function praise(cat){
-  const t = rnd(PRAISE[cat] || PRAISE.small);
+  const vs = VOICES && VOICES[cat] && VOICES[cat].length ? VOICES[cat] : null;
+  const ve = vs && L.voice ? rnd(vs) : null;
+  const t = ve && typeof ve === "object" ? ve.t : rnd(PRAISE[cat] || PRAISE.small);
   const b = $("bubble"); b.textContent = t; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
   if($("miniLad").classList.contains("show")){ const m = $("mBub"); m.textContent = t; m.classList.add("show"); clearTimeout(m._t); m._t = setTimeout(()=>m.classList.remove("show"), 2800); }
-  say(t, cat);
+  say(t, cat, ve ? vFile(ve) : "");
 }
 let AC = null;
 function tone(seq){

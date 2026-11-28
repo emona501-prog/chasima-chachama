@@ -799,12 +799,25 @@ async function wakeUp(f, name){
   await fb("PUT", `d/${ID}/wsnd`, {b64, mime: f.type||"audio/mpeg", v});
   patchCfg({wakeRec: v}, "✅ הקלטת ההשכמה נשמרה – בחר \"🎙️ ההקלטה שלי\" בשעון");
 }
+/* 🎤 מיקרופון באפליקציית ההורים: אפליקציה ישנה → עדכון; אין אישור → ישר לחלון האישור / למסך ההרשאות */
+async function getMic(){
+  const A = window.ChasimaApp;
+  if(A && !A.permState){
+    if(confirm("כדי להקליט צריך לעדכן את אפליקציית ההורים (פעם אחת).\nלעדכן עכשיו?")){ try{ A.selfUpdate ? A.selfUpdate(false) : (location.href = "https://github.com/emona501-prog/chasima-chachama/releases/latest/download/chasima-horim.apk"); }catch(e){} }
+    return null;
+  }
+  if(A && A.permState("mic") !== "granted"){
+    toast(A.permState("mic") === "blocked" ? "🔑 פותח את מסך ההרשאות – לאשר מיקרופון" : "🔑 לאשר מיקרופון…");
+    A.askPerm("mic"); return null;
+  }
+  try{ return await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ if(A && A.askPerm){ toast("🔑 פותח את מסך ההרשאות – לאשר מיקרופון"); A.askPerm("mic"); } else toast("🎤 צריך לאשר מיקרופון בדפדפן"); return null; }
+}
 let wkR = null;
 async function wakeRec(){
   if(wkR){ wkR.stop(); return; }
   try{
-    if(window.ChasimaApp && ChasimaApp.permState && ChasimaApp.permState("mic") !== "granted"){ ChasimaApp.askPerm("mic"); return toast("🔑 לאשר מיקרופון ואז ללחוץ שוב"); }
-    const ms = await navigator.mediaDevices.getUserMedia({audio:true}), ch = [];
+    const ms = await getMic(); if(!ms) return; const ch = [];
     wkR = new MediaRecorder(ms);
     wkR.ondataavailable = e => ch.push(e.data);
     wkR.onstop = () => { ms.getTracks().forEach(t => t.stop()); wkR = null; $("wkRecB").textContent = "🎙️ הקלט עכשיו";
@@ -1344,7 +1357,7 @@ let asRec = null;
 async function recAlarm(){
   if(asRec){ asRec.stop(); return; }
   try{
-    const ms = await navigator.mediaDevices.getUserMedia({audio:true});
+    const ms = await getMic(); if(!ms) return;
     const ch = []; asRec = new MediaRecorder(ms);
     asRec.ondataavailable = e => ch.push(e.data);
     asRec.onstop = () => { ms.getTracks().forEach(t => t.stop()); asRec = null; $("recBtn").textContent = "🎙️ הקלט עכשיו";
