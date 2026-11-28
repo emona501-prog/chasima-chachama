@@ -272,6 +272,11 @@ public class MainActivity extends Activity {
             java.util.List<String> need = new java.util.ArrayList<>();
             for (String w : new String[]{android.Manifest.permission.CAMERA, android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.RECORD_AUDIO})
                 if (checkSelfPermission(w) != android.content.pm.PackageManager.PERMISSION_GRANTED) need.add(w);
+            // מה שכבר נחסם "לתמיד" – אין חלון אישור, אז פותחים ישר את מסך ההרשאות (אבא בפנים עם קוד)
+            boolean blocked = false;
+            for (String n : new String[]{"camera", "location", "mic"}) if ("blocked".equals(Perm.state(this, n))) blocked = true;
+            if (blocked) { Perm.openSettings(this, "mic"); return; }
+            for (String w : need) getSharedPreferences("perm", 0).edit().putBoolean(w, true).apply();
             if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 9);
             else if (Build.VERSION.SDK_INT >= 29 && !Loc.bgAllowed(this)) requestPermissions(new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"}, 10);
             else Toast.makeText(this, "כל ההרשאות מאושרות ✅", Toast.LENGTH_SHORT).show();

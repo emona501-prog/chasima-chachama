@@ -165,9 +165,29 @@ window.cxRec = async function(){
   const c = C();
   if(REC) return;
   if(!navigator.mediaDevices || !window.MediaRecorder) return window.toast && toast("ההקלטה לא נתמכת כאן");
+  // 🔑 לפני ההקלטה: אם אין אישור – ישר לחלון האישור / למסך ההרשאות
+  const B = window.ChasimaApp || window.Sulam || null;
+  let pst = "";
+  try{ pst = B && B.permState ? B.permState("mic") : ""; }catch(_){}
+  if(c.me === "p"){
+    if(window.ChasimaApp && !ChasimaApp.permState){
+      if(confirm("כדי לשלוח הודעות קוליות צריך לעדכן את אפליקציית ההורים.\nלעדכן עכשיו?")){ try{ ChasimaApp.selfUpdate ? ChasimaApp.selfUpdate(false) : (location.href = "https://github.com/emona501-prog/chasima-chachama/releases/latest/download/chasima-horim.apk"); }catch(_){} }
+      return;
+    }
+    if(pst && pst !== "granted"){
+      window.onPermMic = (n, s2) => { if(n === "mic" && s2 === "granted"){ window.onPermMic = null; window.toast && toast("✅ המיקרופון מאושר – לוחצים 🎤 ומקליטים"); } };
+      if(window.toast) toast(pst === "blocked" ? "🔑 פותח את מסך ההרשאות – לאשר מיקרופון" : "🔑 לאשר מיקרופון…");
+      return ChasimaApp.askPerm("mic");
+    }
+  }else if(pst === "blocked"){
+    return window.toast && toast("🎤 המיקרופון לא מאושר – אבא צריך לאשר: חסימה חכמה ← קוד ← ✅ לאשר הרשאות");
+  }
   let ms;
   try{ ms = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
-  catch(e){ return window.toast && toast(c.me === "k" ? "🎤 אין אישור למיקרופון – בקש מאבא לאשר" : "🎤 צריך לאשר גישה למיקרופון"); }
+  catch(e){
+    if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); return window.toast && toast("🔑 פותח אישור מיקרופון…"); }
+    return window.toast && toast(c.me === "k" ? "🎤 אין אישור למיקרופון – בקש מאבא לאשר" : "🎤 צריך לאשר גישה למיקרופון בדפדפן");
+  }
   const mt = ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"].find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(_){ return false; } }) || "";
   const mr = new MediaRecorder(ms, mt ? {mimeType: mt, audioBitsPerSecond: 32000} : undefined), ch = [], t0 = Date.now();
   REC = {mr, ms, t0, cancel:false};

@@ -63,8 +63,8 @@ public class MainActivity extends Activity {
                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
                     } else {
-                        pendingMic = r;
-                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 55);
+                        if (Perm.ask(MainActivity.this, "mic", 55)) pendingMic = r;
+                        else r.deny();   // חסום לתמיד → נפתחו ההגדרות
                     }
                 });
             }
@@ -150,6 +150,8 @@ public class MainActivity extends Activity {
         super.onResume();
         // חוזרים לאפליקציה אחרי זמן – טוענים מחדש כדי שהחיבור יהיה טרי
         if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000 && web != null) web.reload();
+        // חזרה מההגדרות – מעדכנים את הדף
+        if (web != null) for (String n : new String[]{"mic", "notif"}) permCb(n);
     }
 
     /** גשר בין האתר לאפליקציה: האתר מודיע לאיזה נגן התחברנו. */
@@ -236,7 +238,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean isApp() {
+        public String permState(String name) { return Perm.state(MainActivity.this, name); }
+
+        @android.webkit.JavascriptInterface
+        public void askPerm(final String name) {
+            runOnUiThread(() -> {
+                int req = "mic".equals(name) ? 56 : "notif".equals(name) ? 57 : 58;
+                if (!Perm.ask(MainActivity.this, name, req)) permCb(name);
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+                public boolean isApp() {
             return true;
         }
     }
@@ -253,5 +266,16 @@ public class MainActivity extends Activity {
             else pendingMic.deny();
             pendingMic = null;
         }
+        String name = req == 55 || req == 56 ? "mic" : req == 57 ? "notif" : req == 58 ? "camera" : null;
+        if (name != null) {
+            Perm.afterResult(this, name);
+            permCb(name);
+        }
     }
+
+    private void permCb(String name) {
+        final String st = Perm.state(this, name);
+        runOnUiThread(() -> { try { web.evaluateJavascript("window.onPerm&&onPerm('" + name + "','" + st + "')", null); } catch (Exception ignored) {} });
+    }
+
 }

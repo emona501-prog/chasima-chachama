@@ -70,8 +70,9 @@ public class SulamActivity extends Activity {
                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
                     } else {
-                        pendingMic = r;
-                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 55);
+                        // אצל הילד אין גישה להגדרות – רק חלון האישור (אם חסום לתמיד, אבא מאשר ממסך ההורה)
+                        if ("ask".equals(Perm.state(SulamActivity.this, "mic"))) { pendingMic = r; Perm.ask(SulamActivity.this, "mic", 55); }
+                        else r.deny();
                     }
                 });
             }
@@ -263,6 +264,10 @@ public class SulamActivity extends Activity {
         public boolean pinOk(String p) {
             return Pin.check(SulamActivity.this, p);
         }
+
+        /** granted / ask / blocked */
+        @JavascriptInterface
+        public String permState(String name) { return Perm.state(SulamActivity.this, name); }
 
         /** 🛡️ דלת סודית: פתיחת חסימה חכמה (גם כשהאייקון מוסתר) – שם עדיין צריך קוד הורה */
         @JavascriptInterface
