@@ -119,6 +119,13 @@ final class Rules {
         JSONObject pass = cfg.optJSONObject("pass");
         if (pass != null && pass.optLong(Cfg.key(pkg), 0) > now) return null;
 
+        // 🎮 מכסת משחקים יומית – רק משחקים, לא נוגע בשום אפליקציה אחרת
+        if (Apps.isGame(c, pkg)) {
+            int gm = Cfg.gameAllowedMin(cfg);
+            if (gm == 0) return "🎮 היום אין משחקים";
+            if (gm > 0 && Cfg.gameSec(c) >= gm * 60) return "🎮 נגמר זמן המשחקים להיום";
+        }
+
         if (rule.equals("always")) return null;
 
         if (mode.equals("lock")) return "הנגן נעול כרגע על ידי אבא";

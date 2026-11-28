@@ -77,6 +77,15 @@ final class Apps {
     /** 🎮 האם זו אפליקציית משחק (לפי הסיווג של אנדרואיד / חנות) */
     static boolean isGame(Context c, String pkg) {
         try {
+            // אבא סימן ידנית משחק / לא משחק
+            org.json.JSONObject ov = Cfg.cfg(c).optJSONObject("gameOv");
+            if (ov != null && ov.has(Cfg.key(pkg))) return ov.optInt(Cfg.key(pkg), 0) == 1;
+        } catch (Exception ignored) {}
+        return isGameRaw(c, pkg);
+    }
+
+    static boolean isGameRaw(Context c, String pkg) {
+        try {
             android.content.pm.ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
             if (android.os.Build.VERSION.SDK_INT >= 26 && ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME) return true;
             return (ai.flags & android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0;
@@ -94,7 +103,7 @@ final class Apps {
                 a.put("p", p);
                 a.put("n", label(c, p));
                 a.put("i", icon(c, p));
-                if (isGame(c, p)) a.put("g", 1);
+                if (isGameRaw(c, p)) a.put("g", 1);
                 all.put(Cfg.key(p), a);
             }
             Fb.put("d/" + id + "/apps", all.toString());

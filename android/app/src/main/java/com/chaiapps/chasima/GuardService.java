@@ -308,6 +308,17 @@ public class GuardService extends AccessibilityService {
             long sec = (now - lastAcct) / 1000;
             if (sec > 0 && sec <= 120) Cfg.addUsed(this, (int) sec);
         }
+        // 🎮 זמן משחקים (נפרד) + אזהרה 5 דקות לפני הסוף
+        if (lastAcct > 0 && on && acctPkg != null && !acctPkg.isEmpty() && launchable.contains(acctPkg) && Apps.isGame(this, acctPkg)) {
+            long sec = (now - lastAcct) / 1000;
+            if (sec > 0 && sec <= 120) {
+                int before = Cfg.gameSec(this);
+                Cfg.addGame(this, (int) sec);
+                int gm = Cfg.gameAllowedMin(Cfg.cfg(this));
+                if (gm > 5 && before < (gm - 5) * 60 && Cfg.gameSec(this) >= (gm - 5) * 60)
+                    Notify.sulam(this, 1201, "🎮 נשארו 5 דקות משחק", "עוד 5 דקות נגמר זמן המשחקים להיום – תסיים בנחת 😊");
+            }
+        }
         lastAcct = now;
         acctPkg = on ? current : "";
     }
@@ -827,6 +838,7 @@ public class GuardService extends AccessibilityService {
                 st.put("bat", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
                 st.put("v", BuildConfig.VERSION_NAME);
                 st.put("used", Cfg.usedSec(this) / 60);
+                st.put("gameUsed", Cfg.gameSec(this) / 60);
                 st.put("cfgAt", Cfg.p(this).getLong("cfgAt", 0));
                 JSONObject rl = Cfg.cfg(this).optJSONObject("rules");
                 st.put("rules", rl == null ? 0 : rl.length());

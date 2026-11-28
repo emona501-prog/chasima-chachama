@@ -151,6 +151,27 @@ final class Cfg {
         p(c).edit().putString("useDay", today()).putInt("useSec", cur + sec).apply();
     }
 
+    /** 🎮 זמן משחקים היום (שניות) */
+    static int gameSec(Context c) {
+        SharedPreferences sp = p(c);
+        return today().equals(sp.getString("gameDay", "")) ? sp.getInt("gameSec", 0) : 0;
+    }
+
+    static void addGame(Context c, int sec) {
+        int cur = gameSec(c);
+        p(c).edit().putString("gameDay", today()).putInt("gameSec", cur + sec).apply();
+    }
+
+    /** כמה דקות משחק מותר היום (‎-1 = בלי הגבלה) */
+    static int gameAllowedMin(JSONObject cfg) {
+        if (!cfg.has("gameMin") || cfg.isNull("gameMin")) return -1;
+        int m = cfg.optInt("gameMin", -1);
+        if (m < 0) return -1;
+        JSONObject b = cfg.optJSONObject("gameBonus");
+        if (b != null && today().equals(b.optString("d", ""))) m += b.optInt("m", 0);
+        return m;
+    }
+
     /** במסד הנתונים אסור נקודה במפתח – מחליפים בפסיק. */
     static String key(String pkg) {
         return pkg.replace('.', ',');

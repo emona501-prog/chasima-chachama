@@ -134,6 +134,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <div id="t-home">
       <div class="card"><button class="y" style="width:100%" onclick="diag()">🩺 בדיקת חיבור</button><div id="diagOut" class="muted" style="margin-top:10px;line-height:1.8"></div></div>
       <div id="selfUpdBar" class="alert hide" style="background:rgba(59,130,246,.25);border-color:#3b82f6">📱 יש גרסה חדשה לאפליקציה שלך <button class="sm" style="margin-top:6px;width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו (בלי לצאת)</button><div id="selfUpdMsg2" class="muted"></div></div><div id="netErr" class="alert hide"></div><div class="card" id="liveCard"></div><div id="permBar" class="alert hide" style="background:rgba(245,158,11,.22);border-color:#f59e0b"></div><div id="alerts"></div>
+      <div class="card" id="gameCard"></div>
       <div class="card" id="pauseCard">
         <button id="pauseBtn" style="width:100%;font-size:18px;padding:14px" onclick="togglePause()">⏸️ השהה את כל ההגנה</button>
         <p class="muted" style="text-align:center;margin-top:8px">כשההגנה מושהית, הכל פתוח לילד עד שתפעיל שוב</p>
@@ -673,6 +674,7 @@ async function pollAll(force){
 /* ---------- תצוגה ---------- */
 function render(node){
   if(node==="cfg"||node==="st") renderWake();
+  if(node==="cfg"||node==="st"||node==="apps") renderGame();
   if(node==="cfg"){ renderMode(); renderApps(); renderTime(); renderSettings(); renderReqs(); renderSecure(); renderSites(); renderSiteReqs(); }
   if(node==="sitereq") renderSiteReqs();
   if(node==="loc") renderSecure();
@@ -812,6 +814,32 @@ async function wakeRec(){
   }catch(e){ toast("אין גישה למיקרופון – בחר קובץ 📁"); }
 }
 
+/* 🎮 מכסת משחקים יומית – רק משחקים */
+const GM_OPTS = [[0,"🚫 אין היום"],[30,"30 ד׳"],[60,"שעה"],[90,"שעה וחצי"],[120,"שעתיים"],[180,"3 שעות"],[-1,"∞ בלי הגבלה"]];
+function gameMinNow(){ const c = S.cfg||{}; return c.gameMin == null ? -1 : c.gameMin; }
+function gameBonusToday(){ const b = (S.cfg||{}).gameBonus; return b && b.d === todayStr() ? (b.m||0) : 0; }
+function renderGame(){
+  const el = $("gameCard"); if(!el) return;
+  const gm = gameMinNow(), st = S.st||{}, used = st.day === todayStr() ? (st.gameUsed||0) : 0, bon = gameBonusToday();
+  const tot = gm < 0 ? -1 : gm + bon, left = tot < 0 ? null : Math.max(0, tot - used);
+  const nGames = Object.keys(S.apps||{}).filter(isGameK).length;
+  el.innerHTML = `<h2>🎮 זמן משחקים ביום</h2>
+    <p class="muted" style="margin-top:-4px">רק משחקים (${nGames} בנגן) – ברסלב PRO, שירים, מצלמה, הסולם וכל השאר לא מושפעים</p>
+    <div style="font-size:16px;margin:6px 0">${tot < 0 ? "∞ בלי הגבלה" : tot === 0 ? "🚫 היום אין משחקים" : `שיחק היום <b>${fmtMin(used)}</b> מתוך <b>${fmtMin(tot)}</b>${bon?` (כולל בונוס ${bon} ד׳)`:""} · ${left ? "נשארו " + fmtMin(left) : "<b style='color:#fca5a5'>נגמר ⏱️</b>"}`}</div>
+    ${tot > 0 ? `<div class="bar"><i class="${used>=tot?"over":""}" style="width:${Math.min(100, Math.round(used/tot*100))}%"></i></div>` : ""}
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${GM_OPTS.map(([m,l]) => `<button class="sm ${gm===m?"y":"ghost"}" style="flex:1 1 30%" onclick="setGameMin(${m})">${l}</button>`).join("")}</div>
+    ${gm >= 0 ? `<button class="g sm" style="width:100%;margin-top:6px" onclick="gameBonus(15)">🎁 +15 דקות משחק רק להיום</button>` : ""}
+    <p class="muted" style="margin-top:6px;font-size:12px">משחק שלא זוהה? בלשונית אפליקציות לוחצים על 🎮 ליד האפליקציה כדי לסמן/לבטל.</p>`;
+}
+function setGameMin(m){ patchCfg({gameMin: m < 0 ? null : m}, m < 0 ? "∞ משחקים בלי הגבלה" : m === 0 ? "🚫 היום אין משחקים" : "🎮 זמן משחקים: " + fmtMin(m) + " ביום"); }
+function gameBonus(m){ patchCfg({gameBonus: {d: todayStr(), m: gameBonusToday() + m}}, "🎁 נוספו " + m + " דקות משחק להיום"); }
+function isGameK(k){ const ov = ((S.cfg||{}).gameOv||{})[k]; return ov != null ? ov === 1 : !!((S.apps||{})[k]||{}).g; }
+async function toggleGame(k){
+  const nv = isGameK(k) ? 0 : 1;
+  S.cfg.gameOv = Object.assign({}, S.cfg.gameOv, {[k]: nv}); renderApps(); renderGame();
+  try{ await fb("PATCH", `d/${ID}/cfg/gameOv`, {[k]: nv}); toast(nv ? "🎮 סומן כמשחק" : "✅ סומן כלא-משחק"); }catch(e){ toast("❌ " + e.message); }
+}
+
 function curMode(){
   const c=S.cfg||{}; let m=c.mode||"normal";
   if(m!=="normal" && c.until>0 && c.until<Date.now()) m="normal";
@@ -949,7 +977,7 @@ function renderApps(){
              .sort((a,b)=>(a.r==="pending"?0:1)-(b.r==="pending"?0:1) || a.n.localeCompare(b.n,"he"));
   $("appList").innerHTML = list.length ? list.map(a=>`
     <div class="app">${appIcon(a.k)}
-      <div class="n"><b>${(apps[a.k]||{}).g?"🎮 ":""}${esc(a.n)}</b>${a.r==="pending"?'<span class="muted">⏳ ממתין לאישור (חסום)</span>':""}${a.u?'<span class="muted">🧰 כלי בסיסי – פתוח תמיד</span>':""}</div>
+      <div class="n"><b><span onclick="toggleGame('${a.k}')" title="לסמן משחק" style="cursor:pointer;${isGameK(a.k)?"":"opacity:.25;filter:grayscale(1)"}">🎮</span> ${esc(a.n)}</b>${a.r==="pending"?'<span class="muted">⏳ ממתין לאישור (חסום)</span>':""}${a.u?'<span class="muted">🧰 כלי בסיסי – פתוח תמיד</span>':""}</div>
       <div class="seg">
         <span class="block ${a.r==="block"?"on":""}" onclick="setRule('${a.k}','block')">חסום</span>
         <span class="allow ${a.r==="allow"?"on":""}" onclick="setRule('${a.k}','allow')">מותר</span>
