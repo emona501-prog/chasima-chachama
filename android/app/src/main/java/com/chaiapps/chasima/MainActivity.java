@@ -267,10 +267,10 @@ public class MainActivity extends Activity {
         Ui.text(this, lc, (Loc.enabled(this) ? "✅" : "❌") + " מיקום דולק בנגן   " + (Loc.allowed(this) ? "✅" : "❌") + " הרשאת מיקום   "
                 + (Loc.bgAllowed(this) ? "✅" : "❌") + " מיקום גם ברקע   "
                 + (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED ? "✅" : "❌") + " מצלמה", 14, 0xCCFFFFFF, false);
-        Ui.button(this, lc, "✅ לאשר הרשאות (מיקום + מצלמה)", Ui.GREEN, v -> {
+        Ui.button(this, lc, "✅ לאשר הרשאות (מיקום + מצלמה + מיקרופון)", Ui.GREEN, v -> {
             Cfg.setLocalSettingsUntil(this, System.currentTimeMillis() + 5 * 60000L);
             java.util.List<String> need = new java.util.ArrayList<>();
-            for (String w : new String[]{android.Manifest.permission.CAMERA, android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION})
+            for (String w : new String[]{android.Manifest.permission.CAMERA, android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.RECORD_AUDIO})
                 if (checkSelfPermission(w) != android.content.pm.PackageManager.PERMISSION_GRANTED) need.add(w);
             if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 9);
             else if (Build.VERSION.SDK_INT >= 29 && !Loc.bgAllowed(this)) requestPermissions(new String[]{"android.permission.ACCESS_BACKGROUND_LOCATION"}, 10);

@@ -76,6 +76,9 @@ final class Rules {
         // מחיקת אפליקציות – מותרת תמיד (את חסימה חכמה מגן "מנהל המכשיר")
         if (isInstaller(pkg) && cls != null && cls.toLowerCase(java.util.Locale.US).contains("uninstall")) return null;
 
+        // חלון "לאשר הרשאה?" (מיקרופון לצ'אט וכו') – מותר
+        if (isInstaller(pkg) && cls != null && cls.toLowerCase(java.util.Locale.US).contains("grantpermission")) return null;
+
         // בלוטות' בהגדרות – תמיד מותר
         if (pkg.equals(SETTINGS) && cls != null && cls.endsWith("|bt")) return null;
 

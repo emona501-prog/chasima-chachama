@@ -207,7 +207,7 @@ public class AlertService extends Service {
         p().edit().putString("chatSeen", k).apply();
         if (last.isEmpty()) return;
         if (!"k".equals(m.optString("from"))) return;
-        show("💬 הודעה מ" + kid(), m.optString("txt", ""), "chat");
+        show("💬 הודעה מ" + kid(), (m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")), "chat");
     }
 
     // ---------- אזהרות ----------

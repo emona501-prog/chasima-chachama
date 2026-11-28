@@ -63,6 +63,19 @@ public class SulamActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
+            public void onPermissionRequest(android.webkit.PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean audio = java.util.Arrays.asList(r.getResources()).contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    if (!audio) { r.deny(); return; }
+                    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        pendingMic = r;
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 55);
+                    }
+                });
+            }
+            @Override
             public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams fp) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
@@ -299,6 +312,20 @@ public class SulamActivity extends Activity {
                 final String js = "window.__scb&&__scb(" + JSONObject.quote(cbId) + "," + ok + "," + JSONObject.quote(res == null ? "" : res) + ")";
                 runOnUiThread(() -> { try { web.evaluateJavascript(js, null); } catch (Exception ignored) {} });
             }).start();
+        }
+    }
+
+    /** 🎤 הקלטה קולית בצ'אט – ממתין לאישור מיקרופון */
+    private android.webkit.PermissionRequest pendingMic;
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == 55 && pendingMic != null) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                pendingMic.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else pendingMic.deny();
+            pendingMic = null;
         }
     }
 }

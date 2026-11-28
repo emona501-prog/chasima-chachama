@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>הסולם שלי</title>
 <script src="hb.js"></script>
+<script src="chatx.js"></script>
 <style>
 :root{--bg1:#1a1046;--bg2:#3b1d8f;--bg3:#0b5f8a;--card:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.68);
 --gold:#fbbf24;--gold2:#f59e0b;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;--pink:#f472b6;--purple:#a78bfa}
@@ -388,7 +389,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   <div class="chat" id="chatList"></div>
 </main>
 <div class="pend hide" id="chatPend"></div>
-<div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea><button class="g" onclick="chatSend()">➤</button></div>
+<div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';cxSync()"></textarea><button class="g hide" id="chatSendB" onclick="chatSend()">➤</button><button class="g cxmic" id="chatMicB" onclick="cxRec()" title="הודעה קולית">🎤</button></div>
 <input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
 </div>
 <div id="v-box" class="hide"><main>
@@ -1436,9 +1437,12 @@ async function chatLoad(scroll){
   clearTimeout(chatT);
   try{
     const r = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=80") || {};
-    const changed = JSON.stringify(Object.keys(r)) !== JSON.stringify(Object.keys(CHAT));
+    const sn = await fbD("GET", "chatSeen").catch(()=>null) || {};
+    const isNew = JSON.stringify(Object.keys(r)) !== JSON.stringify(Object.keys(CHAT));
+    const changed = isNew || JSON.stringify(r) !== JSON.stringify(CHAT) || sn.p !== SEEN.p;
+    SEEN = Object.assign(SEEN, {p: sn.p || ""}); if(!SEEN.k) SEEN.k = sn.k || "";
     CHAT = r; LS.set("chatCache", JSON.stringify(r));
-    if(changed || scroll) renderChat(scroll || changed);
+    if(changed || scroll) renderChat(scroll || isNew);
   }catch(e){ if(!Object.keys(CHAT).length){ try{ CHAT = JSON.parse(LS.get("chatCache")||"{}"); }catch(x){} renderChat(true); } }
   if(CUR === "chat"){ LS.set("chatRead", Object.keys(CHAT).sort().at(-1) || ""); chatBadge(); chatT = setTimeout(()=>chatLoad(false), 4000); }
 }
@@ -1446,14 +1450,24 @@ function chatBadge(){
   const r = LS.get("chatRead") || "", n = Object.keys(CHAT).filter(k => k > r && (CHAT[k]||{}).from === "p").length;
   $("chatBd").textContent = n; $("chatBd").classList.toggle("hide", !n);
 }
+// 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות, ✓✓
+var SEEN = {};   // עד איזו הודעה כל צד קרא
+window.CX = {
+  me: "k", cls: "cm", mineStart: true, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
+  names: {k: "נחמן", p: "אבא"}, av: {k: "img/av_kid.png", p: "img/av_dad.png"},
+  msgs: () => CHAT, req: (m, rel, b) => fbD(m, rel, b), hasPend: () => !!PEND,
+  barBottom: () => 128, rerender: () => renderChat(false),
+  sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"})
+};
 function renderChat(scroll){
-  const ks = Object.keys(CHAT).sort();
-  $("chatList").innerHTML = ks.length ? ks.map(k => {
-    const m = CHAT[k] || {}, mine = m.from !== "p";
-    const t = m.t ? new Date(m.t).toLocaleString("he-IL",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"numeric"}) : "";
-    return `<div class="cm ${mine?"k":"p"}">${m.f ? fileHtml(m.f) : ""}${m.txt ? esc(m.txt) : ""}<small>${mine?"אני":"אבא"} · ${t}</small></div>`;
-  }).join("") : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא!</p>`;
-  if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60);
+  const ks = Object.keys(CHAT).sort(), seenP = SEEN.p || "";
+  const y = scrollY;
+  $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP)).join("")
+    : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
+  if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60); else scrollTo(0, y);
+  // ✓✓ – מסמנים לאבא שקראתי
+  const lastP = ks.filter(k => (CHAT[k]||{}).from === "p").at(-1) || "";
+  if(CUR === "chat" && lastP && lastP > (SEEN.k || "")){ SEEN.k = lastP; fbD("PUT", "chatSeen/k", lastP).catch(()=>{}); }
 }
 function fileHtml(f){
   const k = esc(f.k), m = f.m || "";
@@ -1502,21 +1516,25 @@ async function chatAttach(inp){
   const box = $("chatPend"), t = f.type || "", isImg = t.startsWith("image/");
   const ic = t.startsWith("audio/") ? "🎵" : t.startsWith("video/") ? "🎬" : t.includes("pdf") ? "📄" : "📎";
   box.innerHTML = `${isImg ? `<img src="${URL.createObjectURL(f)}">` : `<div class="pi">${ic}</div>`}<div class="pn"><b>${esc(f.name || "קובץ")}</b><span style="opacity:.75">${fsize(f.size)} · אפשר לכתוב גם מילים</span></div><button class="go" onclick="chatSend()">שלח ➤</button><button class="x" onclick="chatUnpick()">✕</button>`;
-  box.classList.remove("hide");
+  box.classList.remove("hide"); cxSync();
 }
-function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; }
-async function chatSendFile(f){
+function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; cxSync(); }
+async function chatSendFile(f, ex){
+  ex = ex || {};
   try{
-    upl("⏳ מכין…");
-    let url = await readUrl(f), mime = f.type || "application/octet-stream", name = f.name || "file", th = "";
+    upl(ex.v ? "🎤 שולח…" : "⏳ מכין…");
+    let url = await readUrl(f), mime = (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
     if(mime.startsWith("image/") && !mime.includes("gif")){ const big = await shrink(url, 1600, .82); if(big){ url = big; mime = "image/jpeg"; name = name.replace(/\.\w+$/, "") + ".jpg"; } th = await shrink(url, 320, .6) || ""; }
     const b64 = url.split(",")[1] || "", n = Math.ceil(b64.length / CHUNK), k = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
     const size = Math.round(b64.length * 3 / 4);
-    await fbD("PUT", "files/"+k, {n: name, m: mime, z: size, c: n, t: Date.now(), from: "k"});
+    await fbD("PUT", "files/"+k, Object.assign({n: name, m: mime, z: size, c: n, t: Date.now(), from: "k"}, ex.v ? {v: 1, d: ex.d} : {}));
     for(let i=0;i<n;i++){ await fbD("PUT", `fc/${k}/${i}`, b64.slice(i*CHUNK, (i+1)*CHUNK)); upl(`📤 שולח… ${Math.round((i+1)/n*100)}%`); }
-    const cap = $("chatIn").value.trim(); $("chatIn").value = ""; $("chatIn").style.height = "auto";
-    await fbD("POST", "chat", {from: "k", txt: cap, f: {k, n: name, m: mime, z: size, th}, t: {".sv": "timestamp"}});
-    upl(""); toast("✅ נשלח לאבא"); chatLoad(true); autoClean();
+    let cap = "";
+    if(!ex.v){ cap = $("chatIn").value.trim(); $("chatIn").value = ""; $("chatIn").style.height = "auto"; }
+    const msg = {from: "k", txt: cap, f: Object.assign({k, n: name, m: mime, z: size, th}, ex.v ? {v: 1, d: ex.d} : {}), t: {".sv": "timestamp"}};
+    const re = cxTakeRe(); if(re) msg.re = re;
+    await fbD("POST", "chat", msg);
+    upl(""); toast(ex.v ? "🎤 ההודעה הקולית נשלחה לאבא" : "✅ נשלח לאבא"); chatLoad(true); autoClean(); cxSync();
   }catch(e){ upl(""); toast("❌ השליחה נכשלה – בדוק אינטרנט"); }
 }
 // 🧹 ניקוי אוטומטי: כשהאחסון מגיע ל-80% מהגבול שאבא קבע – מוחקים את הקבצים הישנים ביותר עד 60%
@@ -1537,8 +1555,10 @@ async function chatSend(){
   if(PEND){ const f = PEND; chatUnpick(); return chatSendFile(f); }
   const t = $("chatIn").value.trim(); if(!t) return;
   $("chatIn").value = ""; $("chatIn").style.height = "auto";
-  try{ await fbD("POST", "chat", {from: "k", txt: t, t: {".sv": "timestamp"}}); chatLoad(true); }
-  catch(e){ $("chatIn").value = t; toast("❌ לא נשלח – אין אינטרנט"); }
+  const msg = {from: "k", txt: t, t: {".sv": "timestamp"}}, re = cxTakeRe(); if(re) msg.re = re;
+  cxSync();
+  try{ await fbD("POST", "chat", msg); chatLoad(true); }
+  catch(e){ $("chatIn").value = t; cxSync(); toast("❌ לא נשלח – אין אינטרנט"); }
 }
 
 
@@ -1736,6 +1756,7 @@ function sparkle(){ const r = $("lad").getBoundingClientRect(); burst(28, ()=>({
 let CUR = "today";
 function go(v){
   CUR = v;
+  if(v !== "chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   ["today","cal","kupa","stats","set","help","box","chat"].forEach(x => $("v-"+x).classList.toggle("hide", x!==v));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v===v));
   if(v==="today") renderToday(); if(v==="cal") renderCal(); if(v==="kupa") renderKupa(); if(v==="stats") renderStats(); if(v==="set") renderSet(); if(v==="help") renderHelp(); if(v==="box") renderBox(); if(v==="chat"){ chatLoad(true); }

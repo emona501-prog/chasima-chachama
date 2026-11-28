@@ -627,7 +627,7 @@ public class GuardService extends AccessibilityService {
         Cfg.p(this).edit().putString("chatSeen", key).apply();
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
         if (!"p".equals(m.optString("from"))) return;
-        Notify.chat(this, m.optString("txt", ""));
+        Notify.chat(this, (m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
         // פותחים את מסך ההודעות מיד, כדי שהילד יראה גם אם ההתראות כבויות
         main.post(() -> {
             try {
