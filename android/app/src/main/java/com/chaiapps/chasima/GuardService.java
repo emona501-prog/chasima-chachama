@@ -77,7 +77,8 @@ public class GuardService extends AccessibilityService {
             maybeAutoUpdate();
             Outbox.flush(GuardService.this, false);
             Trail.tick(GuardService.this);
-            if (System.currentTimeMillis() - lastBeat > 45000) beat();
+            sessScreen();
+            if (System.currentTimeMillis() - lastBeat > 45000 || (!current.equals(beatPkg) && System.currentTimeMillis() - lastBeat > 2500)) beat();
             main.postDelayed(this, 6000);
         }
     };
@@ -124,6 +125,7 @@ public class GuardService extends AccessibilityService {
             if (!isHome(pkg)) return;
         }
         boolean changed = !pkg.equals(current);
+        if (changed) sessSwitch(pkg);
         account();
         current = pkg;
         currentCls = e.getClassName() == null ? "" : e.getClassName().toString();
@@ -740,15 +742,54 @@ public class GuardService extends AccessibilityService {
     }
 
     /** דיווח להורה: הנגן מחובר, מה פתוח עכשיו, סוללה. */
+    // 👀 מה נחמן עושה עכשיו + יומן שימוש לאבא
+    private volatile String beatPkg = "", sessPkg = "";
+    private volatile long sessStart = 0;
+
+    private boolean screenOn() {
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm != null && pm.isInteractive();
+    }
+
+    private void sessSwitch(String pkg) {
+        long now = System.currentTimeMillis();
+        sessEnd(now);
+        if (pkg != null && launchable.contains(pkg) && !isHome(pkg) && screenOn()) { sessPkg = pkg; sessStart = now; }
+    }
+
+    /** המסך כבה – סוגרים את הסשן; נדלק – פותחים מחדש */
+    private void sessScreen() {
+        boolean on = screenOn();
+        if (!on && !sessPkg.isEmpty()) sessEnd(System.currentTimeMillis());
+        else if (on && sessPkg.isEmpty() && launchable.contains(current) && !isHome(current)) { sessPkg = current; sessStart = System.currentTimeMillis(); }
+    }
+
+    private void sessEnd(long now) {
+        final String p = sessPkg; final long s0 = sessStart;
+        sessPkg = ""; sessStart = 0;
+        if (p.isEmpty() || now - s0 < 15000) return;
+        io.execute(() -> {
+            try {
+                JSONObject a = new JSONObject().put("p", p).put("n", Apps.label(this, p)).put("s", s0).put("e", now);
+                if (Apps.isGame(this, p)) a.put("g", 1);
+                Fb.post("d/" + Cfg.deviceId(this) + "/act/" + Cfg.today(), a.toString());
+            } catch (Exception ignored) {}
+        });
+    }
+
     private void beat() {
         lastBeat = System.currentTimeMillis();
         final String pkg = current;
+        beatPkg = pkg;
         io.execute(() -> {
             try {
                 JSONObject st = new JSONObject();
                 st.put("seen", new JSONObject().put(".sv", "timestamp"));
                 st.put("app", pkg);
                 st.put("an", pkg.isEmpty() ? "" : Apps.label(this, pkg));
+                st.put("since", sessPkg.equals(pkg) ? sessStart : 0);
+                st.put("scr", screenOn());
+                st.put("game", !pkg.isEmpty() && Apps.isGame(this, pkg));
                 st.put("guard", true);
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
                 st.put("admin", dpm.isAdminActive(AdminReceiver.name(this)));

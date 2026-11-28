@@ -133,7 +133,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <!-- בית -->
     <div id="t-home">
       <div class="card"><button class="y" style="width:100%" onclick="diag()">🩺 בדיקת חיבור</button><div id="diagOut" class="muted" style="margin-top:10px;line-height:1.8"></div></div>
-      <div id="selfUpdBar" class="alert hide" style="background:rgba(59,130,246,.25);border-color:#3b82f6">📱 יש גרסה חדשה לאפליקציה שלך <button class="sm" style="margin-top:6px;width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו (בלי לצאת)</button><div id="selfUpdMsg2" class="muted"></div></div><div id="netErr" class="alert hide"></div><div id="permBar" class="alert hide" style="background:rgba(245,158,11,.22);border-color:#f59e0b"></div><div id="alerts"></div>
+      <div id="selfUpdBar" class="alert hide" style="background:rgba(59,130,246,.25);border-color:#3b82f6">📱 יש גרסה חדשה לאפליקציה שלך <button class="sm" style="margin-top:6px;width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו (בלי לצאת)</button><div id="selfUpdMsg2" class="muted"></div></div><div id="netErr" class="alert hide"></div><div class="card" id="liveCard"></div><div id="permBar" class="alert hide" style="background:rgba(245,158,11,.22);border-color:#f59e0b"></div><div id="alerts"></div>
       <div class="card" id="pauseCard">
         <button id="pauseBtn" style="width:100%;font-size:18px;padding:14px" onclick="togglePause()">⏸️ השהה את כל ההגנה</button>
         <p class="muted" style="text-align:center;margin-top:8px">כשההגנה מושהית, הכל פתוח לילד עד שתפעיל שוב</p>
@@ -176,6 +176,11 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       <div class="card">
         <h2>🌐 בקשות אתרים <span id="sreqCount" class="badge hide"></span></h2>
         <div id="sreqs"></div>
+      </div>
+      <div class="card">
+        <h2>📊 מה נחמן עשה היום</h2>
+        <div id="actTot"></div>
+        <div id="actLog" style="max-height:260px;overflow:auto;font-size:13px;margin-top:8px"></div>
       </div>
       <div class="card">
         <h2>📱 הנגן</h2>
@@ -637,6 +642,7 @@ async function pollAll(force){
       S[n] = v || {}; render(n);
     }
   }catch(e){}
+  try{ if(pollN % 4 === 1 && ID){ const day = (S.st||{}).day || new Date().toLocaleDateString("en-CA"); S.act = await fb("GET", `d/${ID}/act/${day}`) || {}; renderAct(); } }catch(e){}
   polling=false;
   fsPoll(false);
   const onSul = !$("t-sulam").classList.contains("hide");
@@ -654,6 +660,7 @@ function render(node){
   if(node==="st"){ renderUsage(); renderSecure(); renderAlarmSnd(); }
   if(node==="cfg") renderAlarmSnd();
   if(node==="st"||node==="info") renderStatus();
+  if(node==="st"||node==="apps") renderLive();
   if(node==="req") renderReqs();
   if(node==="apps"){ renderApps(); renderReqs(); }
 }
@@ -685,6 +692,40 @@ function renderStatus(){
     <div>🔋 סוללה: ${st.bat!=null? st.bat+"%":"—"} · עדכון אחרון: ${ago(st.seen)}</div>
     <div>📱 ${esc(info.model||"")} · אנדרואיד ${esc(info.android||"")} · גרסה ${esc(st.v||"")}</div>`;
 }
+/* 👀 מה נחמן עושה עכשיו */
+const pkgKey = p => String(p||"").replace(/\./g, ",");
+function durTxt(ms){ const m = Math.max(0, Math.round(ms/60000)); return m < 1 ? "פחות מדקה" : m < 60 ? m + " דק׳" : Math.floor(m/60) + " ש׳ " + (m%60 ? m%60 + " דק׳" : ""); }
+function renderLive(){
+  const st = S.st||{}, el = $("liveCard"); if(!el) return;
+  const on = st.seen && Date.now()-st.seen < 3*60000 && st.guard!==false, name = (S.cfg||{}).name || "נחמן";
+  const k = pkgKey(st.app), mine = st.app && st.app.startsWith("com.chaiapps.chasima");
+  let body;
+  if(!on) body = `<div class="muted">🔴 הנגן לא מחובר עכשיו · נראה לאחרונה ${ago(st.seen)}</div>`;
+  else if(st.scr === false) body = `<div style="font-size:17px">😴 המסך של הנגן כבוי</div>`;
+  else if(!st.app || !st.an || /launcher|home/i.test(st.app)) body = `<div style="font-size:17px">🏠 במסך הבית</div>`;
+  else body = `<div class="app" style="border:0;padding:0">${appIcon(k)}<div class="n"><b style="font-size:18px">${st.game?"🎮 ":""}${esc(st.an)}</b>
+      <span class="muted">${st.since ? "כבר " + durTxt(Date.now() - st.since) : "עכשיו"}${st.game ? " · משחק" : ""}</span></div>
+      ${mine ? "" : `<button class="r sm" style="flex:none" onclick="liveBlock('${k}', '${esc(st.an).replace(/'/g,"")}')">🚫 חסום</button>`}</div>`;
+  el.innerHTML = `<h2 style="margin-bottom:8px">👀 ${esc(name)} עכשיו ${on ? '<span class="pill on" style="font-size:11px">חי</span>' : ""}</h2>${body}`;
+}
+async function liveBlock(k, n){
+  if(!confirm(`לחסום את "${n}"?\nהמשחק/האפליקציה ייסגרו מיד בנגן.`)) return;
+  await setRule(k, "block"); toast("🚫 " + n + " נחסם");
+}
+function renderAct(){
+  const A = Object.values(S.act||{}).filter(a => a && a.s).sort((a,b) => b.s - a.s);
+  if(!$("actLog")) return;
+  if(!A.length){ $("actTot").innerHTML = `<p class="muted">עוד אין שימוש היום (נרשם מכל אפליקציה שפתוחה יותר מ-15 שניות)</p>`; $("actLog").innerHTML = ""; return; }
+  const tot = {}; A.forEach(a => { const t = tot[a.p] = tot[a.p] || {n: a.n, g: a.g, ms: 0}; t.ms += a.e - a.s; });
+  const tl = Object.entries(tot).sort((a,b) => b[1].ms - a[1].ms), mx = tl[0][1].ms || 1;
+  $("actTot").innerHTML = tl.slice(0, 8).map(([p, t]) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0">${appIcon(pkgKey(p)).replace('<img','<img style="width:28px;height:28px"').replace('class="ph"','class="ph" style="width:28px;height:28px"')}
+      <div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${t.g?"🎮 ":""}${esc(t.n)}</b><span class="muted">${durTxt(t.ms)}</span></div>
+      <div class="bar" style="margin:3px 0 0;height:8px"><i style="width:${Math.round(t.ms/mx*100)}%;background:${t.g?"var(--red)":"var(--green)"}"></i></div></div></div>`).join("");
+  const hm = t => new Date(t).toLocaleTimeString("he-IL", {hour:"2-digit", minute:"2-digit"});
+  $("actLog").innerHTML = `<div class="muted" style="margin-bottom:4px">⏱️ לפי שעות:</div>` + A.map(a => `<div style="padding:3px 0;border-bottom:1px solid var(--line)">${hm(a.s)}–${hm(a.e)} · ${a.g?"🎮 ":""}<b>${esc(a.n)}</b> <span class="muted">(${durTxt(a.e - a.s)})</span></div>`).join("");
+}
+setInterval(() => { if(!document.hidden) renderLive(); }, 30000);
+
 function curMode(){
   const c=S.cfg||{}; let m=c.mode||"normal";
   if(m!=="normal" && c.until>0 && c.until<Date.now()) m="normal";
