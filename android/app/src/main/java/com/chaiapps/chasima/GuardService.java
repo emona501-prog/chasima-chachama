@@ -705,10 +705,38 @@ public class GuardService extends AccessibilityService {
             if (!old.equals(json)) recheck();
             applyIcon();
             syncAlarmSound();
+            syncWake();
             handleCmds();
         } catch (Exception ex) {
             Cfg.p(this).edit().putString("cfgErr", String.valueOf(ex.getMessage())).apply();
         }
+    }
+
+    /** ⏰ שעון מעורר: מתזמנים מחדש כשאבא משנה, ומורידים את הקלטת ההשכמה */
+    private String wakeSig = null;
+    private void syncWake() {
+        try {
+            JSONObject cfg = Cfg.cfg(this);
+            String sig = String.valueOf(cfg.opt("wake")) + "|" + cfg.opt("wakeSkip");
+            if (!sig.equals(wakeSig)) {
+                wakeSig = sig;
+                Wake.schedule(this);
+                long nx = Cfg.p(this).getLong("wakeNext", 0);
+                Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("wakeNext", nx).toString());
+            }
+            long v = cfg.optLong("wakeRec", 0);
+            if (v != 0 && v != Cfg.p(this).getLong("wakeRecV", 0)) {
+                JSONObject o = new JSONObject(Fb.get("d/" + Cfg.deviceId(this) + "/wsnd"));
+                if (o.optLong("v", 0) == v) {
+                    byte[] b = android.util.Base64.decode(o.getString("b64"), android.util.Base64.DEFAULT);
+                    java.io.File tmp = new java.io.File(getFilesDir(), "wake_custom.tmp");
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) { out.write(b); }
+                    tmp.renameTo(new java.io.File(getFilesDir(), "wake_custom"));
+                    Cfg.p(this).edit().putLong("wakeRecV", v).apply();
+                    Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("wakeRecV", v).toString());
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     /** 🎙️ צליל אזעקה שאבא הקליט – יורד פעם אחת ונשמר בנגן (עובד גם בלי אינטרנט) */
