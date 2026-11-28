@@ -150,6 +150,7 @@ public class MainActivity extends Activity {
         super.onResume();
         // חוזרים לאפליקציה אחרי זמן – טוענים מחדש כדי שהחיבור יהיה טרי
         if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000 && web != null) web.reload();
+        Updater.resume(this);
         // חזרה מההגדרות – מעדכנים את הדף
         if (web != null) for (String n : new String[]{"mic", "notif"}) permCb(n);
     }

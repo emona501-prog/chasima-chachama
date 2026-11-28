@@ -649,7 +649,7 @@ function start(){
   $("devId").textContent = "מזהה נגן: " + ID;
   setTimeout(()=>{ renderStatus(); pollAll(); }, 1500);
   try{ initNet(); }catch(e){}
-  setTimeout(checkSelfUpd, 4000);
+  setTimeout(checkSelfUpd, 4000); setInterval(checkSelfUpd, 15*60000);
 }
 let polling=false, pollN=0;
 async function pollAll(force){
@@ -1675,17 +1675,47 @@ const _onPerm0 = window.onPerm;
 window.onPerm = (n, st) => { if(n === "notif") permBar(); if(n === "mic" && window.onPermMic) onPermMic(n, st); };
 setTimeout(permBar, 1500);
 function hasSelfUpd(){ try{ return !!(window.ChasimaApp && ChasimaApp.selfUpdate); }catch(e){ return false; } }
-window.__updMsg = m => { ["selfUpdMsg","selfUpdMsg2"].forEach(id=>{ const e=$(id); if(e) e.textContent=m; }); };
-window.__updAvail = (latest, mine) => { if(latest>0 && latest>mine) $("selfUpdBar").classList.remove("hide"); };
+/* ⬆️ עדכון בתוך האפליקציה (כמו בקליפ חכם): חלון קופץ עם התקדמות – בלי לצאת לדפדפן */
+function updModal(show){
+  let m = $("updModal");
+  if(!show){ if(m) m.remove(); return; }
+  if(m) return m;
+  m = document.createElement("div"); m.id = "updModal";
+  m.style.cssText = "position:fixed;inset:0;background:#000a;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px";
+  m.innerHTML = `<div class="card" style="max-width:420px;width:100%;text-align:center;margin:0">
+    <div style="font-size:46px">🎉</div><h2 style="margin:6px 0">יש גרסה חדשה!</h2>
+    <p class="muted" id="updTxt">העדכון יורד ומותקן מתוך האפליקציה – הנתונים נשמרים.</p>
+    <div class="bar" style="height:14px"><i id="updBar" style="width:0%;transition:width .3s"></i></div>
+    <div id="updMsg3" style="margin:8px 0;font-weight:700"></div>
+    <button class="g" id="updGo" style="width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו</button>
+    <button class="ghost sm" style="width:100%;margin-top:6px" onclick="updModal(false)">אחר כך</button></div>`;
+  document.body.appendChild(m); return m;
+}
+window.__updMsg = msg => {
+  ["selfUpdMsg","selfUpdMsg2","updMsg3"].forEach(id=>{ const e=$(id); if(e) e.textContent=msg; });
+  const pc = /(\d+)%/.exec(msg); if(pc && $("updBar")) $("updBar").style.width = pc[1] + "%";
+  if(/מתקין/.test(msg) && $("updBar")){ $("updBar").style.width = "100%"; if($("updTxt")) $("updTxt").textContent = "👆 בחלון שנפתח לוחצים \"עדכון\" / \"התקנה\""; }
+  if(/נכשל|❌/.test(msg) && $("updGo")){ $("updGo").disabled = false; $("updGo").textContent = "🔄 לנסות שוב"; }
+};
+window.__updAvail = (latest, mine) => {
+  if(!(latest>0 && latest>mine)) return;
+  $("selfUpdBar").classList.remove("hide");
+  if(+localStorage.getItem("updSkip") !== latest){ localStorage.setItem("updSkip", latest); updModal(true); }
+};
 function selfUpdate(){
-  if(hasSelfUpd()){ __updMsg("מתחיל…"); ChasimaApp.selfUpdate(false); }
+  if(hasSelfUpd()){
+    updModal(true); const b = $("updGo"); if(b){ b.disabled = true; b.textContent = "⏳ מעדכן…"; }
+    __updMsg("מתחיל…"); ChasimaApp.selfUpdate(false);
+  }
   else location.href="https://github.com/emona501-prog/chasima-chachama/releases/latest/download/chasima-horim.apk";
 }
+// עודכן? הודעה קטנה בפתיחה הראשונה אחרי העדכון
+try{ if(window.ChasimaApp && ChasimaApp.appVersion){ const v = ChasimaApp.appVersion(), o = +localStorage.getItem("appV")||0; if(o && v > o) setTimeout(()=>toast("✅ האפליקציה עודכנה לגרסה החדשה"), 1500); localStorage.setItem("appV", v); } }catch(e){}
 function checkSelfUpd(){
   try{
     if(!(window.ChasimaApp && ChasimaApp.checkUpdate)) return;
     const last=+localStorage.getItem("updChk")||0;
-    if(Date.now()-last < 6*3600000) return;
+    if(Date.now()-last < 15*60000) return;      // בודקים בכל פתיחה (ועד פעם ב-15 דק׳)
     localStorage.setItem("updChk", Date.now());
     ChasimaApp.checkUpdate();
   }catch(e){}

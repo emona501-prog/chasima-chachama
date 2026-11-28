@@ -84,7 +84,7 @@ final class Updater {
                         got += n;
                         if (total > 0) {
                             int pct = (int) (got * 100L / total);
-                            if (pct != lastPct && pct % 10 == 0) {
+                            if (pct != lastPct && pct % 5 == 0) {
                                 lastPct = pct;
                                 final int fp = pct;
                                 main.post(() -> { if (p != null) p.say("מוריד… " + fp + "%"); });
@@ -103,9 +103,21 @@ final class Updater {
         }).start();
     }
 
+    static File pending = null;
+
+    /** חזרנו מהאישור – ממשיכים להתקין */
+    static void resume(android.content.Context a) {
+        if (pending == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) return;
+        File f = pending; pending = null;
+        if (f.exists()) install(a, f);
+    }
+
     private static void install(android.content.Context a, File apk) {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                pending = apk;   // אחרי שמאשרים "התקנה ממקור לא ידוע" – ממשיכים אוטומטית
+                android.widget.Toast.makeText(a, "🔑 לאשר \"התקנת אפליקציות\" ולחזור – העדכון ימשיך לבד", android.widget.Toast.LENGTH_LONG).show();
                 a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + a.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
