@@ -458,6 +458,15 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <button class="r sm" style="width:100%;margin-top:10px" onclick="blockBrowsers()">🚫 חסום את כל הדפדפנים בנגן</button>
         <p class="muted" style="margin-top:6px">אחרי חסימת הדפדפנים, הילד גולש רק דרך "דפדפן בטוח" ומבקש ממך כל אתר</p>
       </div>
+      <div class="card">
+        <h2>🛜 רשתות WiFi לנגן</h2>
+        <p class="muted">רשתות שהנגן יתחבר אליהן לבד כשהן בטווח – למשל <b>הנקודה החמה של הטלפון שלך</b>, WiFi של סבא וסבתא וכו׳. בפעם הראשונה אנדרואיד בנגן יקפיץ התראה "לאשר רשתות מוצעות" – לאשר פעם אחת.</p>
+        <div id="wifiList" class="muted" style="margin:6px 0"></div>
+        <input id="wfS" placeholder="שם הרשת (בדיוק כמו שמופיע)" style="width:100%;margin-bottom:6px">
+        <input id="wfP" placeholder="סיסמה" style="width:100%">
+        <button class="g" style="width:100%;margin-top:8px" onclick="wifiAdd()">➕ הוסף רשת</button>
+        <p class="muted" style="margin-top:8px">💡 נחמן יכול גם לבחור רשת בעצמו: באייקון "הודעות לאבא" ← "🛜 חיבור ל-WiFi" (מסכי ה-WiFi פתוחים לו).</p>
+      </div>
       <div class="card" id="netCard">
         <div class="row">
           <div style="flex:1"><b>📶 התראה כשהנגן מתחבר / מתנתק מהאינטרנט</b><div class="muted" id="netNote">התראה קופצת לטלפון שלך (באפליקציה המותקנת)</div></div>
@@ -1263,6 +1272,7 @@ function delSite(i){ const a=sitesArr().slice(); a.splice(i,1); patchCfg({sites:
 
 /* ---------- הגדרות ---------- */
 function renderSettings(){
+  try{ renderWifi(); }catch(e){}
   const c=S.cfg||{};
   if(document.activeElement!==$("msg")) $("msg").value = c.msg||"";
   if(document.activeElement!==$("kidName2")) $("kidName2").value = c.name||"";
@@ -1473,6 +1483,26 @@ function checkSelfUpd(){
     localStorage.setItem("updChk", Date.now());
     ChasimaApp.checkUpdate();
   }catch(e){}
+}
+
+/* ---------- רשתות WiFi לנגן ---------- */
+function renderWifi(){
+  const el=$("wifiList"); if(!el) return;
+  const L=(S.cfg&&S.cfg.wifi)||[];
+  el.innerHTML = L.length ? L.map((n,i)=>`<div class="row" style="align-items:center;margin:4px 0"><div style="flex:1">📶 <b style="color:#fff">${esc(n.s)}</b> ${n.p?"🔒":"(פתוחה)"}</div><button class="r sm" onclick="wifiDel(${i})">🗑️</button></div>`).join("") : "עוד אין רשתות.";
+}
+function wifiAdd(){
+  const s1=$("wfS").value.trim(), p1=$("wfP").value;
+  if(!s1) return toast("כתוב את שם הרשת");
+  if(p1 && p1.length<8) return toast("סיסמת WiFi היא לפחות 8 תווים");
+  const L=((S.cfg&&S.cfg.wifi)||[]).filter(n=>n.s!==s1).concat([{s:s1,p:p1}]);
+  $("wfS").value=""; $("wfP").value="";
+  patchCfg({wifi:L}, "🛜 הרשת נשלחה לנגן");
+  setTimeout(renderWifi, 50);
+}
+function wifiDel(i){
+  const L=((S.cfg&&S.cfg.wifi)||[]).slice(); L.splice(i,1);
+  patchCfg({wifi:L}, "הרשת הוסרה"); setTimeout(renderWifi, 50);
 }
 
 /* ---------- התראות חיבור ---------- */

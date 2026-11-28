@@ -643,6 +643,7 @@ public class GuardService extends AccessibilityService {
             String json = Fb.get(path);
             String old = Cfg.p(this).getString("cfg", "");
             Cfg.saveCfg(this, json);
+            WifiNets.apply(this);
             Cfg.p(this).edit().putLong("cfgAt", System.currentTimeMillis()).putString("cfgErr", "").apply();
             if (!old.equals(json)) recheck();
             applyIcon();

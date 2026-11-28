@@ -112,6 +112,28 @@ public class ChatActivity extends Activity {
         bp.gravity = Gravity.CENTER;
         root.addView(bt, bp);
 
+        Button wf = new Button(this);
+        wf.setText("🛜 חיבור ל-WiFi");
+        wf.setAllCaps(false);
+        wf.setTextColor(Color.WHITE);
+        wf.setTextSize(14);
+        GradientDrawable bg3 = new GradientDrawable();
+        bg3.setColor(0x3322C55E);
+        bg3.setCornerRadius(Ui.dp(this, 12));
+        wf.setBackground(bg3);
+        wf.setOnClickListener(v -> {
+            Intent wi = android.os.Build.VERSION.SDK_INT >= 29
+                    ? new Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                    : new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS);
+            try { startActivity(wi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {} }
+        });
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.gravity = Gravity.CENTER;
+        wp.topMargin = Ui.dp(this, 6);
+        root.addView(wf, wp);
+
         scroll = new ScrollView(this);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);

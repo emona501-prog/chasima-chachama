@@ -142,7 +142,7 @@ final class Rules {
 
     static boolean isBtScreen(String t) {
         String s = t.toLowerCase(java.util.Locale.US);
-        return s.contains("bluetooth") || s.contains("בלוטות") || s.contains("connecteddevice")
+        return WifiNets.isWifiScreen(t) || s.contains("bluetooth") || s.contains("בלוטות") || s.contains("connecteddevice")
                 || s.contains("מכשירים מחוברים") || s.contains("connected devices") || s.contains("pair")
                 || s.contains("התאמ") || s.contains("התאם") || s.contains("מכשירים זמינים") || s.contains("available devices")
                 || s.contains("מכשיר חדש") || s.contains("new device") || s.contains("previously connected") || s.contains("שחוברו בעבר");
