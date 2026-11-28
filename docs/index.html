@@ -208,6 +208,12 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       </div>
       <div class="card" style="margin-top:12px">
         <div class="row">
+          <div style="flex:1"><b>🔓 הגדרות חכמות</b><div class="muted">ההגדרות בנגן פתוחות (בלוטות', WiFi, צליל, תצוגה…). נעולים רק המסכים שבהם אפשר לכבות את ההגנה: נגישות, מנהל מכשיר, האפליקציות, הרשאות, איפוס, מפתחים, משתמשים, תאריך ושעה – וגם החיפוש בהגדרות. ניסיון להיכנס אליהם = התראה אליך.</div></div>
+          <label class="sw"><input type="checkbox" id="smartSet" onchange="patchCfg({smartSettings:this.checked}, this.checked?'🔓 ההגדרות פתוחות – רק המסכים המסוכנים נעולים':'🔒 ההגדרות נעולות לגמרי')"><i></i></label>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="row">
           <div style="flex:1"><b>🙈 הסתרת האייקון של חסימה חכמה בנגן</b><div class="muted" id="hideInfo">האייקון נעלם מהנגן. מחזירים מכאן, או בנגן: הסולם שלי ← הגדרות ← הגדרות אבא ← "🛡️ פתח את חסימה חכמה"</div></div>
           <label class="sw"><input type="checkbox" id="hideIcon" onchange="patchCfg({hideIcon:this.checked}, this.checked?'🙈 האייקון יוסתר בנגן':'👁️ האייקון יחזור לנגן')"><i></i></label>
         </div>
@@ -809,6 +815,7 @@ function renderApps(){
   list.forEach(a=>{cnt.all++;cnt[a.r]++});
   const labels = {all:"הכל",pending:"⏳ ממתינים",allow:"🟦 מותר",always:"🟩 תמיד",block:"🟥 חסום"};
   if($("noGames")) $("noGames").checked = (S.cfg||{}).noGames !== false;
+  if($("smartSet")) $("smartSet").checked = !!(S.cfg||{}).smartSettings;
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");
   list = list.filter(a=>(filter==="all"||a.r===filter) && (!q || a.n.toLowerCase().includes(q)))

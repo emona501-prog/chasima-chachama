@@ -127,6 +127,7 @@ public class GuardService extends AccessibilityService {
         account();
         current = pkg;
         currentCls = e.getClassName() == null ? "" : e.getClassName().toString();
+        try { StringBuilder wt = new StringBuilder(); for (CharSequence cs : e.getText()) wt.append(' ').append(cs); lastWinText = wt.toString(); } catch (Exception ignored) { lastWinText = ""; }
         // מסכי בלוטות' בהגדרות – מותרים (מזהים לפי שם המסך או הכותרת)
         if (pkg.equals(Rules.SETTINGS)) {
             StringBuilder t = new StringBuilder(currentCls);
@@ -148,9 +149,17 @@ public class GuardService extends AccessibilityService {
                 int v = btByContent();
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
-                if (guardedScreen()) { if (screenHas(SELF)) Trail.start(this, "guard"); block(Rules.SETTINGS, "המסך הזה מוגן – רק אבא יכול לפתוח אותו"); return; }
+                if (guardedScreen()) {
+                    if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
+                    guardAlert(lastGuardTitle);
+                    block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
+                    return;
+                }
                 check(Rules.SETTINGS);
             }, 350);
+        } else if (Rules.isSettingsSearch(pkg) && Cfg.setupDone(this) && Cfg.localSettingsUntil(this) <= System.currentTimeMillis()) {
+            guardAlert("חיפוש בהגדרות");
+            block(pkg, "🔒 החיפוש בהגדרות נעול. אבא קיבל הודעה.");
         } else if (Rules.isInstaller(pkg)) {
             // מחיקה דרך מנהל קבצים / חלון הסרה – אם זו חסימה חכמה, חוסמים מיד
             main.postDelayed(() -> {
@@ -168,21 +177,64 @@ public class GuardService extends AccessibilityService {
 
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
     private static final String[] UNINST = {"להסיר", "הסרת ההתקנה", "הסרת התקנה", "למחוק", "uninstall"};
-    private static final String[] GUARDED = {"חסימה חכמה", "com.chaiapps.chasima", "מנהל מכשיר", "מנהלי מכשיר",
-            "אפליקציות לניהול המכשיר", "device admin", "נגישות", "accessibility", "איפוס", "reset", "אפשרויות מפתח",
-            "developer options", "משתמשים", "users", "מצב בטוח", "safe mode"};
+    // כותרות של מסכים מסוכנים (נבדקת רק הכותרת של המסך – לא כל מה שכתוב בו, כדי לא לחסום את הדף הראשי)
+    private static final String[] GUARDED_TITLES = {"נגישות", "accessibility", "מנהל מכשיר", "מנהלי מכשיר", "ניהול המכשיר",
+            "device admin", "איפוס", "reset", "אפשרויות מפתח", "אפשרויות למפתחים", "developer", "משתמשים", "users",
+            "multiple users", "תאריך ושעה", "date & time", "date and time", "מצב בטוח", "safe mode", "גישה מיוחדת", "special app access",
+            "מנהל ההרשאות", "permission manager", "התקנת אפליקציות לא מוכרות", "install unknown apps"};
+    private String lastWinText = "", lastGuardTitle = "";
+    private long lastGuardAlert = 0;
+
+    private boolean smartSettings() { return Cfg.cfg(this).optBoolean("smartSettings", false); }
 
     /**
-     * כשההגדרות פתוחות לילד (בקשה שאבא אישר מרחוק) – עדיין חוסמים מסכים שבהם אפשר לכבות/למחוק את ההגנה.
-     * כשאבא פתח בעצמו בנגן עם הקוד – הכל פתוח.
+     * 🔓 הגדרות חכמות: ההגדרות פתוחות לנחמן, אבל מסכים שבהם אפשר לכבות/למחוק את ההגנה – נעולים.
+     * גם כשאבא אישר הגדרות מרחוק. כשאבא פתח בעצמו בנגן עם הקוד – הכל פתוח.
      */
     private boolean guardedScreen() {
+        lastGuardTitle = "";
         if (!Cfg.setupDone(this)) return false;
         if (Cfg.localSettingsUntil(this) > System.currentTimeMillis()) return false;
-        if (currentCls.endsWith("|bt")) return false;
         String c = currentCls.toLowerCase(java.util.Locale.US);
-        if (c.contains("deviceadmin") || c.contains("accessibility") || c.contains("reset") || c.contains("development")) return true;
-        return screenHas(GUARDED);
+        if (c.contains("search")) { lastGuardTitle = "חיפוש בהגדרות"; return true; }
+        if (c.contains("deviceadmin") || c.contains("accessibility") || c.contains("resetdashboard") || c.contains("development")
+                || c.contains("datetime") || c.contains("usersettings")) { lastGuardTitle = currentCls.replaceAll(".*\\.", ""); return true; }
+        if (screenHas(SELF)) { lastGuardTitle = "חסימה חכמה (במסך אפליקציות/הרשאות)"; return true; }
+        String t = (screenTitle() + " | " + lastWinText).toLowerCase(java.util.Locale.US);
+        for (String w : GUARDED_TITLES) if (t.contains(w.toLowerCase(java.util.Locale.US))) { lastGuardTitle = w; return true; }
+        return false;
+    }
+
+    /** הכותרת של מסך ההגדרות (שורת הכותרת למעלה) */
+    private String screenTitle() {
+        android.view.accessibility.AccessibilityNodeInfo root;
+        try { root = getRootInActiveWindow(); } catch (Exception e) { return ""; }
+        if (root == null) return "";
+        java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        java.util.ArrayDeque<Boolean> inBar = new java.util.ArrayDeque<>();
+        q.add(root); inBar.add(false);
+        int n = 0;
+        while (!q.isEmpty() && n < 300) {
+            android.view.accessibility.AccessibilityNodeInfo x = q.poll();
+            boolean bar = inBar.poll();
+            n++;
+            if (x == null) continue;
+            String id = x.getViewIdResourceName() == null ? "" : x.getViewIdResourceName().toLowerCase(java.util.Locale.US);
+            boolean b2 = bar || id.contains("toolbar") || id.contains("action_bar") || id.contains("app_bar") || id.contains("collapsing");
+            if (b2 && x.getText() != null && x.getText().length() > 0) return x.getText().toString();
+            for (int i = 0; i < x.getChildCount(); i++) { try { q.add(x.getChild(i)); inBar.add(b2); } catch (Exception ignored) {} }
+        }
+        return "";
+    }
+
+    /** 🚨 התראה לאבא: נחמן ניסה להיכנס למסך מוגן */
+    private void guardAlert(String what) {
+        long now = System.currentTimeMillis();
+        if (now - lastGuardAlert < 90000) return;
+        lastGuardAlert = now;
+        final String msg = "⚠️ נחמן ניסה להיכנס להגדרות מוגנות: " + what + " · "
+                + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now));
+        io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("alert", msg).toString()); } catch (Exception ignored) {} });
     }
 
     private boolean screenHas(String[] words) {

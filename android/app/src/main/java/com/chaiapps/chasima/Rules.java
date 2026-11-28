@@ -14,6 +14,11 @@ final class Rules {
 
     static final String SETTINGS = "com.android.settings";
 
+    /** אפליקציית החיפוש של ההגדרות (נפרדת מההגדרות עצמן) */
+    static boolean isSettingsSearch(String pkg) {
+        return pkg.equals("com.android.settings.intelligence") || pkg.equals("com.google.android.settings.intelligence");
+    }
+
     static boolean isInstaller(String pkg) {
         return pkg.equals("com.android.packageinstaller")
                 || pkg.equals("com.google.android.packageinstaller");
@@ -85,6 +90,8 @@ final class Rules {
         // הגדרות המכשיר והתקנת אפליקציות – רק באישור הורה
         if (pkg.equals(SETTINGS) || isInstaller(pkg)) {
             if (Cfg.localSettingsUntil(c) > now) return null;
+            // 🔓 הגדרות חכמות: ההגדרות פתוחות (המסכים המסוכנים נחסמים בשומר לפי הכותרת)
+            if (pkg.equals(SETTINGS) && cfg.optBoolean("smartSettings", false)) return null;
             if (cfg.optLong("settingsUntil", 0) > now) return null;
             return pkg.equals(SETTINGS) ? "ההגדרות נעולות" : "התקנת אפליקציות נעולה";
         }
