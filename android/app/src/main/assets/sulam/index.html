@@ -295,7 +295,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .wcard{display:flex;align-items:center;gap:12px;cursor:pointer}.wcard.on{background:linear-gradient(135deg,#f59e0b55,#ec489955);border:2px solid #fde68a;animation:wpulse 1.6s infinite}
 .wcard.lk{opacity:.85}.wico{font-size:40px}.wico.spin{animation:wspin 3s linear infinite}
 @keyframes wspin{to{transform:rotate(360deg)}}@keyframes wpulse{50%{box-shadow:0 0 0 8px #fde68a33}}
-.exb{flex:none;padding:6px 8px!important;font-size:15px!important;opacity:.75}
+.exl{display:inline-block;margin-inline-start:6px;font-size:11px;opacity:.7;text-decoration:underline;cursor:pointer;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -537,7 +537,7 @@ const CATS = [
 ];
 const PR3 = (a,b) => [{n:"לא התפללתי",p:0},{n:"התפללתי",p:a},{n:"בכוונה 🔥",p:b}];
 // 🎨 אייקוני תלת-מימד לסעיפים (ic/<id>.png) – אם אין, אימוג׳י
-const ICON_IDS = ["shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
+const ICON_IDS = ["bed","tidy","shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
 function ie(it, px){
   const id = /^talk_/.test(it.id) ? "talk" : it.id;
   return ICON_IDS.includes(id) ? `<img class="i3d" src="ic/${id}.png" alt="" style="width:${px||30}px;height:${px||30}px">` : (it.e || "⭐");
@@ -942,7 +942,7 @@ function renderTable(){
     const its = items().filter(it => it.c===c.id && (!it.hid || v[it.id]));
     if(!its.length) continue;
     let sum = 0; for(const it of its) sum += itemPts(it, v[it.id]);
-    h += `<div class="card cat"><h3>${c.e} ${esc(c.n)}<small>${P(sum)}</small></h3>`;
+    h += `<div class="card cat"><h3>${["tfila","limud","avoda","guf","midot"].includes(c.id) ? `<img class="i3d" src="ic/cat_${c.id}.png" style="width:30px;height:30px">` : c.e} ${esc(c.n)}<small>${P(sum)}</small></h3>`;
     for(const it of its){
       const val = v[it.id], on = it.t==="min" ? (+val>0) : it.t==="ch" ? (+val>0) : !!val;
       const bad = it.t==="neg";
@@ -958,7 +958,7 @@ function renderTable(){
       if(!bad && !on){
         if(ex) sub = `🙋 פטור: ${esc(ex)}` + (ro ? "" : ` <a onclick="event.stopPropagation();unExcuse('${it.id}')" style="text-decoration:underline">ביטול</a>`);
         else if(rej) sub += ` · <span style="color:#fca5a5">✖️ אבא לא אישר את הסיבה</span>`;
-        if(!ex && !ro) ctl = `<button class="ghost sm exb" onclick="event.stopPropagation();excuse('${it.id}')" title="סיבה מוצדקת">🙋</button>` + ctl;
+        if(!ex && !ro) sub += ` <a class="exl" onclick="event.stopPropagation();excuse('${it.id}')">🙋 אי אפשר היום?</a>`;
       }
       const tap = (it.t==="chk"||it.t==="neg") ? `onclick="toggle('${it.id}')"` : "";
       h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
@@ -1000,9 +1000,9 @@ function renderWheel(){
   const box = $("wheelBox"); if(!box) return;
   const w = wheelState(VIEW), ro = !editable(VIEW);
   if(w.spun){ const r = w.spun;
-    box.innerHTML = `<div class="card wcard"><div class="wico">🎡</div><div style="flex:1"><b>גלגל המזל של היום</b><div class="muted">זכית ב: ${r.e||""} <b style="color:#fde68a">${esc(r.l)}</b>${r.g?" – אבא יביא לך 🎁":""}</div></div></div>`; return; }
+    box.innerHTML = `<div class="card wcard"><div class="wico"><img class="i3d" src="ic/wheel.png" style="width:48px;height:48px"></div><div style="flex:1"><b>גלגל המזל של היום</b><div class="muted">זכית ב: ${r.e||""} <b style="color:#fde68a">${esc(r.l)}</b>${r.g?" – אבא יביא לך 🎁":""}</div></div></div>`; return; }
   if(w.ok){
-    box.innerHTML = `<div class="card wcard on" onclick="${ro?"":"spinWheel()"}"><div class="wico spin">🎡</div><div style="flex:1"><b style="font-size:18px">יום מושלם! 🎉</b><div>גלגל המזל נפתח – לחץ לסובב!</div></div><button class="y" style="flex:none">סובב!</button></div>`; return; }
+    box.innerHTML = `<div class="card wcard on" onclick="${ro?"":"spinWheel()"}"><div class="wico spin"><img src="ic/wheel.png" style="width:52px;height:52px"></div><div style="flex:1"><b style="font-size:18px">יום מושלם! 🎉</b><div>גלגל המזל נפתח – לחץ לסובב!</div></div><button class="y" style="flex:none">סובב!</button></div>`; return; }
   const n = w.miss.length + w.bad.length;
   const list = w.miss.slice(0,4).map(it=>esc(it.n.split(" – ")[0].split(":")[0])).join(" · ") + (w.miss.length>4?` ועוד ${w.miss.length-4}`:"");
   box.innerHTML = `<div class="card wcard lk" onclick="wheelInfo()"><div class="wico">🔒</div><div style="flex:1"><b>גלגל המזל 🎡</b><div class="muted">${w.bad.length ? "נפתח רק ביום בלי דיבור בתפילה ובלי עצבים" : `נפתח כשמסיימים הכל – חסרים עוד ${n}`}</div>${w.miss.length?`<div class="muted" style="font-size:12px">${list}</div>`:""}</div></div>`;
@@ -1421,7 +1421,7 @@ function renderKupa(){
   const pend = Object.values(D.kupa).filter(x=>x.k==="redeem" && x.st==="wait").length;
   $("kupaBd").classList.toggle("hide", !pend); $("kupaBd").textContent = pend;
   $("hist").innerHTML = ev.slice(0,40).map(e => {
-    if(e.day){ const h = heb(fromDk(e.day)); return `<div class="h"><span class="e">${e.st.top?"🏆":"🪜"}</span><div class="x">יום ${GDAY[fromDk(e.day).getDay()]} ${esc(h.s.split(" ").slice(0,2).join(" "))}<small>${gradeOf(e.st.pct)[0]}</small></div><span class="p plus2"><bdi dir="ltr">+${e.st.total}</bdi></span></div>`; }
+    if(e.day){ const h = heb(fromDk(e.day)); return `<div class="h"><span class="e">${e.st.top?'<img src="ic/trophy.png" style="width:26px;height:26px">':"🪜"}</span><div class="x">יום ${GDAY[fromDk(e.day).getDay()]} ${esc(h.s.split(" ").slice(0,2).join(" "))}<small>${gradeOf(e.st.pct)[0]}</small></div><span class="p plus2"><bdi dir="ltr">+${e.st.total}</bdi></span></div>`; }
     const x = e.x, when = new Date(x.t||0).toLocaleDateString("he-IL");
     if(x.k==="gift") return `<div class="h"><span class="e">🎁</span><div class="x">מתנה מאבא${x.txt?": "+esc(x.txt):""}<small>${when}</small></div><span class="p ${x.pts>=0?"plus2":"min"}"><bdi dir="ltr">${x.pts>=0?"+":""}${x.pts}</bdi></span></div>`;
     return `<div class="h"><span class="e">${x.e||"🎁"}</span><div class="x">${esc(x.n)}<small>${when} · <span class="st ${x.st}">${x.st==="wait"?(x.kind==="wheel"?"⏳ אבא יביא לך":"⏳ מחכה לאבא"):x.st==="ok"?(x.kind==="wheel"?"✅ קיבלת":"✅ אושר"):"✖️ לא אושר (הנקודות חזרו)"}</span></small></div>${x.pts?`<span class="p min"><bdi dir="ltr">−${x.pts}</bdi></span>`:""}</div>`;

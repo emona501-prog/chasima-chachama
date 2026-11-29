@@ -1607,7 +1607,7 @@ async function pollSulam(force){
 }
 const sulItems = () => ((SUL.set||{}).items)||[];
 // 🎨 אותם אייקוני תלת-מימד כמו בסולם של נחמן
-const SUL_IC = ["shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
+const SUL_IC = ["bed","tidy","shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
 function sie(it, px){ const id = /^talk_/.test(it.id) ? "talk" : it.id; return SUL_IC.includes(id) ? `<img src="ic/${id}.png" alt="" style="width:${px||22}px;height:${px||22}px;vertical-align:middle;object-fit:contain">` : (it.e||""); }
 async function exReject(day, id){
   if(!confirm("לא לאשר את הסיבה? המשימה תחזור להיות חסרה אצלו (וגלגל המזל ייסגר אם לא סובב עדיין).")) return;
