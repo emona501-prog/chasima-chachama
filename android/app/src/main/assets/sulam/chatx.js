@@ -248,14 +248,25 @@ async function pttDown(e){
   const c = C();
   if(e){ e.preventDefault(); }
   if(PT) return;
-  if(c.pttGate && !(await c.pttGate())) return;
-  const B = window.ChasimaApp || window.Sulam || null;
-  try{ const ps = B && B.permState ? B.permState("mic") : ""; if(ps && ps !== "granted"){ if(c.me === "p" && B.askPerm){ toast("🔑 לאשר מיקרופון…"); B.askPerm("mic"); } else toast("🎤 המיקרופון לא מאושר – אבא צריך לאשר"); return; } }catch(_){}
   PT = {t0: Date.now(), pending: true};
+  pttUi(true, "⏳ רגע…");                       // משוב מיידי – עוד לפני הבדיקות
+  const fail = m => { PT = null; pttUi(false); if(m) toast(m); };
+  if(c.pttGate){ let ok = false; try{ ok = await c.pttGate(); }catch(_){ ok = false; } if(!ok) return fail(""); }
+  const B = window.ChasimaApp || window.Sulam || null;
+  try{
+    const ps = B && B.permState ? B.permState("mic") : "";
+    if(c.me === "p" && ps && ps !== "granted" && B.askPerm){ B.askPerm("mic"); return fail("🔑 לאשר מיקרופון – ואז ללחוץ שוב על 📻"); }
+    if(c.me === "k" && ps === "blocked") return fail("🎤 המיקרופון חסום – אבא צריך לאשר: חסימה חכמה ← קוד ← לאשר הרשאות");
+  }catch(_){}
+  if(!navigator.mediaDevices || !window.MediaRecorder) return fail("📻 הקלטה לא נתמכת כאן – צריך לעדכן את האפליקציה");
+  if(!PT) return;
   pttUi(true, "⏳ פותח מיקרופון…");
   let ms;
   try{ ms = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
-  catch(_){ PT = null; pttUi(false); if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); } return toast("🎤 צריך לאשר מיקרופון"); }
+  catch(err){ PT = null; pttUi(false);
+    if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); return toast("🔑 לאשר מיקרופון – ואז ללחוץ שוב"); }
+    if(c.me === "p" && window.ChasimaApp && !ChasimaApp.askPerm) return toast("📻 צריך לעדכן את אפליקציית ההורים (פעם אחת)");
+    return toast("🎤 אין גישה למיקרופון" + (c.me === "k" ? " – אבא צריך לאשר" : "") + " (" + (err && err.name || "") + ")"); }
   if(!PT){ ms.getTracks().forEach(t => t.stop()); pttUi(false); return; }
   // 🎛️ אפקט קול-מכשיר-קשר צרוב בהקלטה: פס צר + קצת עיוות
   PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
