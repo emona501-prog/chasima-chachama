@@ -38,6 +38,10 @@ const css = `
 .cxrec .x{background:#ffffff22}.cxrec .s{background:#22c55e}
 .cxfl{animation:cxfl 1.4s}@keyframes cxfl{0%,100%{filter:none}30%,70%{filter:brightness(1.5) drop-shadow(0 0 6px #fbbf24)}}
 .cxmic{font-size:20px!important}
+.pttb{font-size:20px!important;background:#f59e0b!important;color:#111!important;touch-action:none;-webkit-user-select:none;user-select:none}
+.pttb.pttOn{background:#ef4444!important;transform:scale(1.15);box-shadow:0 0 0 6px #ef444455}
+.pttb.muted{background:#6b7280!important;opacity:.8}
+.cxptt{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.95;margin-bottom:3px}
 `;
 const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -49,6 +53,7 @@ window.cxFmt = fmt;
 
 function snippet(m){
   if(!m) return "";
+  if(m.ptt) return "📻 מכשיר קשר " + fmt(m.d);
   if(m.f && m.f.v) return "🎤 הודעה קולית " + fmt(m.f.d);
   if(m.f){ const t = m.f.m||""; return (t.startsWith("image/") ? "📷 תמונה" : t.startsWith("audio/") ? "🎵 " + m.f.n : t.startsWith("video/") ? "🎬 סרטון" : "📎 " + m.f.n) + (m.txt ? " · " + m.txt : ""); }
   return m.txt || "";
@@ -62,7 +67,8 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   let q = "";
   if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
   let body = "";
-  if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;
+  if(m.ptt) body = `<div class="cxptt">📻 מכשיר קשר</div><div class="vc" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
+  else if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;
   else if(m.f) body = fileHtml(m.f);
   const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${seenKey && seenKey >= k ? "rd" : ""}">✓✓</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
   const del = mine && c.canDel && c.canDel(k, m) ? ` <button class="mdel" onclick="event.stopPropagation();cxDel('${k}')">🗑️</button>` : "";
@@ -143,8 +149,14 @@ window.cxJump = function(k){
 
 /* ---------- השמעת הודעה קולית ---------- */
 let AU = null, AUk = "";
-window.cxPlay = async function(fk){
-  const box = document.getElementById("vc_" + fk); if(!box) return;
+window.cxPlay = async function(fk, isPtt){
+  const box = document.getElementById("vc_" + (isPtt ? "ptt" : "") + fk); if(!box) return;
+  if(isPtt){
+    const btn = box.querySelector("button");
+    try{ btn.textContent = "⏳"; const p = await C().req("GET", "ptt/" + fk); btn.textContent = "▶️"; if(!p || !p.b64) return window.toast && toast("השידור הישן נמחק"); pttPlay(p.b64, p.m); }
+    catch(e){ btn.textContent = "▶️"; window.toast && toast("❌ אין אינטרנט"); }
+    return;
+  }
   const btn = box.querySelector("button"), bar = box.querySelector(".vb i"), lab = box.querySelector("span");
   if(AU && AUk === fk){ if(AU.paused){ AU.play(); btn.textContent = "⏸️"; } else { AU.pause(); btn.textContent = "▶️"; } return; }
   if(AU){ AU.pause(); const ob = document.getElementById("vc_" + AUk); if(ob) ob.querySelector("button").textContent = "▶️"; }
@@ -211,6 +223,95 @@ window.cxRec = async function(){
   try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
 };
 window.cxRecStop = function(cancel){ if(!REC) return; REC.cancel = !!cancel; try{ REC.mr.stop(); }catch(_){ } };
+
+
+/* ---------- 📻 מכשיר קשר: לוחצים ומחזיקים, מדברים, עוזבים – ומתנגן מיד אצל הצד השני ---------- */
+let PT = null, PTac = null;
+function pttFx(beep){
+  try{
+    PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
+    const ac = PTac, t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+    if(beep){
+      const o = ac.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(1400, t); o.frequency.setValueAtTime(1850, t + .09);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .01); g.gain.setValueAtTime(.3, t + .16); g.gain.exponentialRampToValueAtTime(.0001, t + .19);
+      o.connect(g); o.start(t); o.stop(t + .2);
+    }else{
+      const n = ac.sampleRate * .28 | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+      for(let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * .3 * (1 - i/n);
+      const s = ac.createBufferSource(), bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2200; bp.Q.value = .6;
+      s.buffer = b; s.connect(bp); bp.connect(g); g.gain.value = 1; s.start(t);
+    }
+  }catch(_){}
+}
+window.pttFx = pttFx;
+async function pttDown(e){
+  const c = C();
+  if(e){ e.preventDefault(); }
+  if(PT) return;
+  if(c.pttGate && !(await c.pttGate())) return;
+  const B = window.ChasimaApp || window.Sulam || null;
+  try{ const ps = B && B.permState ? B.permState("mic") : ""; if(ps && ps !== "granted"){ if(c.me === "p" && B.askPerm){ toast("🔑 לאשר מיקרופון…"); B.askPerm("mic"); } else toast("🎤 המיקרופון לא מאושר – אבא צריך לאשר"); return; } }catch(_){}
+  PT = {t0: Date.now(), pending: true};
+  let ms;
+  try{ ms = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
+  catch(_){ PT = null; if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); } return toast("🎤 צריך לאשר מיקרופון"); }
+  if(!PT){ ms.getTracks().forEach(t => t.stop()); return; }   // עזב לפני שהמיקרופון נפתח
+  // 🎛️ אפקט קול-מכשיר-קשר צרוב בהקלטה: פס צר + קצת עיוות
+  PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
+  try{ await PTac.resume(); }catch(_){}
+  const ac = PTac, src = ac.createMediaStreamSource(ms), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), ws = ac.createWaveShaper(), gn = ac.createGain(), dst = ac.createMediaStreamDestination();
+  hp.type = "highpass"; hp.frequency.value = 350; lp.type = "lowpass"; lp.frequency.value = 3000;
+  const cv = new Float32Array(256); for(let i = 0; i < 256; i++){ const x = i/128 - 1; cv[i] = Math.tanh(2.2*x) / Math.tanh(2.2); } ws.curve = cv;
+  gn.gain.value = 1.4;
+  src.connect(hp); hp.connect(lp); lp.connect(ws); ws.connect(gn); gn.connect(dst);
+  const mt = ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"].find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(_){ return false; } }) || "";
+  const mr = new MediaRecorder(dst.stream, mt ? {mimeType: mt, audioBitsPerSecond: 24000} : undefined), ch = [];
+  mr.ondataavailable = ev => ev.data && ev.data.size && ch.push(ev.data);
+  mr.onstop = () => {
+    ms.getTracks().forEach(t => t.stop()); try{ src.disconnect(); }catch(_){}
+    const sec = (Date.now() - PT.t1) / 1000, cancel = PT.cancel; PT = null; pttUi(false);
+    if(cancel) return;
+    if(sec < 0.6) return toast("📻 מחזיקים את הכפתור בזמן שמדברים");
+    pttFx(false);
+    c.sendPtt(new Blob(ch, {type: ((ch[0] && ch[0].type) || mt || "audio/webm").split(";")[0]}), Math.round(sec));
+  };
+  PT.mr = mr; PT.t1 = Date.now(); PT.pending = false;
+  pttFx(true);
+  setTimeout(() => { if(PT && PT.mr === mr) mr.start(200); }, 180);
+  pttUi(true);
+  PT.iv = setInterval(() => { const s = (Date.now() - PT.t1)/1000; const el = document.getElementById("pttLbl"); if(el) el.textContent = "🔴 משדר… " + fmt(s); if(s >= 60) pttUp(); }, 250);
+}
+function pttUp(e){
+  if(e) e.preventDefault();
+  if(!PT) return;
+  if(PT.pending){ PT = null; return; }
+  clearInterval(PT.iv);
+  try{ PT.mr.state !== "inactive" ? PT.mr.stop() : null; }catch(_){}
+}
+function pttUi(on){
+  const b = document.getElementById(C().pttBtn); if(b) b.classList.toggle("pttOn", on);
+  let bar = document.getElementById("pttBar");
+  if(on){ if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().barBottom ? C().barBottom() - 62 : 60) + "px"; bar.innerHTML = `<div class="dot"></div><div class="tm" id="pttLbl">🔴 משדר…</div><span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`; document.body.appendChild(bar); } }
+  else if(bar) bar.remove();
+}
+window.pttBind = function(){
+  const b = document.getElementById(C().pttBtn); if(!b || b._ptt) return; b._ptt = 1;
+  b.addEventListener("pointerdown", pttDown); b.addEventListener("pointerup", pttUp); b.addEventListener("pointercancel", pttUp);
+  b.addEventListener("contextmenu", e => e.preventDefault());
+};
+/* השמעה בדפדפן (כשהאפליקציה פתוחה) */
+let PTq = Promise.resolve();
+window.pttPlay = function(b64, mime){
+  PTq = PTq.then(() => new Promise(ok => {
+    pttFx(true);
+    setTimeout(() => {
+      const a = new Audio(URL.createObjectURL(b64Blob(b64, mime || "audio/webm")));
+      a.onended = () => { pttFx(false); setTimeout(ok, 300); }; a.onerror = () => ok();
+      a.play().catch(() => { ok(); });
+      setTimeout(ok, 65000);
+    }, 230);
+  }));
+};
 
 /* כפתור 🎤 מתחלף ב-➤ כשכותבים */
 window.cxSync = function(){

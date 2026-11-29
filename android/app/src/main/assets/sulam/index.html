@@ -390,7 +390,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   <div class="chat" id="chatList"></div>
 </main>
 <div class="pend hide" id="chatPend"></div>
-<div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';cxSync()"></textarea><button class="g hide" id="chatSendB" onclick="chatSend()">➤</button><button class="g cxmic" id="chatMicB" onclick="cxRec()" title="הודעה קולית">🎤</button></div>
+<div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';cxSync()"></textarea><button class="g hide" id="chatSendB" onclick="chatSend()">➤</button><button class="g cxmic" id="chatMicB" onclick="cxRec()" title="הודעה קולית">🎤</button><button class="g pttb" id="chatPttB" title="מכשיר קשר – לוחצים ומחזיקים">📻</button></div>
 <input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
 </div>
 <div id="v-box" class="hide"><main>
@@ -1482,8 +1482,32 @@ window.CX = {
   names: {k: "נחמן", p: "אבא"}, av: {k: "img/av_kid.png", p: "img/av_dad.png"},
   msgs: () => CHAT, req: (m, rel, b) => fbD(m, rel, b), hasPend: () => !!PEND,
   barBottom: () => 128, rerender: () => renderChat(false),
-  sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"})
+  sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
+  pttBtn: "chatPttB",
+  pttGate: async () => {
+    if(isHoly(new Date())){ toast("🕯️ בשבת ובחג מכשיר הקשר כבוי"); return false; }
+    let mute = false; try{ mute = !!(await fbD("GET", "cfg/pttMute")); }catch(e){ toast("❌ אין אינטרנט"); return false; }
+    if(mute){
+      try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PATCH", "st", {alert: "📻 נחמן מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})}); }catch(e){}
+      showModal('<div style="font-size:70px">📻</div>', "מכשיר הקשר כבוי כרגע", "שלחתי לאבא שאתה רוצה לדבר. כשאבא ישחרר – תוכל לשדר. בינתיים אפשר לכתוב או לשלוח 🎤 הודעה קולית.", "👍 בסדר", "");
+      $("chatPttB").classList.add("muted");
+      return false;
+    }
+    $("chatPttB").classList.remove("muted");
+    return true;
+  },
+  sendPtt: async (blob, sec) => {
+    try{
+      const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+      const k = (await fbD("POST", "ptt", {from: "k", b64, m: blob.type || "audio/webm", d: sec, t: {".sv": "timestamp"}}) || {}).name;
+      if(!k) throw new Error("השליחה נכשלה");
+      await fbD("PUT", "pttLast", {k, from: "k", t: {".sv": "timestamp"}});
+      await fbD("POST", "chat", {from: "k", txt: "", ptt: k, d: sec, t: {".sv": "timestamp"}});
+      toast("📻 נשלח לאבא"); chatLoad(true);
+    }catch(e){ toast("❌ לא נשלח – אין אינטרנט"); }
+  }
 };
+setTimeout(() => { try{ pttBind(); }catch(e){} }, 500);
 function renderChat(scroll){
   const ks = Object.keys(CHAT).sort(), seenP = SEEN.p || "";
   const y = scrollY;

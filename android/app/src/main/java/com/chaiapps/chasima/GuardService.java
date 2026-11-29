@@ -76,6 +76,7 @@ public class GuardService extends AccessibilityService {
             if (sulN % 300 == 1) io.execute(GuardService.this::updTick);   // כל ~30 דקות
             maybeAutoUpdate();
             Outbox.flush(GuardService.this, false);
+            if (Cfg.setupDone(GuardService.this)) Ptt.start(GuardService.this, Cfg.deviceId(GuardService.this), "k", () -> !Wake.holyNow(GuardService.this));
             Trail.tick(GuardService.this);
             sessScreen();
             if (System.currentTimeMillis() - lastBeat > 45000 || (!current.equals(beatPkg) && System.currentTimeMillis() - lastBeat > 2500)) beat();
@@ -695,7 +696,7 @@ public class GuardService extends AccessibilityService {
         Cfg.p(this).edit().putString("chatSeen", key).apply();
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
         if (!"p".equals(m.optString("from"))) return;
-        Notify.chat(this, (m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
+        Notify.chat(this, (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
         // פותחים את מסך ההודעות מיד, כדי שהילד יראה גם אם ההתראות כבויות
         main.post(() -> {
             try {

@@ -231,6 +231,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
 
     <!-- צ'אט -->
     <div id="t-chat" class="hide">
+      <div class="card" id="pttCard"></div>
       <div class="card" id="fsCard">
         <h2>📦 אחסון קבצים בצ'אט</h2>
         <div id="fsInfo" class="muted">בודק…</div>
@@ -257,6 +258,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <input id="chatIn" placeholder="כתוב הודעה…" onkeydown="if(event.key==='Enter')sendChat()" oninput="cxSync()">
         <button class="g hide" id="chatSendB" onclick="sendChat()">שלח</button>
         <button class="g cxmic" id="chatMicB" style="flex:none;padding:10px 14px" onclick="cxRec()" title="הודעה קולית">🎤</button>
+        <button class="g pttb" id="chatPttB" style="flex:none;padding:10px 14px" title="מכשיר קשר – לוחצים ומחזיקים">📻</button>
         <input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
       </div>
     </div>
@@ -660,8 +662,8 @@ async function pollAll(force){
   try{
     // כל 3 שניות: רק נתונים קטנים. אפליקציות ותמונות (כבדים) – פעם ב-10 סבבים
     const nodes = (++pollN % 10 === 0)
-      ? ["cfg","st","req","sitereq","loc","chat","chatSeen","apps","photo","info","trail"]
-      : ["cfg","st","req","sitereq","loc","chat","chatSeen"];
+      ? ["cfg","st","req","sitereq","loc","chat","chatSeen","pttReq","apps","photo","info","trail"]
+      : ["cfg","st","req","sitereq","loc","chat","chatSeen","pttReq"];
     for(const n of nodes){
       const v = await fb("GET", `d/${ID}/${n}`);
       S[n] = v || {}; render(n);
@@ -685,6 +687,7 @@ function render(node){
   if(node==="photo") renderPhoto();
   if(node==="trail") renderTrail();
   if(node==="chat"||node==="chatSeen") renderChat();
+  if(node==="cfg"||node==="pttReq") renderPtt();
   if(node==="st"){ renderUsage(); renderSecure(); renderAlarmSnd(); }
   if(node==="cfg") renderAlarmSnd();
   if(node==="st"||node==="info") renderStatus();
@@ -1177,6 +1180,44 @@ window.CX = {
   canDel: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"), del: k => delChat(k),
   sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"})
 };
+/* 📻 מכשיר קשר */
+async function pttSend(blob, sec, me){
+  const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+  const R = (m, rel, b) => CX.req(m, rel, b);
+  const k = (await R("POST", "ptt", {from: me, b64, m: blob.type || "audio/webm", d: sec, t: {".sv": "timestamp"}}) || {}).name;
+  if(!k) throw new Error("השליחה נכשלה");
+  await R("PUT", "pttLast", {k, from: me, t: {".sv": "timestamp"}});
+  await R("POST", "chat", {from: me, txt: "", ptt: k, d: sec, t: {".sv": "timestamp"}});
+  try{ const all = Object.keys(await R("GET", "ptt?shallow=true") || {}).sort(); for(const x of all.slice(0, Math.max(0, all.length - 30))) R("DELETE", "ptt/" + x).catch(()=>{}); }catch(e){}
+}
+function renderPtt(){
+  const el = $("pttCard"); if(!el) return;
+  const muted = !!(S.cfg||{}).pttMute, rq = S.pttReq && S.pttReq.t, name = (S.cfg||{}).name || "נחמן";
+  el.innerHTML = `<div class="row"><div style="flex:1"><b>📻 מכשיר קשר</b><div class="muted">${muted ? "🔇 מושתק – " + esc(name) + " לא יכול לשדר אליך" : "🟢 פתוח – לוחצים ומחזיקים 📻 למטה ומדברים"}</div></div>
+    <button class="${muted ? "g" : "r"} sm" style="flex:none" onclick="pttMute(${!muted})">${muted ? "🔊 לשחרר" : "🔇 להשתיק"}</button></div>
+    ${rq ? `<div class="alert" style="margin-top:8px">📻 ${esc(name)} ניסה לדבר איתך במכשיר הקשר (${ago(S.pttReq.t)})<div class="grid2" style="margin-top:6px"><button class="g sm" onclick="pttMute(false)">🔊 לשחרר</button><button class="ghost sm" onclick="pttReqDone()">להשאיר מושתק</button></div></div>` : ""}`;
+  const b = $("chatPttB"); if(b) b.classList.toggle("muted", muted);
+}
+async function pttMute(on){ await patchCfg({pttMute: !!on}, on ? "🔇 מכשיר הקשר הושתק" : "🔊 מכשיר הקשר פתוח"); if(!on) pttReqDone(); renderPtt(); }
+async function pttReqDone(){ S.pttReq = null; renderPtt(); try{ await fb("DELETE", `d/${ID}/pttReq`); }catch(e){} }
+// שידור מ-נחמן מתנגן מיד כשהאפליקציה פתוחה (בזרם – בלי לחכות לבדיקה הבאה)
+let pttES = null, pttSeen = 0;
+function pttListen(){
+  if(pttES || !ID || !DB || !window.EventSource) return;
+  try{
+    pttES = new EventSource(`${DB}/d/${ID}/pttLast.json`);
+    const on = ev => { try{ const o = (JSON.parse(ev.data)||{}).data; if(!o || !o.t) return;
+      if(!pttSeen){ pttSeen = o.t; return; }
+      if(o.t <= pttSeen) return; pttSeen = o.t;
+      if(o.from === "p" || Date.now() - o.t > 5*60000) return;
+      fb("GET", `d/${ID}/ptt/${o.k}`).then(p => { if(p && p.b64){ pttPlay(p.b64, p.m); toast("📻 " + ((S.cfg||{}).name||"נחמן") + " משדר…"); } }).catch(()=>{});
+    }catch(e){} };
+    pttES.addEventListener("put", on); pttES.addEventListener("patch", on);
+    pttES.onerror = () => { try{ pttES.close(); }catch(e){} pttES = null; setTimeout(pttListen, 5000); };
+  }catch(e){}
+}
+setInterval(pttListen, 4000);
+
 function renderChat(){
   const c=S.chat||{}, ks=chatKeys(), name=(S.cfg||{}).name||"הילד", seenK=(S.chatSeen||{}).k||"";
   const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", seenK)).join("")
