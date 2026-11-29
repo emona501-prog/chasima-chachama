@@ -1606,6 +1606,10 @@ async function pollSulam(force){
   SUL.busy = false;
 }
 const sulItems = () => ((SUL.set||{}).items)||[];
+async function exReject(day, id){
+  if(!confirm("לא לאשר את הסיבה? המשימה תחזור להיות חסרה אצלו (וגלגל המזל ייסגר אם לא סובב עדיין).")) return;
+  try{ await fb("PUT", `d/${ID}/s/exNo/${day}|${id}`, true); toast("✖️ נשלח – הסיבה לא אושרה"); }catch(e){ toast("❌ " + e.message); }
+}
 function sulPts(it, v){
   if(v===undefined||v===null||v===false||v===0) return 0;
   if(it.t==="chk") return v? +it.p||0 : 0;
@@ -1632,13 +1636,15 @@ function renderSulam(force){
     $("sulToday").innerHTML = `<h2>🪜 היום של ${esc(name)} ${isToday&&t.top?"🏆":""}</h2>
       <div class="row"><div style="font-size:40px;font-weight:900">${sc}</div><div style="flex:1"><div class="muted">נקודות · ${pct}% מהיעד · שלב ${step}/10</div><div class="bar"><i style="width:${pct}%"></i></div></div></div>
       ${isToday&&t.brk?`<div class="alert">🆘 שלב נשבר – הוא צריך להציל אותו</div>`:""}
+      ${isToday && t.wh ? `<div class="alert" style="background:rgba(245,158,11,.2);border-color:#f59e0b">🎡 יום מושלם! סובב את גלגל המזל וזכה: ${t.wh.e||""} <b>${esc(t.wh.l)}</b></div>` : isToday && t.whOk ? `<div class="alert" style="background:rgba(34,197,94,.2);border-color:#22c55e">🎡 יום מושלם – גלגל המזל פתוח לו!</div>` : ""}
+      ${isToday && t.ex && Object.keys(t.ex).length ? `<div class="muted" style="margin-top:6px">🙋 סיבות שכתב (פטור ממשימה):</div>${Object.entries(t.ex).map(([id,r])=>{ const it = sulItems().find(x=>x.id===id)||{n:id,e:""}; return `<div class="row" style="margin:4px 0"><span style="flex:1">${it.e} <b>${esc(it.n.split(" – ")[0])}</b>: ${esc(r)}</span><button class="r sm" style="flex:none" onclick="exReject('${t.k}','${id}')">✖️ לא מאשר</button></div>`; }).join("")}` : ""}
       <div class="chips" style="flex-wrap:wrap">${done||'<span class="muted">עוד לא סימן כלום היום</span>'}${bad}</div>
       ${SUL.bp && (SUL.bp.goals||[]).length ? `<div class="muted" style="margin-top:4px">📚 יעדים בברסלב PRO:</div><div class="chips" style="flex-wrap:wrap">${SUL.bp.goals.map(g=>`<span class="chip" style="${g.done?"background:rgba(34,197,94,.25)":""}">${g.done?"✅":"⏳"} ${esc(g.lbl)}${g.tot?` · ${Math.round((g.pos||0)/g.tot*100)}%`:""}</span>`).join("")}</div>` : ""}
       <p class="muted">עודכן ${ago(sum.at)}</p>`;
   }
   // בקשות
-  $("sulReqs").innerHTML = pend.length ? pend.map(([k,x])=>`<div class="app"><div style="font-size:30px">${x.e||"🎁"}</div><div class="n"><b>${esc(x.n)}</b><span class="muted">${x.pts} נקודות · ${ago(x.t)}</span></div>
-      <button class="g sm" onclick="sulAnswer('${k}',1)">✅ אשר</button><button class="r sm" onclick="sulAnswer('${k}',0)">✖️</button></div>`).join("") : `<p class="muted">אין בקשות שמחכות</p>`;
+  $("sulReqs").innerHTML = pend.length ? pend.map(([k,x])=>`<div class="app"><div style="font-size:30px">${x.e||"🎁"}</div><div class="n"><b>${esc(x.n)}</b><span class="muted">${x.kind==="wheel"?"זכה בגלגל המזל – להביא לו":x.pts+" נקודות"} · ${ago(x.t)}</span></div>
+      <button class="g sm" onclick="sulAnswer('${k}',1)">${x.kind==="wheel"?"✅ נמסר":"✅ אשר"}</button><button class="r sm" onclick="sulAnswer('${k}',0)">✖️</button></div>`).join("") : `<p class="muted">אין בקשות שמחכות</p>`;
   // רעיונות
   const ik = Object.keys(SUL.ideas).sort().reverse();
   $("sulIdeas").innerHTML = ik.length ? ik.map(k=>{ const x=SUL.ideas[k];

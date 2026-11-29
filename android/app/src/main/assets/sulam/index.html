@@ -292,6 +292,10 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .msgcard{background:linear-gradient(135deg,#fff7d6,#fde68a);color:#4a2a00;border-radius:20px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #fbbf2444;animation:bpop .5s}
 .msgcard .e{font-size:32px}.msgcard b{display:block;font-size:12px;color:#92400e}.msgcard div{flex:1;font-weight:800;font-size:15px}
 .i3d{vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 3px #0005)}
+.wcard{display:flex;align-items:center;gap:12px;cursor:pointer}.wcard.on{background:linear-gradient(135deg,#f59e0b55,#ec489955);border:2px solid #fde68a;animation:wpulse 1.6s infinite}
+.wcard.lk{opacity:.85}.wico{font-size:40px}.wico.spin{animation:wspin 3s linear infinite}
+@keyframes wspin{to{transform:rotate(360deg)}}@keyframes wpulse{50%{box-shadow:0 0 0 8px #fde68a33}}
+.exb{flex:none;padding:6px 8px!important;font-size:15px!important;opacity:.75}
 </style>
 </head>
 <body>
@@ -329,6 +333,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
       </div>
     </div>
     <div id="chalBox"></div>
+    <div id="wheelBox"></div>
     <div id="table"></div>
     <button class="y" style="width:100%;font-size:17px;padding:14px" onclick="daySummary()">📋 סיכום היום ושליחה לאבא</button>
   </main>
@@ -660,7 +665,7 @@ let lastSum = "";
 function writeSum(){
   const t = dk(new Date()), st = calc(t), days = {};
   for(let i=0;i<14;i++){ const k = dk(new Date(Date.now()-i*864e5)); if(D.days[k]){ const c = calc(k); days[k] = {sc:c.total, pct:c.pct, top:c.top}; } }
-  const sum = {bal: balance(), days, today:{k:t, v:(st.day.v||{}), sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
+  const sum = {bal: balance(), days, today:{k:t, v:(st.day.v||{}), ex:(st.day.ex||{}), wh:(st.day.wh||null), whOk:wheelState(t).ok, sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
   const j = JSON.stringify(sum); if(j === lastSum) return; lastSum = j;
   sum.at = Date.now(); enqueue("PUT", "sum", sum);
 }
@@ -678,6 +683,12 @@ async function pull(first){
     for(const k in D.kupa) if(!kupa[k] && !Q.some(q=>q[1]==="kupa/"+k)) delete D.kupa[k];
     if(JSON.stringify(D.kupa)!==before){ notifyKupa(before); renderKupa(); renderCoin(); }
     try{ const lc = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=10") || {}; for(const k in lc) CHAT[k] = lc[k]; chatBadge(); }catch(e){}
+    // 🙋 סיבות שאבא לא אישר
+    try{ const no = await fb("GET","exNo") || {}; let ch = false;
+      for(const k in no){ const [dd, id] = k.split("|"); const day = D.days[dd];
+        if(day && day.ex && day.ex[id]){ day.exRej = Object.assign({}, day.exRej, {[id]: day.ex[id]}); delete day.ex[id]; day.at = Date.now(); enqueue("PUT","days/"+dd, day); ch = true; } }
+      if(ch){ renderAll(); toast("✖️ אבא לא אישר סיבה – צריך להשלים את המשימה"); }
+    }catch(e){}
     const ideas = await fb("GET","ideas") || {};
     for(const k in ideas) D.ideas[k] = ideas[k];
     if(CUR==="help") renderHelp();
@@ -737,7 +748,7 @@ function calc(key){
   const net = earn - pen, raw = Math.max(0, net);
   const target = Math.max(10, +D.set.target||150);
   const top = raw >= target;
-  const total = raw + (top ? (+D.set.bonus||0) : 0);
+  const total = raw + (top ? (+D.set.bonus||0) : 0) + (+((day.wh||{}).p)||0);
   const step = Math.min(STEPS, Math.floor(raw / (target/STEPS)));
   const pct = Math.min(100, Math.round(raw/target*100));
   const brk = (day.brk||[]).filter(b => net < b.need);
@@ -943,6 +954,12 @@ function renderTable(){
         ctl = `<div class="stp"><button class="ghost" onclick="event.stopPropagation();addMin('${it.id}',-1)">−</button><div class="v" onclick="event.stopPropagation();typeMin('${it.id}')">${+val||0}<small>דק׳</small></div><button onclick="event.stopPropagation();addMin('${it.id}',1)" dir="ltr">+1</button><button class="g" onclick="event.stopPropagation();addMin('${it.id}',5)" dir="ltr">+5</button></div>`; }
       if(it.t==="ch"){ sub = on ? P(itemPts(it,val)) : (it.o||[]).slice(1).map(o=>`${o.n.replace(/ 🔥/,"")} ${o.p}`).join(" · ");
         ctl = `<div class="chs">${(it.o||[]).map((o,i)=>`<span class="${+val===i&&(i>0||val!==undefined)?"on":""} ${i===2?"k2":""}" onclick="event.stopPropagation();setCh('${it.id}',${i})">${esc(o.n)}</span>`).join("")}</div>`; }
+      const ex = (day.ex||{})[it.id], rej = (day.exRej||{})[it.id];
+      if(!bad && !on){
+        if(ex) sub = `🙋 פטור: ${esc(ex)}` + (ro ? "" : ` <a onclick="event.stopPropagation();unExcuse('${it.id}')" style="text-decoration:underline">ביטול</a>`);
+        else if(rej) sub += ` · <span style="color:#fca5a5">✖️ אבא לא אישר את הסיבה</span>`;
+        if(!ex && !ro) ctl = `<button class="ghost sm exb" onclick="event.stopPropagation();excuse('${it.id}')" title="סיבה מוצדקת">🙋</button>` + ctl;
+      }
       const tap = (it.t==="chk"||it.t==="neg") ? `onclick="toggle('${it.id}')"` : "";
       h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
         <div class="ic">${ie(it, 44)}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span></div>${ctl}</div>`;
@@ -953,7 +970,100 @@ function renderTable(){
   $("table").innerHTML = h;
 }
 function extraCats(){ return []; }
-function renderToday(){ renderHeader(); renderChal(); renderTable(); showTip(); checkUpd(); const st = renderScore(); lastStep = st.step; lastBrk = st.brk.length; lastTop = st.top; }
+
+/* ======================= 🎡 גלגל המזל – רק ביום מושלם ======================= */
+const DEF_WHEEL = [
+  {l:"10 נקודות", p:10, w:22, e:"⭐", c:"#3b82f6"},
+  {l:"20 נקודות", p:20, w:20, e:"⭐", c:"#22c55e"},
+  {l:"30 נקודות", p:30, w:15, e:"🌟", c:"#a855f7"},
+  {l:"50 נקודות", p:50, w:12, e:"🌟", c:"#f97316"},
+  {l:"ג׳קפוט 100!", p:100, w:4, e:"💎", c:"#e11d48"},
+  {l:"פחית קולה", g:"פחית קולה", w:6, e:"🥤", c:"#dc2626"},
+  {l:"5 ₪ במזומן", g:"5 ₪ במזומן", w:3, e:"💵", c:"#16a34a"},
+  {l:"לא נורא – מחר!", p:5, w:12, e:"😅", c:"#64748b"}
+];
+const wheelSlices = () => (D.set.wheel && D.set.wheel.length >= 2) ? D.set.wheel : DEF_WHEEL;
+/** יום מושלם: כל הסעיפים נעשו (או קיבלו פטור עם סיבה), ובלי סימונים שליליים */
+function wheelState(key){
+  const day = D.days[key] || {v:{}}, v = day.v || {}, ex = day.ex || {};
+  const miss = [], bad = [];
+  for(const it of items()){
+    if(it.hid) continue;
+    const val = v[it.id];
+    if(it.t === "neg"){ if(val) bad.push(it); continue; }
+    const on = it.t==="min" ? (+val>0) : it.t==="ch" ? (+val>0) : !!val;
+    if(!on && !ex[it.id]) miss.push(it);
+  }
+  return {ok: !miss.length && !bad.length, miss, bad, spun: day.wh || null};
+}
+function renderWheel(){
+  const box = $("wheelBox"); if(!box) return;
+  const w = wheelState(VIEW), ro = !editable(VIEW);
+  if(w.spun){ const r = w.spun;
+    box.innerHTML = `<div class="card wcard"><div class="wico">🎡</div><div style="flex:1"><b>גלגל המזל של היום</b><div class="muted">זכית ב: ${r.e||""} <b style="color:#fde68a">${esc(r.l)}</b>${r.g?" – אבא יביא לך 🎁":""}</div></div></div>`; return; }
+  if(w.ok){
+    box.innerHTML = `<div class="card wcard on" onclick="${ro?"":"spinWheel()"}"><div class="wico spin">🎡</div><div style="flex:1"><b style="font-size:18px">יום מושלם! 🎉</b><div>גלגל המזל נפתח – לחץ לסובב!</div></div><button class="y" style="flex:none">סובב!</button></div>`; return; }
+  const n = w.miss.length + w.bad.length;
+  const list = w.miss.slice(0,4).map(it=>esc(it.n.split(" – ")[0].split(":")[0])).join(" · ") + (w.miss.length>4?` ועוד ${w.miss.length-4}`:"");
+  box.innerHTML = `<div class="card wcard lk" onclick="wheelInfo()"><div class="wico">🔒</div><div style="flex:1"><b>גלגל המזל 🎡</b><div class="muted">${w.bad.length ? "נפתח רק ביום בלי דיבור בתפילה ובלי עצבים" : `נפתח כשמסיימים הכל – חסרים עוד ${n}`}</div>${w.miss.length?`<div class="muted" style="font-size:12px">${list}</div>`:""}</div></div>`;
+}
+function wheelInfo(){
+  showModal("🎡", "איך פותחים את גלגל המזל?", `ביום שעושים <b>את כל המשימות</b> – בלי דיבור בתפילה ובלי עצבים – נפתח גלגל מזל עם נקודות ופרסים אמיתיים!<br><br>🙋 משימה שבאמת אי אפשר לעשות היום (חולה, דניאל לא הלך לתלמוד תורה, לא הייתי בעיר…)? לוחצים על 🙋 ליד המשימה וכותבים את הסיבה. אבא רואה את הסיבה.`, "הבנתי 💪");
+}
+let wheelWasOk = null;
+function wheelCheck(){
+  const w = wheelState(VIEW);
+  if(wheelWasOk === false && w.ok && !w.spun){ celebrate(); try{ praise("top"); }catch(e){} toast("🎡 יום מושלם! גלגל המזל נפתח!"); }
+  wheelWasOk = w.ok; renderWheel();
+}
+function excuse(id){
+  const it = items().find(x=>x.id===id); if(!it) return;
+  modalForm(`🙋 ${esc(it.n.split(" – ")[0])}`, `<p class="muted" style="margin:0 0 8px">למה אי אפשר היום? רק סיבה אמיתית – אבא רואה.</p><input class="inp" id="exIn" maxlength="80" placeholder="למשל: הייתי חולה / דניאל לא הלך לתלמוד תורה"><div class="chipz" style="margin-top:8px">${["הייתי חולה","לא הייתי בעיר","דניאל לא הלך לתלמוד תורה","חן לא הלכה לגן","אבא/אמא לקחו"].map(t=>`<span class="chip" onclick="$('exIn').value=this.textContent">${t}</span>`).join("")}</div>`, () => {
+    const r = ($("exIn")||{}).value ? $("exIn").value.trim() : "";
+    if(r.length < 4) return toast("צריך לכתוב סיבה");
+    const day = D.days[VIEW] = D.days[VIEW] || {v:{}};
+    day.ex = Object.assign({}, day.ex, {[id]: r}); if(day.exRej) delete day.exRej[id];
+    day.at = Date.now(); save(); enqueue("PUT", "days/"+VIEW, day); writeSum(); renderTable(); wheelCheck();
+    toast("🙋 נשמר – אבא יראה את הסיבה");
+  }, "שמירה");
+  setTimeout(()=>{ try{ $("exIn").focus(); }catch(e){} }, 100);
+}
+function unExcuse(id){
+  const day = D.days[VIEW]; if(!day || !day.ex) return;
+  delete day.ex[id]; day.at = Date.now(); save(); enqueue("PUT", "days/"+VIEW, day); writeSum(); renderTable(); wheelCheck();
+}
+function spinWheel(){
+  const key = VIEW, w = wheelState(key); if(!w.ok || w.spun || !editable(key)) return;
+  const S8 = wheelSlices(), N = S8.length, tot = S8.reduce((a,x)=>a+(+x.w||1),0);
+  let r = Math.random()*tot, idx = 0; for(; idx<N; idx++){ r -= (+S8[idx].w||1); if(r <= 0) break; } idx = Math.min(idx, N-1);
+  const seg = 360/N, R = 140;
+  const paths = S8.map((x,i) => { const a0 = (i*seg-90)*Math.PI/180, a1 = ((i+1)*seg-90)*Math.PI/180, am = ((i+.5)*seg-90)*Math.PI/180;
+    return `<path d="M150 150 L${150+R*Math.cos(a0)} ${150+R*Math.sin(a0)} A${R} ${R} 0 0 1 ${150+R*Math.cos(a1)} ${150+R*Math.sin(a1)} Z" fill="${x.c||"#6366f1"}" stroke="#fff" stroke-width="3"/>
+      <g transform="translate(${150+R*.66*Math.cos(am)} ${150+R*.66*Math.sin(am)}) rotate(${(i+.5)*seg})"><text text-anchor="middle" font-size="26" y="-4">${x.e||"⭐"}</text><text text-anchor="middle" font-size="12" font-weight="800" fill="#fff" y="14">${esc(x.l.length>11?x.l.slice(0,11):x.l)}</text></g>`; }).join("");
+  const final = 360*6 + (360 - (idx+.5)*seg);
+  $("modal").innerHTML = `<div class="modal"><div class="box" style="text-align:center"><h2>🎡 גלגל המזל</h2>
+    <div style="position:relative;width:300px;max-width:82vw;margin:0 auto"><div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:34px;z-index:2;filter:drop-shadow(0 2px 2px #0008)">🔻</div>
+    <svg id="whl" viewBox="0 0 300 300" style="width:100%;transition:transform 5s cubic-bezier(.12,.75,.15,1)"><circle cx="150" cy="150" r="146" fill="#fde68a"/>${paths}<circle cx="150" cy="150" r="24" fill="#1e1b4b" stroke="#fde68a" stroke-width="5"/><text x="150" y="158" text-anchor="middle" font-size="22">⭐</text></svg></div>
+    <div id="whRes" style="min-height:60px;margin-top:10px;font-size:18px">מסתובב…</div></div></div>`;
+  // נועלים מיד את התוצאה (שלא יסובבו שוב)
+  const x = S8[idx], day = D.days[key] = D.days[key] || {v:{}};
+  day.wh = {i: idx, l: x.l, e: x.e, p: +x.p||0, g: x.g||"", t: Date.now()}; day.at = Date.now();
+  save(); enqueue("PUT", "days/"+key, day);
+  if(x.g){ const k = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const it = {k:"redeem", n:"🎡 גלגל המזל: " + x.g, e:x.e||"🎁", pts:0, kind:"wheel", st:"wait", t:Date.now()};
+    D.kupa[k] = it; enqueue("PUT", "kupa/"+k, it); }
+  try{ sfx && sfx("tick"); }catch(e){}
+  requestAnimationFrame(() => { $("whl").style.transform = `rotate(${final}deg)`; });
+  setTimeout(() => {
+    const lose = /לא נורא/.test(x.l);
+    $("whRes").innerHTML = (lose ? `😅 <b>לא נורא!</b> קיבלת ${x.p||0} נקודות ניחומים – מחר עוד סיבוב!` : `🎉 זכית: ${x.e||""} <b style="color:#fde68a">${esc(x.l)}</b>${x.g?"<br>אבא יביא לך את זה! 🎁":""}`) +
+      `<button class="g" style="width:100%;margin-top:12px" onclick="closeModal();renderToday();renderKupa();renderCoin()">יששש! 🙌</button>`;
+    if(!lose){ celebrate(); try{ praise(x.p >= 50 || x.g ? "top" : "big"); }catch(e){} }
+    tellDad(`🎡 ${KID} סובב את גלגל המזל (יום מושלם!) וזכה: ${x.e||""} ${x.l}${x.g?" – צריך לתת לו 🎁":""}`);
+    writeSum();
+  }, 5200);
+}
+function renderToday(){ renderHeader(); renderChal(); renderWheel(); renderTable(); showTip(); checkUpd(); const st = renderScore(); lastStep = st.step; lastBrk = st.brk.length; lastTop = st.top; }
 
 /* ---------- סימון ---------- */
 function setVal(id, val, srcEl){
@@ -973,6 +1083,7 @@ function setVal(id, val, srcEl){
   const st = calc(VIEW);
   day.sc = st.total; day.pct = st.pct; day.top = st.top;
   save(); enqueue("PUT", "days/"+VIEW, day); writeSum();
+  try{ wheelCheck(); }catch(e){}
   try{ if(NB && VIEW === dk(new Date())) NB.markDay(VIEW); }catch(e){}
   if(it.t !== "neg" && val) setTimeout(()=>chalAuto(id), 900);
   chalNotes();
@@ -1313,7 +1424,7 @@ function renderKupa(){
     if(e.day){ const h = heb(fromDk(e.day)); return `<div class="h"><span class="e">${e.st.top?"🏆":"🪜"}</span><div class="x">יום ${GDAY[fromDk(e.day).getDay()]} ${esc(h.s.split(" ").slice(0,2).join(" "))}<small>${gradeOf(e.st.pct)[0]}</small></div><span class="p plus2"><bdi dir="ltr">+${e.st.total}</bdi></span></div>`; }
     const x = e.x, when = new Date(x.t||0).toLocaleDateString("he-IL");
     if(x.k==="gift") return `<div class="h"><span class="e">🎁</span><div class="x">מתנה מאבא${x.txt?": "+esc(x.txt):""}<small>${when}</small></div><span class="p ${x.pts>=0?"plus2":"min"}"><bdi dir="ltr">${x.pts>=0?"+":""}${x.pts}</bdi></span></div>`;
-    return `<div class="h"><span class="e">${x.e||"🎁"}</span><div class="x">${esc(x.n)}<small>${when} · <span class="st ${x.st}">${x.st==="wait"?"⏳ מחכה לאבא":x.st==="ok"?"✅ אושר":"✖️ לא אושר (הנקודות חזרו)"}</span></small></div><span class="p min"><bdi dir="ltr">−${x.pts}</bdi></span></div>`;
+    return `<div class="h"><span class="e">${x.e||"🎁"}</span><div class="x">${esc(x.n)}<small>${when} · <span class="st ${x.st}">${x.st==="wait"?(x.kind==="wheel"?"⏳ אבא יביא לך":"⏳ מחכה לאבא"):x.st==="ok"?(x.kind==="wheel"?"✅ קיבלת":"✅ אושר"):"✖️ לא אושר (הנקודות חזרו)"}</span></small></div>${x.pts?`<span class="p min"><bdi dir="ltr">−${x.pts}</bdi></span>`:""}</div>`;
   }).join("") || `<p class="muted">עוד אין כלום – מתחילים לטפס! 🪜</p>`;
 }
 function redeem(pid){
