@@ -558,6 +558,8 @@ const DEF_ITEMS = [
   {id:"shower",    n:"התקלחתי", e:"🚿", c:"guf", t:"chk", p:10},
   {id:"teeth",     n:"צחצחתי שיניים", e:"🪥", c:"guf", t:"chk", p:5},
   {id:"room",      n:"סידרתי את החדר", e:"🛏️", c:"guf", t:"chk", p:10},
+  {id:"bed",       n:"סידרתי את המיטה והארון", e:"🛏️", c:"guf", t:"chk", p:10},
+  {id:"tidy",      n:"ארגון: בגדים בארון או בכביסה, נעליים במקום – שום דבר לא מטייל בבית", e:"🧺", c:"guf", t:"chk", p:10},
   {id:"meal",      n:"אכלתי ארוחה מסודרת", e:"🍽️", c:"guf", t:"chk", p:5},
   {id:"sleep",     n:"הלכתי לישון בזמן", e:"😴", c:"guf", t:"chk", p:10},
   {id:"take_chen", n:"לקחתי את חן מהגן", e:"👧", c:"midot", t:"chk", p:15},
@@ -584,6 +586,14 @@ function load(){
   try{ o = JSON.parse(LS.get("sulam")||"{}"); }catch(e){}
   if(!o.set) o.set = DEF_SET();
   if(o.set.items && !o.set.items.some(i=>i.id==="take_chen")){ const i = o.set.items.findIndex(x=>x.c==="midot"); o.set.items.splice(i<0?o.set.items.length:i, 0, {id:"take_chen", n:"לקחתי את חן מהגן", e:"👧", c:"midot", t:"chk", p:15}, {id:"take_dan", n:"לקחתי את דניאל מהתלמוד תורה", e:"👦", c:"midot", t:"chk", p:15}); o.set.at = Date.now(); }
+  // 🧺 סידור מיטה וארון + ארגון בגדים ונעליים – אחרי "סידרתי את החדר"
+  if(o.set.items && !o.set.items.some(i=>i.id==="bed")){
+    const k = o.set.items.findIndex(x=>x.id==="room");
+    o.set.items.splice(k<0 ? o.set.items.length : k+1, 0,
+      {id:"bed", n:"סידרתי את המיטה והארון", e:"🛏️", c:"guf", t:"chk", p:10},
+      {id:"tidy", n:"ארגון: בגדים בארון או בכביסה, נעליים במקום – שום דבר לא מטייל בבית", e:"🧺", c:"guf", t:"chk", p:10});
+    o.set.at = Date.now();
+  }
   // 🤐 "דיברתי בתפילה" – עכשיו לכל תפילה בנפרד (שחרית / מנחה / ערבית), ליד התפילה עצמה
   if(o.set.items && o.set.items.some(i=>i.id==="talk")){
     const old = o.set.items.find(i=>i.id==="talk"), p = old.p || 10;
