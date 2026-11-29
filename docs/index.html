@@ -737,8 +737,10 @@ function renderLive(){
   else body = `<div class="app" style="border:0;padding:0">${appIcon(k)}<div class="n"><b style="font-size:18px">${st.game?"🎮 ":""}${esc(st.an)}</b>
       <span class="muted">${st.since ? "כבר " + durTxt(Date.now() - st.since) : "עכשיו"}${st.game ? " · משחק" : ""}</span></div>
       ${mine ? "" : `<button class="r sm" style="flex:none" onclick="liveBlock('${k}', '${esc(st.an).replace(/'/g,"")}')">🚫 חסום</button>`}</div>`;
+  if(st.pinLock && Date.now() < st.pinLock + 20*60000) body += `<div class="alert" style="margin-top:8px">🔐 הנגן נעול אחרי 3 קודים שגויים<button class="g sm" style="width:100%;margin-top:6px" onclick="pinUnlock()">🔓 לשחרר את הנעילה עכשיו</button></div>`;
   el.innerHTML = `<h2 style="margin-bottom:8px">👀 ${esc(name)} עכשיו ${on ? '<span class="pill on" style="font-size:11px">חי</span>' : ""}</h2>${body}`;
 }
+async function pinUnlock(){ S.st = Object.assign({}, S.st, {pinLock: 0}); renderLive(); await patchCfg({pinUnlock: Date.now()}, "🔓 הנעילה משתחררת בנגן…"); }
 async function liveBlock(k, n){
   if(!confirm(`לחסום את "${n}"?\nהמשחק/האפליקציה ייסגרו מיד בנגן.`)) return;
   await setRule(k, "block"); toast("🚫 " + n + " נחסם");

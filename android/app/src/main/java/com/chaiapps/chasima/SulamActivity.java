@@ -285,7 +285,9 @@ public class SulamActivity extends Activity {
 
         @JavascriptInterface
         public boolean pinOk(String p) {
-            return Pin.check(SulamActivity.this, p);
+            boolean ok = Pin.check(SulamActivity.this, p);
+            if (!ok && Pin.locked(SulamActivity.this)) Pin.show(SulamActivity.this);
+            return ok;
         }
 
         /** 🎛️ הגדרות שאבא קבע מרחוק (קול, צלילים, פתיחה) */

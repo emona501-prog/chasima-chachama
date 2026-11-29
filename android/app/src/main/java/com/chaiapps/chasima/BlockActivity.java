@@ -156,6 +156,7 @@ public class BlockActivity extends Activity {
         l.addView(pc);
         final EditText pin = new EditText(this);
         pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        Pin.noAutofill(pin);
         pin.setHint("קוד הורה");
         pin.setGravity(android.view.Gravity.CENTER);
         pin.setTextColor(Color.WHITE);
@@ -167,10 +168,10 @@ public class BlockActivity extends Activity {
             final int min = o[0];
             String lbl = (sys ? "⚙️ פתח הגדרות/התקנה ל־" : "🔓 פתח את " + name + " ל־") + (min < 60 ? min + " דקות" : (min / 60) + (min == 60 ? " שעה" : " שעות"));
             Ui.button(this, pc, lbl, Ui.GREEN, v -> {
-                String want = Cfg.cfg(this).optString("pin", "");
-                if (want.isEmpty() || !want.equals(pin.getText().toString().trim())) {
-                    pmsg.setText("❌ קוד שגוי");
+                if (!Pin.check(this, pin.getText().toString())) {
                     pin.setText("");
+                    if (Pin.locked(this)) { Pin.show(this); finish(); return; }
+                    pmsg.setText("❌ קוד שגוי · נשארו " + Pin.left(this) + " ניסיונות");
                     return;
                 }
                 long until = System.currentTimeMillis() + min * 60000L;

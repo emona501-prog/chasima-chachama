@@ -469,7 +469,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   </div>
   <div class="card">
     <h2>🔐 הגדרות אבא</h2>
-    <div id="dadLock"><input class="inp" id="pin" type="password" inputmode="numeric" placeholder="קוד אבא"><button style="width:100%" onclick="unlock()">פתיחה</button></div>
+    <div id="dadLock"><input class="inp" id="pin" type="password" inputmode="numeric" autocomplete="off" data-lpignore="true" placeholder="קוד אבא"><button style="width:100%" onclick="unlock()">פתיחה</button></div>
     <div id="dadSet" class="hide">
       <label class="muted">יעד יומי – ראש הסולם (נקודות)</label><input class="inp" id="sTarget" type="number">
       <label class="muted">בונוס על הגעה לראש הסולם</label><input class="inp" id="sBonus" type="number">

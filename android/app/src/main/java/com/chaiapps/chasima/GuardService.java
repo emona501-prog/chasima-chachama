@@ -417,6 +417,10 @@ public class GuardService extends AccessibilityService {
         long a = cfg.optLong("alarm", 0);
         if (fresh("alarm", a)) main.post(this::startAlarm);
         else if (a == 0 && ((alarmMp != null) || (alarmRt != null && alarmRt.isPlaying()))) main.post(this::stopAlarm);
+        if (fresh("pinUnlock", cfg.optLong("pinUnlock", 0))) {
+            Pin.unlock(this);
+            try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"pinLock\":0,\"alert\":\"\"}"); } catch (Exception ignored) {}
+        }
         if (fresh("trailGo", cfg.optLong("trailReq", 0))) Trail.start(this, "dad");
         if (fresh("trailStop", cfg.optLong("trailStop", 0))) { Trail.stop(this); Trail.upload(this, true); }
         if (fresh("photo", cfg.optLong("photoReq", 0))) main.post(() -> CamActivity.snap(this, "parent"));

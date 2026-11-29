@@ -224,6 +224,7 @@ public class MainActivity extends Activity {
         Ui.text(this, c, "כניסת הורה", 16, Color.WHITE, true);
         final EditText pin = new EditText(this);
         pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        Pin.noAutofill(pin);
         pin.setGravity(Gravity.CENTER);
         pin.setTextColor(Color.WHITE);
         pin.setHintTextColor(0x88FFFFFF);
@@ -243,7 +244,7 @@ public class MainActivity extends Activity {
             } else {
                 pin.setText("");
                 if (Pin.locked(this)) { Pin.show(this); finish(); return; }
-                err.setText("קוד שגוי");
+                err.setText("❌ קוד שגוי · נשארו " + Pin.left(this) + " ניסיונות");
             }
         });
     }
