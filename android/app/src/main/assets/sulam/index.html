@@ -6,6 +6,7 @@
 <title>הסולם שלי</title>
 <script src="hb.js"></script>
 <script src="chatx.js"></script>
+<script src="voice/list.js"></script>
 <style>
 :root{--bg1:#1a1046;--bg2:#3b1d8f;--bg3:#0b5f8a;--card:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.68);
 --gold:#fbbf24;--gold2:#f59e0b;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;--pink:#f472b6;--purple:#a78bfa}
@@ -738,8 +739,7 @@ const PRAISE = {
   top: [`${FIRST}! הגעת לראש הסולם! אבא גאה בך!`, "פסגה! אתה מושלם! קיבלת בונוס!", "ראש הסולם! אין עליך!", "וואו! הגעת עד השמיים! כל הכבוד!"],
   morning: [`בוקר טוב ${FIRST}! היום זה יום חדש לטפס!`, `בוקר טוב אלוף! אבא אוהב אותך!`, `${FIRST}, יום חדש, סולם חדש – קדימה!`],
 };
-let VOICES = null;   // הקלטות של אבא: voice/list.json → {small:["a.mp3",...], ...}
-fetch("voice/list.json").then(r=>r.ok?r.json():null).then(j=>{ VOICES=j; }).catch(()=>{});
+let VOICES = window.VOICES_DATA || null;   // הקלטות של אבא: voice/list.js (fetch לא עובד על file:// בנגן)
 let curAudio = null;
 // 🎙️ הקלטות של אבא: voice/list.json → {small:[{f:"s01.mp3", t:"כל הכבוד!"}, ...]} – הטקסט על המסך תואם למה שאבא אומר
 function vFile(e){ return typeof e === "string" ? e : e.f; }
