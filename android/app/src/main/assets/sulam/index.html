@@ -532,9 +532,11 @@ const CATS = [
 const PR3 = (a,b) => [{n:"לא התפללתי",p:0},{n:"התפללתי",p:a},{n:"בכוונה 🔥",p:b}];
 const DEF_ITEMS = [
   {id:"shacharit", n:"שחרית", e:"🌅", c:"tfila", t:"ch", o:PR3(10,20)},
+  {id:"talk_s",    n:"דיברתי באמצע שחרית", e:"🤐", c:"tfila", t:"neg", p:10},
   {id:"mincha",    n:"מנחה", e:"☀️", c:"tfila", t:"ch", o:PR3(8,15)},
+  {id:"talk_m",    n:"דיברתי באמצע מנחה", e:"🤐", c:"tfila", t:"neg", p:10},
   {id:"arvit",     n:"ערבית", e:"🌙", c:"tfila", t:"ch", o:PR3(8,15)},
-  {id:"talk",      n:"דיברתי באמצע התפילה", e:"🤐", c:"tfila", t:"neg", p:10},
+  {id:"talk_a",    n:"דיברתי באמצע ערבית", e:"🤐", c:"tfila", t:"neg", p:10},
   {id:"lm",        n:"ליקוטי מוהר״ן", e:"📘", c:"limud", t:"min", p:2},
   {id:"lh",        n:"ליקוטי הלכות", e:"📗", c:"limud", t:"min", p:2},
   {id:"lt",        n:"ליקוטי תפילות", e:"📙", c:"limud", t:"min", p:2},
@@ -575,6 +577,17 @@ function load(){
   try{ o = JSON.parse(LS.get("sulam")||"{}"); }catch(e){}
   if(!o.set) o.set = DEF_SET();
   if(o.set.items && !o.set.items.some(i=>i.id==="take_chen")){ const i = o.set.items.findIndex(x=>x.c==="midot"); o.set.items.splice(i<0?o.set.items.length:i, 0, {id:"take_chen", n:"לקחתי את חן מהגן", e:"👧", c:"midot", t:"chk", p:15}, {id:"take_dan", n:"לקחתי את דניאל מהתלמוד תורה", e:"👦", c:"midot", t:"chk", p:15}); o.set.at = Date.now(); }
+  // 🤐 "דיברתי בתפילה" – עכשיו לכל תפילה בנפרד (שחרית / מנחה / ערבית), ליד התפילה עצמה
+  if(o.set.items && o.set.items.some(i=>i.id==="talk")){
+    const old = o.set.items.find(i=>i.id==="talk"), p = old.p || 10;
+    o.set.items = o.set.items.filter(i=>i.id!=="talk");
+    [["shacharit","talk_s","שחרית"],["mincha","talk_m","מנחה"],["arvit","talk_a","ערבית"]].forEach(([after,id,nm]) => {
+      if(o.set.items.some(i=>i.id===id)) return;
+      const k = o.set.items.findIndex(x=>x.id===after);
+      o.set.items.splice(k<0 ? o.set.items.length : k+1, 0, {id, n:"דיברתי באמצע " + nm, e:"🤐", c:"tfila", t:"neg", p});
+    });
+    o.set.at = Date.now();
+  }
   if(o.set.items && !o.set.items.some(i=>i.id==="smt")){ const i = o.set.items.findIndex(x=>x.id==="chumash"); o.set.items.splice(i<0?o.set.items.length:i+1, 0, {id:"smt", n:"שניים מקרא ואחד תרגום (העלייה של היום)", e:"📖", c:"limud", t:"chk", p:10}); }
   o.days = o.days || {}; o.kupa = o.kupa || {}; o.msg = o.msg || {}; o.ideas = o.ideas || {}; o.box = o.box || {}; o.arch = o.arch || {};
   return o;
