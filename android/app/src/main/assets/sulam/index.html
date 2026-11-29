@@ -580,7 +580,23 @@ function load(){
 }
 function save(){ try{ LS.set("sulam", JSON.stringify(D)); }catch(e){} }
 const L = { voice: LS.get("voice")!=="false", sfx: LS.get("sfx")!=="false" };
-function setLocal(k,v){ L[k]=v; LS.set(k, v); }
+function setLocal(k,v){ L[k]=v; LS.set(k, v); sulReport(); }
+// 🎛️ אבא קובע מרחוק: קול, צלילים, סרטון פתיחה, תזכורת
+function applyRemote(){
+  try{
+    const r = JSON.parse((NB && NB.sulRemote && NB.sulRemote()) || "{}");
+    if(!r.v || r.v <= (+LS.get("sulV")||0)) return sulReport();
+    LS.set("sulV", r.v);
+    if(r.voice != null){ L.voice = !!r.voice; LS.set("voice", L.voice); }
+    if(r.sfx != null){ L.sfx = !!r.sfx; LS.set("sfx", L.sfx); }
+    if(r.intro) LS.set("introMode", r.intro);
+    if(CUR === "set") renderSet();
+    toast("🎛️ אבא עדכן את ההגדרות");
+  }catch(e){}
+  sulReport();
+}
+function sulReport(){ try{ NB && NB.sulState && NB.sulState(JSON.stringify({voice: L.voice, sfx: L.sfx, intro: LS.get("introMode") || "day"})); }catch(e){} }
+setTimeout(applyRemote, 800);
 
 /* ---------- שרת (דרך הגשר) – עם תור שליחה שעובד גם בלי אינטרנט ---------- */
 const CB = {}; let cbN = 0;
@@ -1323,7 +1339,7 @@ let nEmo = "⭐";
 function renderSet(){
   $("voiceOn").checked = L.voice; $("sfxOn").checked = L.sfx;
   try{ $("verTxt").textContent = "הגרסה שמותקנת: " + (NB && NB.ver ? NB.ver() : "הדגמה"); }catch(e){}
-  $("introOpt").innerHTML = [["day","פעם ביום"],["always","בכל כניסה"],["off","כבוי"]].map(([k,n])=>`<span class="${introMode()===k?"on":""}" onclick="LS.set('introMode','${k}');renderSet()">${n}</span>`).join("");
+  $("introOpt").innerHTML = [["day","פעם ביום"],["always","בכל כניסה"],["off","כבוי"]].map(([k,n])=>`<span class="${introMode()===k?"on":""}" onclick="LS.set('introMode','${k}');sulReport();renderSet()">${n}</span>`).join("");
   $("edList").innerHTML = CATS.map(c => {
     const its = items().filter(it=>it.c===c.id); if(!its.length) return "";
     return `<div class="muted" style="margin:10px 0 2px;font-weight:800">${c.e} ${c.n}</div>` + its.map(it => {

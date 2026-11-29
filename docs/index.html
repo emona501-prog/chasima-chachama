@@ -90,6 +90,8 @@ font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9;border:1p
 .card.flash{animation:flashC 1.2s 2}
 .upl{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:20;background:#111827ee;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px;font-weight:700}
 .lb{position:fixed;inset:0;background:#000e;z-index:30;display:flex;align-items:center;justify-content:center}.lb img{max-width:100%;max-height:100%}
+.rng{width:100%;accent-color:#f59e0b;height:28px}
+.dv{display:flex;align-items:center;gap:8px;margin:6px 0}.dv b{min-width:92px;font-size:14px}.dv span{min-width:40px;text-align:left;font-weight:700}
 .bar{height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--green);border-radius:99px}
 .bar i.over{background:var(--red)}
@@ -457,6 +459,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     </div>
 
     <div id="t-set" class="hide">
+      <div class="card" id="devCard"></div>
       <div class="card">
         <h2>📲 עדכון הנגן מרחוק</h2>
         <p class="muted">הנגן יוריד לבד את הגרסה החדשה. בסוף צריך לחיצה אחת על "התקן" בנגן (דרישת אנדרואיד).</p>
@@ -674,6 +677,7 @@ async function pollAll(force){
 /* ---------- תצוגה ---------- */
 function render(node){
   if(node==="cfg"||node==="st") renderWake();
+  if(node==="st") renderDev(true);
   if(node==="cfg"||node==="st"||node==="apps") renderGame();
   if(node==="cfg"){ renderMode(); renderApps(); renderTime(); renderSettings(); renderReqs(); renderSecure(); renderSites(); renderSiteReqs(); }
   if(node==="sitereq") renderSiteReqs();
@@ -851,6 +855,52 @@ async function toggleGame(k){
   const nv = isGameK(k) ? 0 : 1;
   S.cfg.gameOv = Object.assign({}, S.cfg.gameOv, {[k]: nv}); renderApps(); renderGame();
   try{ await fb("PATCH", `d/${ID}/cfg/gameOv`, {[k]: nv}); toast(nv ? "🎮 סומן כמשחק" : "✅ סומן כלא-משחק"); }catch(e){ toast("❌ " + e.message); }
+}
+
+/* 🎛️ שליטה בהגדרות הנגן מרחוק */
+let DV = null, DVdirty = false;
+function devInit(){
+  const st = (S.st||{}).dev || {};
+  DV = {vol: Object.assign({m:60, r:60, n:60, a:80}, st.vol||{}), bri: st.bri ?? 60, auto: !!st.auto, to: st.to || 60, fs: st.fs || 1,
+        voice: ((st.sul||{}).voice) ?? true, sfx: ((st.sul||{}).sfx) ?? true, intro: (st.sul||{}).intro || "day", rem: st.rem || ""};
+}
+function renderDev(fromPoll){
+  const el = $("devCard"); if(!el) return;
+  if(fromPoll && DVdirty) return;                 // אבא באמצע שינוי – לא נוגעים
+  if(!DV || (fromPoll && !DVdirty)) devInit();
+  const st = S.st||{}, dv = st.dev || {}, ok = dv.ws;
+  const sl = (lbl, path, v, min, max, step, unit) => `<div class="dv"><b>${lbl}</b><input class="rng" type="range" min="${min}" max="${max}" step="${step||1}" value="${v}" oninput="devSet('${path}', +this.value, this)"><span>${unit ? unit(v) : v + "%"}</span></div>`;
+  const ch = (path, cur, opts) => `<div style="display:flex;flex-wrap:wrap;gap:5px;margin:4px 0">${opts.map(([v,l]) => `<button class="sm ${cur===v?"y":"ghost"}" style="flex:1 1 22%" onclick="devSet('${path}', ${JSON.stringify(v)})">${l}</button>`).join("")}</div>`;
+  const toL = v => v < 60 ? v + " שנ׳" : (v/60) + " דק׳";
+  el.innerHTML = `<h2>🎛️ הגדרות הנגן – מכאן</h2>
+    <p class="muted" style="margin-top:-4px">משנים, לוחצים "החל בנגן" – והנגן מתעדכן תוך כמה שניות</p>
+    <div style="margin-top:8px"><b>🔊 עוצמות</b></div>
+    ${sl("🎵 מוזיקה/וידאו","vol.m",DV.vol.m,0,100,5)}${sl("📞 צלצול","vol.r",DV.vol.r,0,100,5)}${sl("🔔 התראות","vol.n",DV.vol.n,0,100,5)}${sl("⏰ שעון מעורר","vol.a",DV.vol.a,0,100,5)}
+    <div style="margin-top:10px"><b>🔆 מסך</b>${ok === false ? ` <span class="muted" style="color:#fca5a5">(צריך אישור חד-פעמי בנגן: חסימה חכמה ← קוד ← "לאשר הרשאות")</span>` : ""}</div>
+    <div class="row" style="margin:4px 0"><span style="flex:1">בהירות אוטומטית</span><label class="sw"><input type="checkbox" ${DV.auto?"checked":""} onchange="devSet('auto', this.checked)"><i></i></label></div>
+    ${DV.auto ? "" : sl("☀️ בהירות","bri",DV.bri,5,100,5)}
+    <div class="muted" style="margin-top:4px">⏲️ המסך נכבה אחרי:</div>${ch("to", DV.to, [[30,"30 שנ׳"],[60,"דקה"],[120,"2 דק׳"],[300,"5 דק׳"],[600,"10 דק׳"]])}
+    <div class="muted">🔤 גודל טקסט:</div>${ch("fs", DV.fs, [[0.85,"קטן"],[1,"רגיל"],[1.15,"גדול"],[1.3,"ענק"]])}
+    <div style="margin-top:10px"><b>🪜 הסולם</b></div>
+    <div class="row" style="margin:4px 0"><span style="flex:1">🎙️ עידודים בקול (שלך)</span><label class="sw"><input type="checkbox" ${DV.voice?"checked":""} onchange="devSet('voice', this.checked)"><i></i></label></div>
+    <div class="row" style="margin:4px 0"><span style="flex:1">🎶 צלילים</span><label class="sw"><input type="checkbox" ${DV.sfx?"checked":""} onchange="devSet('sfx', this.checked)"><i></i></label></div>
+    <div class="muted">🎬 סרטון פתיחה:</div>${ch("intro", DV.intro, [["day","פעם ביום"],["always","בכל כניסה"],["off","כבוי"]])}
+    <div class="row" style="margin:6px 0"><span style="flex:1">⏰ תזכורת יומית לסולם</span><input type="time" value="${DV.rem}" style="width:120px" onchange="devSet('rem', this.value)"><button class="ghost sm" style="flex:none" onclick="devSet('rem','')">✕</button></div>
+    <button class="g" style="width:100%;margin-top:8px" onclick="devApply()">✅ החל בנגן</button>
+    <div class="muted" style="margin-top:6px">${esc(st.devMsg||"")}${dv.vol ? ` · עכשיו בנגן: 🎵${dv.vol.m}% 📞${dv.vol.r}% ⏰${dv.vol.a}%${dv.ring===0?" · 🔕 מצב שקט":dv.ring===1?" · 📳 רטט":""}` : ""}</div>`;
+}
+function devSet(path, v, inp){
+  DVdirty = true;
+  if(path.startsWith("vol.") || path === "bri"){ if(path === "bri") DV.bri = v; else DV.vol[path.slice(4)] = v; if(inp) inp.nextElementSibling.textContent = v + "%"; return; }
+  DV[path] = v; renderDev(false);
+}
+async function devApply(){
+  const v = Date.now();
+  const dev = {v, vol: DV.vol, to: DV.to, fs: DV.fs, auto: DV.auto}; if(!DV.auto) dev.bri = DV.bri;
+  const sul = {v, voice: DV.voice, sfx: DV.sfx, intro: DV.intro, rem: DV.rem};
+  S.st = Object.assign({}, S.st, {devMsg: "⏳ שולח לנגן…"});
+  patchCfg({dev, sul}, "🎛️ ההגדרות נשלחו לנגן"); renderDev(false);
+  setTimeout(() => { DVdirty = false; }, 15000);   // אחרי שהנגן מדווח – מציגים את המצב האמיתי
 }
 
 function curMode(){

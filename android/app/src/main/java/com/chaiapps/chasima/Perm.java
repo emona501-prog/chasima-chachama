@@ -28,6 +28,7 @@ final class Perm {
     private static SharedPreferences sp(Activity a) { return a.getSharedPreferences("perm", 0); }
 
     static boolean granted(Activity a, String name) {
+        if ("write".equals(name)) return android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.System.canWrite(a);
         if ("notif".equals(name)) {
             try {
                 android.app.NotificationManager nm = (android.app.NotificationManager) a.getSystemService(Activity.NOTIFICATION_SERVICE);
@@ -66,14 +67,17 @@ final class Perm {
     static void openSettings(Activity a, String name) {
         try {
             Intent i;
-            if ("notif".equals(name) && Build.VERSION.SDK_INT >= 26) {
+            if ("write".equals(name) && Build.VERSION.SDK_INT >= 23) {
+                i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + a.getPackageName()));
+            } else if ("notif".equals(name) && Build.VERSION.SDK_INT >= 26) {
                 i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName());
             } else {
                 i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()));
             }
             a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            String what = "mic".equals(name) ? "מיקרופון" : "camera".equals(name) ? "מצלמה" : "location".equals(name) ? "מיקום" : "התראות";
-            android.widget.Toast.makeText(a, "🔑 לוחצים \"הרשאות\" ← " + what + " ← \"אפשר\"", android.widget.Toast.LENGTH_LONG).show();
+            String what = "write".equals(name) ? "שינוי הגדרות מערכת" : "mic".equals(name) ? "מיקרופון" : "camera".equals(name) ? "מצלמה" : "location".equals(name) ? "מיקום" : "התראות";
+            android.widget.Toast.makeText(a, "write".equals(name) ? "🔑 מדליקים \"לאפשר שינוי הגדרות מערכת\" וחוזרים"
+                    : "🔑 לוחצים \"הרשאות\" ← " + what + " ← \"אפשר\"", android.widget.Toast.LENGTH_LONG).show();
         } catch (Exception ignored) {}
     }
 }

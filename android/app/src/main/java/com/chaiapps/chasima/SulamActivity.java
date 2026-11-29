@@ -144,6 +144,14 @@ public class SulamActivity extends Activity {
             web.evaluateJavascript("try{chatOnly(false);introEnd();go('" + view + "')}catch(e){}", null);
     }
 
+    /** אבא שינה הגדרות סולם – אם הסולם פתוח, מחילים מיד */
+    static void remoteSet() {
+        try {
+            SulamActivity a = live == null ? null : live.get();
+            if (a != null && a.web != null) a.runOnUiThread(() -> a.web.evaluateJavascript("try{applyRemote()}catch(e){}", null));
+        } catch (Exception ignored) {}
+    }
+
     /** הנגן נעול (3 קודים שגויים / נעילה מרחוק) – פתוח רק הצ'אט עם אבא */
     static boolean lockedNow(android.content.Context c) {
         try {
@@ -182,7 +190,7 @@ public class SulamActivity extends Activity {
     protected void onResume() {
         super.onResume();
         live = new java.lang.ref.WeakReference<>(this);
-        if (web != null) { final boolean lk = lockedNow(); web.postDelayed(() -> web.evaluateJavascript("try{chatOnly(" + lk + ")}catch(e){}", null), 300); }
+        if (web != null) { final boolean lk = lockedNow(); web.postDelayed(() -> web.evaluateJavascript("try{chatOnly(" + lk + ");applyRemote()}catch(e){}", null), 300); }
         // חוזרים מברסלב PRO – מבקשים ממנו לשלוח שוב (ואם כבר שלח – הדף יקבל את האחרון)
         String d = Cfg.p(this).getString("bp", "");
         if (!d.isEmpty() && web != null) web.postDelayed(() -> pushBp(d), 400);
@@ -279,6 +287,14 @@ public class SulamActivity extends Activity {
         public boolean pinOk(String p) {
             return Pin.check(SulamActivity.this, p);
         }
+
+        /** 🎛️ הגדרות שאבא קבע מרחוק (קול, צלילים, פתיחה) */
+        @JavascriptInterface
+        public String sulRemote() { return Cfg.p(SulamActivity.this).getString("sulRemote", ""); }
+
+        /** הסולם מדווח לאבא מה מוגדר אצלו */
+        @JavascriptInterface
+        public void sulState(String json) { Cfg.p(SulamActivity.this).edit().putString("sulState", json == null ? "" : json).apply(); }
 
         /** granted / ask / blocked */
         @JavascriptInterface

@@ -717,10 +717,35 @@ public class GuardService extends AccessibilityService {
             applyIcon();
             syncAlarmSound();
             syncWake();
+            syncDev();
             handleCmds();
         } catch (Exception ex) {
             Cfg.p(this).edit().putString("cfgErr", String.valueOf(ex.getMessage())).apply();
         }
+    }
+
+    /** 🎛️ הגדרות הנגן שאבא שינה מרחוק */
+    private void syncDev() {
+        try {
+            JSONObject cfg = Cfg.cfg(this);
+            JSONObject d = cfg.optJSONObject("dev");
+            if (d != null && d.optLong("v", 0) > Cfg.p(this).getLong("devV", 0)) {
+                Cfg.p(this).edit().putLong("devV", d.optLong("v")).apply();
+                final JSONObject dd = d;
+                final String[] err = {""};
+                java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+                main.post(() -> { err[0] = DevCtl.apply(this, dd); l.countDown(); });
+                l.await(3, java.util.concurrent.TimeUnit.SECONDS);
+                Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("devMsg", err[0].isEmpty() ? "✅ ההגדרות הוחלו בנגן" : "⚠️ " + err[0])
+                        .put("dev", DevCtl.state(this)).toString());
+            }
+            JSONObject su = cfg.optJSONObject("sul");
+            if (su != null && su.optLong("v", 0) > Cfg.p(this).getLong("sulV", 0)) {
+                Cfg.p(this).edit().putLong("sulV", su.optLong("v")).apply();
+                DevCtl.applySul(this, su);
+                SulamActivity.remoteSet();
+            }
+        } catch (Exception ignored) {}
     }
 
     /** ⏰ שעון מעורר: מתזמנים מחדש כשאבא משנה, ומורידים את הקלטת ההשכמה */
@@ -839,6 +864,7 @@ public class GuardService extends AccessibilityService {
                 st.put("v", BuildConfig.VERSION_NAME);
                 st.put("used", Cfg.usedSec(this) / 60);
                 st.put("gameUsed", Cfg.gameSec(this) / 60);
+                st.put("dev", DevCtl.state(this));
                 st.put("cfgAt", Cfg.p(this).getLong("cfgAt", 0));
                 JSONObject rl = Cfg.cfg(this).optJSONObject("rules");
                 st.put("rules", rl == null ? 0 : rl.length());
