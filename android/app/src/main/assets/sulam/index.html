@@ -291,6 +291,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .msgcard{background:linear-gradient(135deg,#fff7d6,#fde68a);color:#4a2a00;border-radius:20px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #fbbf2444;animation:bpop .5s}
 .msgcard .e{font-size:32px}.msgcard b{display:block;font-size:12px;color:#92400e}.msgcard div{flex:1;font-weight:800;font-size:15px}
+.i3d{vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 3px #0005)}
 </style>
 </head>
 <body>
@@ -530,6 +531,12 @@ const CATS = [
   {id:"midot", n:"מידות ובית", e:"💛"},
 ];
 const PR3 = (a,b) => [{n:"לא התפללתי",p:0},{n:"התפללתי",p:a},{n:"בכוונה 🔥",p:b}];
+// 🎨 אייקוני תלת-מימד לסעיפים (ic/<id>.png) – אם אין, אימוג׳י
+const ICON_IDS = ["shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
+function ie(it, px){
+  const id = /^talk_/.test(it.id) ? "talk" : it.id;
+  return ICON_IDS.includes(id) ? `<img class="i3d" src="ic/${id}.png" alt="" style="width:${px||30}px;height:${px||30}px">` : (it.e || "⭐");
+}
 const DEF_ITEMS = [
   {id:"shacharit", n:"שחרית", e:"🌅", c:"tfila", t:"ch", o:PR3(10,20)},
   {id:"talk_s",    n:"דיברתי באמצע שחרית", e:"🤐", c:"tfila", t:"neg", p:10},
@@ -928,7 +935,7 @@ function renderTable(){
         ctl = `<div class="chs">${(it.o||[]).map((o,i)=>`<span class="${+val===i&&(i>0||val!==undefined)?"on":""} ${i===2?"k2":""}" onclick="event.stopPropagation();setCh('${it.id}',${i})">${esc(o.n)}</span>`).join("")}</div>`; }
       const tap = (it.t==="chk"||it.t==="neg") ? `onclick="toggle('${it.id}')"` : "";
       h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
-        <div class="ic">${it.e||"⭐"}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span></div>${ctl}</div>`;
+        <div class="ic">${ie(it, 44)}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span></div>${ctl}</div>`;
     }
     h += `</div>`;
   }
@@ -1340,9 +1347,9 @@ function renderStats(){
   const mx = Math.max(1, ...Object.values(mins));
   const L2 = items().filter(it=>it.t==="min").sort((a,b)=>(mins[b.id]||0)-(mins[a.id]||0));
   const tm = Object.values(mins).reduce((a,b)=>a+b,0);
-  $("learn").innerHTML = `<p class="muted">סה״כ ${Math.floor(tm/60)} שעות ו-${tm%60} דקות 👏</p>` + L2.map(it=>`<div class="ir"><span class="nm">${it.e} ${esc(it.n)}</span><div class="bar3"><i style="width:${(mins[it.id]||0)/mx*100}%"></i></div><span class="vv">${mins[it.id]||0} דק׳</span></div>`).join("");
+  $("learn").innerHTML = `<p class="muted">סה״כ ${Math.floor(tm/60)} שעות ו-${tm%60} דקות 👏</p>` + L2.map(it=>`<div class="ir"><span class="nm">${ie(it, 22)} ${esc(it.n)}</span><div class="bar3"><i style="width:${(mins[it.id]||0)/mx*100}%"></i></div><span class="vv">${mins[it.id]||0} דק׳</span></div>`).join("");
   const T = items().filter(it=>cnt[it.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]).slice(0,8);
-  $("topItems").innerHTML = T.map(it=>`<div class="ir"><span class="nm">${it.e} ${esc(it.n)}</span><div class="bar3"><i style="width:${cnt[it.id]/30*100}%"></i></div><span class="vv">${cnt[it.id]} ימים</span></div>`).join("") || `<p class="muted">עוד אין נתונים</p>`;
+  $("topItems").innerHTML = T.map(it=>`<div class="ir"><span class="nm">${ie(it, 22)} ${esc(it.n)}</span><div class="bar3"><i style="width:${cnt[it.id]/30*100}%"></i></div><span class="vv">${cnt[it.id]} ימים</span></div>`).join("") || `<p class="muted">עוד אין נתונים</p>`;
 }
 
 /* ======================= הגדרות ======================= */
@@ -1359,7 +1366,7 @@ function renderSet(){
       const unit = it.t==="min" ? "לדקה" : it.t==="neg" ? "מינוס" : it.t==="ch" ? "" : "נק׳";
       const pts = it.t==="ch" ? (DAD ? (it.o||[]).slice(1).map((o,i)=>`<input class="pt" type="number" value="${o.p}" onchange="setOpt('${it.id}',${i+1},this.value)">`).join("") : (it.o||[]).slice(1).map(o=>o.p).join("/")+" נק׳")
         : (DAD ? `<input class="pt" type="number" value="${it.p}" onchange="setPts('${it.id}',this.value)">` : `${it.p} ${unit}`);
-      return `<div class="ed"><span class="ic">${it.e}</span><div class="nm">${esc(it.n)}<small>${pts}</small></div>
+      return `<div class="ed"><span class="ic">${ie(it, 34)}</span><div class="nm">${esc(it.n)}<small>${pts}</small></div>
         ${it.own||DAD?`<button class="r sm" onclick="delItem('${it.id}')">🗑️</button>`:""}
         <label class="sw"><input type="checkbox" ${it.hid?"":"checked"} onchange="hideItem('${it.id}',!this.checked)"><i></i></label></div>`;
     }).join("");
@@ -1414,7 +1421,7 @@ function renderHelp(){
   $("v-help").querySelector("ol li b").parentElement.innerHTML = `<b>מטפסים</b> – כל ${Math.round(T/STEPS)} נקודות = שלב, והשלבים שעברת נצבעים בזהב.`;
   const rows = items().filter(it=>!it.hid).map(it => {
     const v = it.t==="ch" ? `${it.o[1].p} · בכוונה ${it.o[2].p}` : it.t==="min" ? `${it.p} לדקה` : it.t==="neg" ? `−${it.p}` : `${it.p}`;
-    return `<tr><td>${it.e} ${esc(it.n)}</td><td><bdi>${v}</bdi></td></tr>`;
+    return `<tr><td>${ie(it, 22)} ${esc(it.n)}</td><td><bdi>${v}</bdi></td></tr>`;
   });
   rows.push(`<tr><td>🏆 ראש הסולם (${T})</td><td>בונוס ${+D.set.bonus||0}</td></tr>`);
   $("ptsTable").innerHTML = rows.join("");
