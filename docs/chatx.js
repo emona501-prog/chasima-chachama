@@ -252,10 +252,11 @@ async function pttDown(e){
   const B = window.ChasimaApp || window.Sulam || null;
   try{ const ps = B && B.permState ? B.permState("mic") : ""; if(ps && ps !== "granted"){ if(c.me === "p" && B.askPerm){ toast("🔑 לאשר מיקרופון…"); B.askPerm("mic"); } else toast("🎤 המיקרופון לא מאושר – אבא צריך לאשר"); return; } }catch(_){}
   PT = {t0: Date.now(), pending: true};
+  pttUi(true, "⏳ פותח מיקרופון…");
   let ms;
   try{ ms = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
-  catch(_){ PT = null; if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); } return toast("🎤 צריך לאשר מיקרופון"); }
-  if(!PT){ ms.getTracks().forEach(t => t.stop()); return; }   // עזב לפני שהמיקרופון נפתח
+  catch(_){ PT = null; pttUi(false); if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); } return toast("🎤 צריך לאשר מיקרופון"); }
+  if(!PT){ ms.getTracks().forEach(t => t.stop()); pttUi(false); return; }
   // 🎛️ אפקט קול-מכשיר-קשר צרוב בהקלטה: פס צר + קצת עיוות
   PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
   try{ await PTac.resume(); }catch(_){}
@@ -277,27 +278,42 @@ async function pttDown(e){
   };
   PT.mr = mr; PT.t1 = Date.now(); PT.pending = false;
   pttFx(true);
-  setTimeout(() => { if(PT && PT.mr === mr) mr.start(200); }, 180);
+  mr.start(200);
   pttUi(true);
-  PT.iv = setInterval(() => { const s = (Date.now() - PT.t1)/1000; const el = document.getElementById("pttLbl"); if(el) el.textContent = "🔴 משדר… " + fmt(s); if(s >= 60) pttUp(); }, 250);
+  PT.iv = setInterval(() => { if(!PT) return; const s = (Date.now() - PT.t1)/1000; const el = document.getElementById("pttLbl"); if(el) el.textContent = "🔴 משדר… " + fmt(s); if(s >= 60) pttStop(false); }, 250);
+  if(PT.stopWhenReady) setTimeout(() => pttStop(PT && PT.cancel), 600);
 }
+// שני מצבים: מחזיקים ועוזבים = נשלח · לחיצה קצרה = מתחיל, לחיצה נוספת (או ➤) = נשלח
 function pttUp(e){
   if(e) e.preventDefault();
   if(!PT) return;
-  if(PT.pending){ PT = null; return; }
+  const held = Date.now() - PT.t0;
+  if(held < 450 && !PT.tap){ PT.tap = true; pttUi(true); return; }   // לחיצה קצרה → מצב "לחץ שוב לשליחה"
+  pttStop(false);
+}
+function pttStop(cancel){
+  if(!PT) return;
+  PT.cancel = !!cancel;
+  if(PT.pending){ PT.stopWhenReady = true; return; }
   clearInterval(PT.iv);
   try{ PT.mr.state !== "inactive" ? PT.mr.stop() : null; }catch(_){}
 }
-function pttUi(on){
+window.pttStop = pttStop;
+function pttUi(on, lbl){
   const b = document.getElementById(C().pttBtn); if(b) b.classList.toggle("pttOn", on);
   let bar = document.getElementById("pttBar");
-  if(on){ if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().barBottom ? C().barBottom() - 62 : 60) + "px"; bar.innerHTML = `<div class="dot"></div><div class="tm" id="pttLbl">🔴 משדר…</div><span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`; document.body.appendChild(bar); } }
-  else if(bar) bar.remove();
+  if(!on){ if(bar) bar.remove(); return; }
+  if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().barBottom ? C().barBottom() - 62 : 60) + "px"; document.body.appendChild(bar); }
+  const tap = PT && PT.tap;
+  bar.innerHTML = `<div class="dot"></div><div class="tm" id="pttLbl">${lbl || "🔴 משדר…"}</div>` +
+    (tap ? `<button class="x" onclick="pttStop(true)">🗑️</button><button class="s" onclick="pttStop(false)">➤ שלח</button>` : `<span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`);
 }
 window.pttBind = function(){
   const b = document.getElementById(C().pttBtn); if(!b || b._ptt) return; b._ptt = 1;
-  b.addEventListener("pointerdown", pttDown); b.addEventListener("pointerup", pttUp); b.addEventListener("pointercancel", pttUp);
+  b.addEventListener("pointerdown", e => { e.preventDefault(); if(PT && PT.tap){ pttStop(false); return; } pttDown(e); });
+  b.addEventListener("pointerup", e => { if(PT && !PT.tapDone){ pttUp(e); } });
   b.addEventListener("contextmenu", e => e.preventDefault());
+  b.addEventListener("click", e => e.preventDefault());
 };
 /* השמעה בדפדפן (כשהאפליקציה פתוחה) */
 let PTq = Promise.resolve();
