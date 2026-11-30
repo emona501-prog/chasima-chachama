@@ -7,6 +7,7 @@
 <script src="hb.js"></script>
 <script src="chatx.js"></script>
 <script src="voice/list.js"></script>
+<script src="bot.js"></script>
 <style>
 :root{--bg1:#1a1046;--bg2:#3b1d8f;--bg3:#0b5f8a;--card:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.68);
 --gold:#fbbf24;--gold2:#f59e0b;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;--pink:#f472b6;--purple:#a78bfa}
@@ -296,6 +297,11 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .wcard.lk{opacity:.85}.wico{font-size:40px}.wico.spin{animation:wspin 3s linear infinite}
 @keyframes wspin{to{transform:rotate(360deg)}}@keyframes wpulse{50%{box-shadow:0 0 0 8px #fde68a33}}
 .exl{display:inline-block;margin-inline-start:6px;font-size:11px;opacity:.7;text-decoration:underline;cursor:pointer;white-space:nowrap}
+.bm{max-width:86%;padding:10px 13px;border-radius:16px;margin:8px 0;line-height:1.6;font-size:15px}
+.bm.me{background:#6366f1;color:#fff;margin-inline-start:auto;border-bottom-right-radius:4px}
+.bm.bot{background:rgba(255,255,255,.12);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bm .chip{display:inline-block;margin:3px 2px;cursor:pointer}
+#botIn{background:rgba(255,255,255,.1);border:1px solid var(--line);color:#fff;border-radius:14px;padding:10px 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -308,6 +314,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
       <div class="chipz" id="chips"></div>
     </div>
     <div class="helpb" onclick="go('help')">📖<small>מדריך</small></div>
+    <div class="helpb" onclick="go('bot')">🤖<small>שאל</small></div>
     <div class="coin" onclick="go('kupa')"><span id="coinN">0</span><small>בקופה ⭐</small></div>
   </div>
   <main>
@@ -399,6 +406,12 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 <div class="pend hide" id="chatPend"></div>
 <div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';cxSync()"></textarea><button class="g hide" id="chatSendB" onclick="chatSend()">➤</button><button class="g cxmic" id="chatMicB" onclick="cxRec()" title="הודעה קולית">🎤</button><button class="g pttb" id="chatPttB" title="מכשיר קשר – לוחצים ומחזיקים">📻</button></div>
 <input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
+</div>
+<div id="v-bot" class="hide"><main style="padding-bottom:150px">
+  <div class="card"><h2 style="margin:0">🤖 שאל את הסולם</h2><p class="muted" style="margin:4px 0 0">שואלים כל שאלה על הנקודות, הלימוד, התפילות, המשחקים והפרסים</p></div>
+  <div id="botList"></div>
+</main>
+<div class="chatbar"><input id="botIn" placeholder="למשל: כמה למדתי השבוע?" onkeydown="if(event.key==='Enter')botAsk()" style="flex:1"><button class="g" onclick="botAsk()">➤</button></div>
 </div>
 <div id="v-box" class="hide"><main>
   <div class="card"><h2>💌 התיבה של אבא</h2><p class="muted">כל מילה טובה שאבא שלח לך – שמורה כאן לתמיד ❤️</p></div>
@@ -1948,9 +1961,9 @@ function go(v){
   CUR = v;
   if(CHATONLY && v !== "chat") v = "chat";
   if(v !== "chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
-  ["today","cal","kupa","stats","set","help","box","chat"].forEach(x => $("v-"+x).classList.toggle("hide", x!==v));
+  ["today","cal","kupa","stats","set","help","box","chat","bot"].forEach(x => $("v-"+x).classList.toggle("hide", x!==v));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v===v));
-  if(v==="today") renderToday(); if(v==="cal") renderCal(); if(v==="kupa") renderKupa(); if(v==="stats") renderStats(); if(v==="set") renderSet(); if(v==="help") renderHelp(); if(v==="box") renderBox(); if(v==="chat"){ chatLoad(true); }
+  if(v==="today") renderToday(); if(v==="cal") renderCal(); if(v==="kupa") renderKupa(); if(v==="stats") renderStats(); if(v==="set") renderSet(); if(v==="help") renderHelp(); if(v==="box") renderBox(); if(v==="chat"){ chatLoad(true); } if(v==="bot") renderBot();
   if(v!=="chat") scrollTo(0,0); miniScroll();
 }
 function renderAll(){ if(CUR==="today") renderToday(); else go(CUR); renderCoin(); }
