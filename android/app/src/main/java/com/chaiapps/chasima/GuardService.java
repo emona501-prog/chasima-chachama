@@ -78,6 +78,15 @@ public class GuardService extends AccessibilityService {
             Outbox.flush(GuardService.this, false);
             if (Cfg.setupDone(GuardService.this)) Ptt.start(GuardService.this, Cfg.deviceId(GuardService.this), "k", () -> !Wake.holyNow(GuardService.this));
             Trail.tick(GuardService.this);
+            // 📍 מיקום תמיד דולק (אם אבא ביקש) / הדלקה שחיכתה לפתיחת המסך
+            try {
+                if (!Loc.enabled(GuardService.this) && screenOn() && !locFixing()) {
+                    android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                    boolean unlocked = km == null || !km.isKeyguardLocked();
+                    if (unlocked && (locFixPending || Cfg.cfg(GuardService.this).optBoolean("locAlways", false)) && System.currentTimeMillis() - lastLocFix > 60000)
+                        fixLocation(locFixPending);
+                }
+            } catch (Exception ignored) {}
             sessScreen();
             if (System.currentTimeMillis() - lastBeat > 45000 || (!current.equals(beatPkg) && System.currentTimeMillis() - lastBeat > 2500)) beat();
             main.postDelayed(this, 6000);
@@ -196,6 +205,7 @@ public class GuardService extends AccessibilityService {
      */
     private boolean guardedScreen() {
         lastGuardTitle = "";
+        if (locFixing()) return false;
         if (!Cfg.setupDone(this)) return false;
         if (Cfg.localSettingsUntil(this) > System.currentTimeMillis()) return false;
         String c = currentCls.toLowerCase(java.util.Locale.US);
@@ -327,6 +337,7 @@ public class GuardService extends AccessibilityService {
     private long lastPinLockAt = 0;
 
     private void check(String pkg) {
+        if (locFixing() && (pkg.equals(Rules.SETTINGS) || pkg.contains("gms") || pkg.contains("google"))) return;   // השומר מדליק מיקום
         // 💬 הצ'אט עם אבא תמיד פתוח – גם בנעילה (הסולם נפתח אז במצב "רק צ'אט")
         boolean chat = pkg.equals(getPackageName()) && (currentCls.contains("SulamActivity") || currentCls.contains("ChatActivity"));
         if (Pin.locked(this) && !chat && !Rules.isPhone(pkg) && !currentCls.contains("PinLockActivity")) {
@@ -423,7 +434,7 @@ public class GuardService extends AccessibilityService {
         }
         if (fresh("trailGo", cfg.optLong("trailReq", 0))) Trail.start(this, "dad");
         if (fresh("trailStop", cfg.optLong("trailStop", 0))) { Trail.stop(this); Trail.upload(this, true); }
-        if (fresh("photo", cfg.optLong("photoReq", 0))) main.post(() -> CamActivity.snap(this, "parent"));
+        if (fresh("photo", cfg.optLong("photoReq", 0))) { final String fc = cfg.optString("photoCam", "front"); main.post(() -> CamActivity.snap(this, "parent", fc)); }
         JSONObject banner = cfg.optJSONObject("banner");
         if (banner != null && fresh("banner", banner.optLong("t", 0))) {
             final String txt = banner.optString("txt", "");
@@ -443,6 +454,7 @@ public class GuardService extends AccessibilityService {
         }
         if (fresh("loc", cfg.optLong("locateReq", 0))) {
             io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"locMsg\":\"⏳ מחפש מיקום…\"}"); } catch (Exception ignored) {} });
+            if (!Loc.enabled(this)) main.post(() -> fixLocation(true));
             Loc.fresh(this, (lc, err) -> io.execute(() -> {
                 try {
                     if (lc != null) Fb.patch("d/" + Cfg.deviceId(this) + "/loc", lc.toString());
@@ -450,6 +462,86 @@ public class GuardService extends AccessibilityService {
                 } catch (Exception ignored) {}
             }));
         }
+    }
+
+    // 📍 הדלקת מיקום מרחוק: אנדרואיד לא נותן לאפליקציות להדליק מיקום ישירות,
+    // אז השומר (נגישות) פותח את מסך המיקום ולוחץ בעצמו על המתג.
+    private volatile long locFixUntil = 0, lastLocFix = 0;
+    private boolean locFixPending = false;
+
+    boolean locFixing() { return System.currentTimeMillis() < locFixUntil; }
+
+    private void locMsg(String m) { io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("locMsg", m).toString()); } catch (Exception ignored) {} }); }
+
+    void fixLocation(boolean fromDad) {
+        if (Loc.enabled(this)) { locFixPending = false; return; }
+        long now = System.currentTimeMillis();
+        if (now - lastLocFix < 20000) return;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (pm != null && !pm.isInteractive()) {
+            try { pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "chasima:loc").acquire(15000); } catch (Exception ignored) {}
+        }
+        if (km != null && km.isKeyguardLocked()) {
+            locFixPending = true;
+            if (fromDad) locMsg("🔒 המסך של הנגן נעול – המיקום יידלק ברגע שנחמן יפתח את הנגן");
+            return;
+        }
+        lastLocFix = now; locFixUntil = now + 20000; locFixPending = false;
+        if (fromDad) locMsg("📍 מדליק את המיקום בנגן…");
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        } catch (Exception e) { locFixUntil = 0; return; }
+        locTry(0);
+    }
+
+    private void locTry(int n) {
+        main.postDelayed(() -> {
+            if (Loc.enabled(this)) {
+                locFixUntil = 0;
+                performGlobalAction(GLOBAL_ACTION_HOME);
+                locMsg("✅ המיקום הודלק בנגן – מחפש מיקום…");
+                Loc.fresh(this, (lc, err) -> io.execute(() -> {
+                    try {
+                        if (lc != null) Fb.patch("d/" + Cfg.deviceId(this) + "/loc", lc.toString());
+                        Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("locMsg", err).put("locOn", true).toString());
+                    } catch (Exception ignored) {}
+                }));
+                return;
+            }
+            if (n >= 14 || !locFixing()) { locFixUntil = 0; performGlobalAction(GLOBAL_ACTION_HOME); locMsg("⚠️ לא הצלחתי להדליק את המיקום אוטומטית – צריך להדליק ידנית בנגן"); return; }
+            try {
+                android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+                if (root != null) {
+                    // חלון "שיפור דיוק" / הסכמה של גוגל
+                    for (String w : new String[]{"אישור", "מסכים", "אני מסכים", "הפעל", "Agree", "OK", "Turn on", "AGREE"}) {
+                        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(w);
+                        for (android.view.accessibility.AccessibilityNodeInfo x : l) if (x.isClickable() && x.isEnabled() && "android.widget.Button".contentEquals(x.getClassName() == null ? "" : x.getClassName())) { x.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); locTry(n + 1); return; }
+                    }
+                    android.view.accessibility.AccessibilityNodeInfo sw = findSwitch(root);
+                    if (sw != null) {
+                        android.view.accessibility.AccessibilityNodeInfo t = sw;
+                        while (t != null && !t.isClickable()) t = t.getParent();
+                        (t != null ? t : sw).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+                    }
+                }
+            } catch (Exception ignored) {}
+            locTry(n + 1);
+        }, n == 0 ? 1200 : 800);
+    }
+
+    /** המתג הראשי במסך המיקום (הראשון שכבוי) */
+    private android.view.accessibility.AccessibilityNodeInfo findSwitch(android.view.accessibility.AccessibilityNodeInfo root) {
+        java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(root); int k = 0;
+        while (!q.isEmpty() && k++ < 400) {
+            android.view.accessibility.AccessibilityNodeInfo x = q.poll();
+            if (x == null) continue;
+            CharSequence cl = x.getClassName();
+            if (x.isCheckable() && !x.isChecked() && cl != null && (cl.toString().contains("Switch") || cl.toString().contains("Toggle") || cl.toString().contains("CheckBox"))) return x;
+            for (int i = 0; i < x.getChildCount(); i++) { try { q.add(x.getChild(i)); } catch (Exception ignored) {} }
+        }
+        return null;
     }
 
     private android.media.MediaPlayer alarmMp;

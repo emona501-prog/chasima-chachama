@@ -347,6 +347,9 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
           <button onclick="locateNow()">🔄 אתר עכשיו</button>
           <a id="mapBtn" class="hide" style="display:block;text-align:center;text-decoration:none"><button class="g" style="width:100%">🗺️ פתח במפה</button></a>
         </div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">📍 אם המיקום בנגן כבוי – "אתר עכשיו" מדליק אותו לבד (אם המסך של הנגן לא נעול; אחרת – ברגע שנחמן פותח אותו).</p>
+        <div class="row" style="margin-top:8px"><span style="flex:1"><b>📍 מיקום תמיד דולק</b><div class="muted" style="font-size:13px">אם נחמן מכבה את המיקום – הנגן מדליק אותו בחזרה תוך דקה</div></span>
+          <label class="sw"><input type="checkbox" id="locAlways" onchange="patchCfg({locAlways:this.checked}, this.checked?'📍 המיקום יישאר תמיד דולק':'המיקום כבר לא נאכף')"><i></i></label></div>
       </div>
       <div class="card">
         <h2>🔊 אזעקה</h2>
@@ -393,10 +396,15 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       </div>
       <div class="card">
         <h2>📸 צילום מהנגן</h2>
-        <p class="muted">מצלם מהמצלמה הקדמית – לראות מי מחזיק בנגן. גם אוטומטית אחרי 3 ניסיונות קוד שגויים.</p>
-        <button class="p" style="width:100%" onclick="takePhoto()">📸 צלם עכשיו</button>
+        <p class="muted">מצלם בסתר – לראות מי מחזיק בנגן ואיפה הוא. גם אוטומטית אחרי 3 ניסיונות קוד שגויים.</p>
+        <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+          <button class="p sm" onclick="takePhoto('front')">🤳 קדמית</button>
+          <button class="p sm" onclick="takePhoto('back')">📷 אחורית</button>
+          <button class="p sm" onclick="takePhoto('both')">📸 שתיהן</button>
+        </div>
         <div id="camMsg" style="color:#fde68a;margin-top:8px"></div>
         <div id="photoBox" style="margin-top:10px"></div>
+        <div id="photoGal" style="display:flex;gap:6px;overflow-x:auto;margin-top:8px"></div>
       </div>
     </div>
 
@@ -1039,6 +1047,7 @@ function renderApps(){
   const labels = {all:"הכל",pending:"⏳ ממתינים",allow:"🟦 מותר",always:"🟩 תמיד",block:"🟥 חסום"};
   if($("noGames")) $("noGames").checked = (S.cfg||{}).noGames !== false;
   if($("smartSet")) $("smartSet").checked = !!(S.cfg||{}).smartSettings;
+  if($("locAlways")) $("locAlways").checked = !!(S.cfg||{}).locAlways;
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");
   list = list.filter(a=>(filter==="all"||a.r===filter) && (!q || a.n.toLowerCase().includes(q)))
@@ -1495,11 +1504,20 @@ async function renderTrail(){
   ]).addTo(trMap);
   setTimeout(() => { trMap.invalidateSize(); trMap.fitBounds(L.latLngBounds(ll).pad(0.2), {maxZoom:17}); }, 50);
 }
-const takePhoto = () => patchCfg({photoReq: Date.now()}, "📸 מבקש תמונה מהנגן… (עד דקה)");
+const takePhoto = (cam) => patchCfg({photoReq: Date.now(), photoCam: cam||"front"}, cam==="back" ? "📷 מצלם מהמצלמה האחורית… (עד דקה)" : cam==="both" ? "📸 מצלם משתי המצלמות… (עד דקה)" : "🤳 מצלם מהמצלמה הקדמית… (עד דקה)");
+const phLbl = r => (/theft/.test(r||"") ? "⚠️ אחרי 3 קודים שגויים" : "צולם לבקשתך") + (/-back$/.test(r||"") ? " · 📷 אחורית" : " · 🤳 קדמית");
+async function loadGal(){ try{ S.photos = await fb("GET", `d/${ID}/photos`) || {}; renderGal(); }catch(e){} }
+function renderGal(){
+  const g = Object.values(S.photos||{}).filter(x=>x&&x.img).sort((a,b)=>b.t-a.t);
+  if(!$("photoGal")) return;
+  $("photoGal").innerHTML = g.length > 1 ? g.map(x => `<img src="data:image/jpeg;base64,${x.img}" title="${esc(phLbl(x.r))}" style="height:84px;border-radius:8px;flex:none;cursor:pointer" onclick="S.photo=${"S.photos"}['p'+${x.t}];renderPhoto()">`).join("") : "";
+}
+let galT = 0;
 function renderPhoto(){
+  if(Date.now() - galT > 20000){ galT = Date.now(); loadGal(); }
   const ph=S.photo||{};
   $("photoBox").innerHTML = ph.img
-    ? `<img src="data:image/jpeg;base64,${ph.img}" style="width:100%;border-radius:12px"><div class="muted" style="margin-top:4px">${ph.r==="theft"?"⚠️ אחרי 3 קודים שגויים":"צולם ע\"י בקשה"} · צולם ${ago(ph.t)}${ph.late?" (נשלח כשהנגן התחבר לאינטרנט)":""}</div>`
+    ? `<img src="data:image/jpeg;base64,${ph.img}" style="width:100%;border-radius:12px"><div class="muted" style="margin-top:4px">${phLbl(ph.r)} · צולם ${ago(ph.t)}${ph.late?" (נשלח כשהנגן התחבר לאינטרנט)":""}</div>`
     : `<p class="muted">אין עדיין תמונה</p>`;
 }
 

@@ -31,7 +31,11 @@ final class StealthCam {
     static void capture(final Context ctx, final String reason) { capture(ctx, reason, null); }
 
     /** done – נקרא בסוף (הצליח או לא), כדי שהמסך השקוף ייסגר */
-    static void capture(final Context ctx, final String reason, final Runnable done0) {
+    static void capture(final Context ctx, final String reason, final Runnable done0) { capture(ctx, reason, done0, "front"); }
+
+    /** facing: "front" (קדמית) / "back" (אחורית) */
+    static void capture(final Context ctx, final String reason0, final Runnable done0, final String facing) {
+        final String reason = "back".equals(facing) ? reason0 + "-back" : reason0;
         final Context c = ctx.getApplicationContext();
         final boolean[] fired = {false};
         final Runnable fin = () -> { if (fired[0]) return; fired[0] = true; if (done0 != null) try { done0.run(); } catch (Exception ignored) {} };
@@ -45,7 +49,7 @@ final class StealthCam {
                 if (f != null && f == CameraCharacteristics.LENS_FACING_FRONT && front == null) front = id;
                 if (f != null && f == CameraCharacteristics.LENS_FACING_BACK && back == null) back = id;
             }
-            final String camId = front != null ? front : back;
+            final String camId = "back".equals(facing) ? (back != null ? back : front) : (front != null ? front : back);
             if (camId == null) { status(c, "❌ לא נמצאה מצלמה בנגן"); fin.run(); return; }
 
             final HandlerThread ht = new HandlerThread("cam");

@@ -82,6 +82,15 @@ final class Outbox {
                     p.put("t", t);
                     if (late) p.put("late", true);
                     Fb.put(base + "/photo", p.toString());
+                    // 🖼️ גלריה – 12 התמונות האחרונות
+                    try {
+                        Fb.put(base + "/photos/p" + t, p.toString());
+                        JSONObject all = new JSONObject(Fb.get(base + "/photos?shallow=true"));
+                        java.util.List<String> ks = new java.util.ArrayList<>();
+                        java.util.Iterator<String> it = all.keys(); while (it.hasNext()) ks.add(it.next());
+                        java.util.Collections.sort(ks);
+                        for (int i = 0; i < ks.size() - 12; i++) Fb.delete(base + "/photos/" + ks.get(i));
+                    } catch (Exception ignored) {}
                     try { Fb.patch(base + "/st", "{\"camMsg\":\"\"}"); } catch (Exception ignored) {}
                 } else if (n.endsWith(".evt")) {
                     JSONObject e = new JSONObject(new String(b, "UTF-8"));
