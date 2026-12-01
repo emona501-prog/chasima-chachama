@@ -999,6 +999,7 @@ const DEF_WHEEL = [
   {l:"30 נקודות", p:30, w:15, e:"🌟", c:"#a855f7"},
   {l:"50 נקודות", p:50, w:12, e:"🌟", c:"#f97316"},
   {l:"ג׳קפוט 100!", p:100, w:4, e:"💎", c:"#e11d48"},
+  {l:"מגה 200!!", p:200, w:1.5, e:"👑", c:"#0f172a"},
   {l:"פחית קולה", g:"פחית קולה", w:6, e:"🥤", c:"#dc2626"},
   {l:"5 ₪ במזומן", g:"5 ₪ במזומן", w:3, e:"💵", c:"#16a34a"},
   {l:"לא נורא – מחר!", p:5, w:12, e:"😅", c:"#64748b"}
@@ -1079,7 +1080,7 @@ function spinWheel(){
     const lose = /לא נורא/.test(x.l);
     $("whRes").innerHTML = (lose ? `😅 <b>לא נורא!</b> קיבלת ${x.p||0} נקודות ניחומים – מחר עוד סיבוב!` : `🎉 זכית: ${x.e||""} <b style="color:#fde68a">${esc(x.l)}</b>${x.g?"<br>אבא יביא לך את זה! 🎁":""}`) +
       `<button class="g" style="width:100%;margin-top:12px" onclick="closeModal();renderToday();renderKupa();renderCoin()">יששש! 🙌</button>`;
-    if(!lose){ celebrate(); try{ praise(x.p >= 50 || x.g ? "top" : "big"); }catch(e){} }
+    if(!lose){ celebrate(); try{ praise(x.p >= 50 || x.g ? "top" : "big"); if(x.p >= 200){ setTimeout(celebrate, 900); setTimeout(celebrate, 1800); } }catch(e){} }
     tellDad(`🎡 ${KID} סובב את גלגל המזל (יום מושלם!) וזכה: ${x.e||""} ${x.l}${x.g?" – צריך לתת לו 🎁":""}`);
     writeSum();
   }, 5200);
