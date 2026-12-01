@@ -102,6 +102,12 @@ RULES.push(
     for(const a of Object.values(act)) if(a && a.s) tot[a.n] = (tot[a.n]||0) + (a.e - a.s);
     const top = Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,4);
     return `📱 היום השתמשת בנגן <b>${minTxt(st.day === today() ? (+st.used||0) : 0)}</b>.` + (top.length ? "<br>הכי הרבה: " + top.map(([n,ms]) => `${esc(n)} (${minTxt(ms/60000)})`).join(", ") : ""); }},
+  // 🪙 הדרגה
+  {k: ["דרגה", "שער", "לשקל", "90", "80", "70", "60"], f: q => {
+    const L = lvlInfo();
+    return `🪙 הדרגה שלך: <b>${L.r} נקודות = ₪1</b> על לימוד בספרי רבנו ותפילה בכוונה ⏰ בזמן.<br>` +
+      (L.done ? "🎉 התוכנית הסתיימה – הדרגה שלך נשארת!" : `📊 הממוצע השבוע: <b>${L.avg}%</b> ${L.avg >= 80 ? "– בדרך לדרגה הבאה! 🚀" : "– צריך 80% לדרגה הבאה"}<br>🕯️ עוד ${L.daysLeft} ימים להילולה של רבי נתן`) +
+      `<br>💎 הדרגה כבר הוסיפה לך <b>+${nf(L.total)}</b> נקודות.`; }},
   // 💌 אבא
   {k: ["הודעה מאבא", "אבא כתב", "מה אבא"], f: q => {
     const m = Object.values(D.msg||{}).sort((a,b)=>(b.t||0)-(a.t||0))[0];

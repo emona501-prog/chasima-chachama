@@ -8,6 +8,7 @@
 <script src="chatx.js"></script>
 <script src="voice/list.js"></script>
 <script src="bot.js"></script>
+<script src="rate.js"></script>
 <style>
 :root{--bg1:#1a1046;--bg2:#3b1d8f;--bg3:#0b5f8a;--card:rgba(255,255,255,.09);--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.68);
 --gold:#fbbf24;--gold2:#f59e0b;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;--pink:#f472b6;--purple:#a78bfa}
@@ -302,6 +303,12 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .bm.bot{background:rgba(255,255,255,.12);border:1px solid var(--line);border-bottom-left-radius:4px}
 .bm .chip{display:inline-block;margin:3px 2px;cursor:pointer}
 #botIn{background:rgba(255,255,255,.1);border:1px solid var(--line);color:#fff;border-radius:14px;padding:10px 12px;font-size:15px}
+.otb{border:1px dashed #fde68a99!important}.otb.on{background:#f59e0b!important;color:#111!important;border-style:solid!important}
+.lvrow{display:flex;align-items:center;justify-content:center;gap:4px}.lvrow i{opacity:.5;font-style:normal}
+.lv{display:flex;flex-direction:column;align-items:center;min-width:54px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.lv b{font-size:20px}.lv small{font-size:10px;opacity:.75}.lv.on{background:linear-gradient(135deg,#f59e0b,#ec4899);border-color:#fde68a;transform:scale(1.08)}.lv.ok{opacity:.55}
+.annl{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;margin-top:8px}.annl div{padding:3px 0}
+.annlong{font-size:15px;line-height:1.75}.annlong h3{color:#fde68a;margin:14px 0 4px}.annlong ul{margin:4px 0;padding-inline-start:18px}
 </style>
 </head>
 <body>
@@ -432,6 +439,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 
 <div id="v-kupa" class="hide"><main>
   <div class="bal"><div class="n" id="balN">0</div><div class="s" id="balS"></div></div>
+  <div class="card" id="lvlCard"></div>
   <div class="card"><h2>🎁 חנות הפרסים</h2><div class="prizes" id="prizes"></div></div>
   <div class="card"><h2>📜 מה קרה בקופה</h2><div class="hist" id="hist"></div></div>
 </main></div>
@@ -678,7 +686,7 @@ let lastSum = "";
 function writeSum(){
   const t = dk(new Date()), st = calc(t), days = {};
   for(let i=0;i<14;i++){ const k = dk(new Date(Date.now()-i*864e5)); if(D.days[k]){ const c = calc(k); days[k] = {sc:c.total, pct:c.pct, top:c.top}; } }
-  const sum = {bal: balance(), days, today:{k:t, v:(st.day.v||{}), ex:(st.day.ex||{}), wh:(st.day.wh||null), whOk:wheelState(t).ok, sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
+  const sum = {bal: balance(), days, today:{k:t, v:(st.day.v||{}), ex:(st.day.ex||{}), wh:(st.day.wh||null), whOk:wheelState(t).ok, lvl:(()=>{ try{ const L = lvlInfo(); return {r:L.r, avg:L.avg, tot:L.total}; }catch(e){ return null; } })(), sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
   const j = JSON.stringify(sum); if(j === lastSum) return; lastSum = j;
   sum.at = Date.now(); enqueue("PUT", "sum", sum);
 }
@@ -778,7 +786,7 @@ function gradeOf(p){
 }
 function balance(){
   let b = 0; const today = dk(new Date());
-  for(const k in D.days) if(k <= today) b += calc(k).total;
+  for(const k in D.days) if(k <= today){ b += calc(k).total; try{ b += lvlBonus(k); }catch(e){} }
   for(const k in D.kupa){ const x = D.kupa[k]; if(x.k==="gift") b += (+x.pts||0); else if(x.k==="redeem" && x.st!=="no") b -= (+x.pts||0); }
   return Math.round(b);
 }
@@ -966,7 +974,7 @@ function renderTable(){
       if(it.t==="min"){ sub = `${it.p} נק׳ לכל דקה${on?` · `+P(itemPts(it,val)):""}`;
         ctl = `<div class="stp"><button class="ghost" onclick="event.stopPropagation();addMin('${it.id}',-1)">−</button><div class="v" onclick="event.stopPropagation();typeMin('${it.id}')">${+val||0}<small>דק׳</small></div><button onclick="event.stopPropagation();addMin('${it.id}',1)" dir="ltr">+1</button><button class="g" onclick="event.stopPropagation();addMin('${it.id}',5)" dir="ltr">+5</button></div>`; }
       if(it.t==="ch"){ sub = on ? P(itemPts(it,val)) : (it.o||[]).slice(1).map(o=>`${o.n.replace(/ 🔥/,"")} ${o.p}`).join(" · ");
-        ctl = `<div class="chs">${(it.o||[]).map((o,i)=>`<span class="${+val===i&&(i>0||val!==undefined)?"on":""} ${i===2?"k2":""}" onclick="event.stopPropagation();setCh('${it.id}',${i})">${esc(o.n)}</span>`).join("")}</div>`; }
+        ctl = `<div class="chs">${(it.o||[]).map((o,i)=>`<span class="${+val===i&&(i>0||val!==undefined)?"on":""} ${i===2?"k2":""}" onclick="event.stopPropagation();setCh('${it.id}',${i})">${esc(o.n)}</span>`).join("")}${["shacharit","mincha","arvit"].includes(it.id) ? `<span class="otb ${v[it.id+"_ot"]?"on":""}" onclick="event.stopPropagation();toggleOT('${it.id}')">⏰ בזמן</span>` : ""}</div>`; }
       const ex = (day.ex||{})[it.id], rej = (day.exRej||{})[it.id];
       if(!bad && !on){
         if(ex) sub = `🙋 פטור: ${esc(ex)}` + (ro ? "" : ` <a onclick="event.stopPropagation();unExcuse('${it.id}')" style="text-decoration:underline">ביטול</a>`);
@@ -1416,6 +1424,7 @@ function openDay(k){ VIEW = k; go("today"); }
 
 /* ======================= קופה ======================= */
 function renderKupa(){
+  try{ renderLvl(); }catch(e){}
   const b = balance(), rate = Math.max(1, +D.set.rate||100);
   $("balN").textContent = b.toLocaleString("he-IL") + " ⭐";
   $("balS").textContent = `שווה ${(b/rate).toLocaleString("he-IL",{maximumFractionDigits:1})} ₪ · ${rate} נקודות = ₪1`;
