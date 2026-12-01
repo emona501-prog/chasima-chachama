@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setMediaPlaybackRequiresUserGesture(false);   // השמעה אוטומטית של מכשיר הקשר
         web.clearCache(true);
         web.addJavascriptInterface(new Bridge(), "ChasimaApp");
         web.setWebViewClient(new WebViewClient() {

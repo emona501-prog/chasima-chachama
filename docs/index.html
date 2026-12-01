@@ -1189,7 +1189,9 @@ window.CX = {
   msgs: () => S.chat || {}, req: (m, rel, b) => fb(m, `d/${ID}/${rel}`, b), hasPend: () => !!PEND,
   barBottom: () => 122, rerender: () => { chatHtml = ""; renderChat(); },
   canDel: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"), del: k => delChat(k),
-  sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"})
+  sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
+  pttBtn: "chatPttB",
+  sendPtt: (blob, sec) => pttSend(blob, sec, "p").then(() => { toast("📻 נשלח"); pollAll && pollAll(true); }).catch(e => toast("❌ " + (e.message||"השליחה נכשלה")))
 };
 /* 📻 מכשיר קשר */
 async function pttSend(blob, sec, me){
@@ -1230,7 +1232,9 @@ function pttListen(){
 }
 setInterval(pttListen, 4000);
 
+setTimeout(() => { try{ pttBind(); }catch(e){} }, 800);
 function renderChat(){
+  try{ pttBind(); }catch(e){}   // חיבור כפתור מכשיר הקשר (פעם אחת)
   const c=S.chat||{}, ks=chatKeys(), name=(S.cfg||{}).name||"הילד", seenK=(S.chatSeen||{}).k||"";
   const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", seenK)).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">אין עדיין הודעות 💬<br>אפשר לכתוב ל${esc(name)} כאן, או ללחוץ 🎤 ולהקליט</p>`;
