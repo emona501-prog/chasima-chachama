@@ -1189,6 +1189,7 @@ window.CX = {
   msgs: () => S.chat || {}, req: (m, rel, b) => fb(m, `d/${ID}/${rel}`, b), hasPend: () => !!PEND,
   barBottom: () => 122, rerender: () => { chatHtml = ""; renderChat(); },
   canDel: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"), del: k => delChat(k),
+  canEdit: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"),
   sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
   pttBtn: "chatPttB",
   sendPtt: (blob, sec) => pttSend(blob, sec, "p").then(() => { toast("📻 נשלח"); pollAll && pollAll(true); }).catch(e => toast("❌ " + (e.message||"השליחה נכשלה")))

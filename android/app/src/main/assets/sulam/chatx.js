@@ -75,7 +75,10 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   else if(m.f) body = fileHtml(m.f);
   const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${seenKey && seenKey >= k ? "rd" : ""}">✓✓</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
   const del = mine && c.canDel && c.canDel(k, m) ? ` <button class="mdel" onclick="event.stopPropagation();cxDel('${k}')">🗑️</button>` : "";
-  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${tick}${del}</small></div>`;
+  const canEd = mine && m.txt && !m.ptt && c.canEdit && c.canEdit(k, m);
+  const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
+  const edl = m.ed ? ` · <i style="opacity:.75">נערך</i>` : "";
+  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
   const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
   const r = m.r || {}, rs = Object.keys(r).filter(x => r[x]);
@@ -107,16 +110,41 @@ window.cxMenu = function(k){
   const d = document.createElement("div"); d.className = "cxm";
   d.innerHTML = `<div class="sh"><div class="pv">${esc(snippet(m)).slice(0,80)}</div>
     <div class="em">${EM.map(e => `<button class="${e===my?"on":""}" data-e="${e}">${e}</button>`).join("")}</div>
-    <div class="ac"><button data-a="re">↩️ השב</button>${m.txt ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
+    <div class="ac"><button data-a="re">↩️ השב</button>${m.txt ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && m.txt && c.canEdit && c.canEdit(k,m) ? `<button data-a="ed">✏️ ערוך</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
   d.onclick = e => {
     if(e.target === d) return d.remove();
     const em = e.target.closest("[data-e]"), a = e.target.closest("[data-a]");
     if(em){ d.remove(); cxReact(k, em.dataset.e); }
-    if(a){ d.remove(); if(a.dataset.a === "re") cxReply(k); if(a.dataset.a === "cp") { try{ navigator.clipboard.writeText(m.txt); }catch(_){} } if(a.dataset.a === "del") cxDel(k); }
+    if(a){ d.remove(); if(a.dataset.a === "re") cxReply(k); if(a.dataset.a === "cp") { try{ navigator.clipboard.writeText(m.txt); }catch(_){} } if(a.dataset.a === "del") cxDel(k); if(a.dataset.a === "ed") cxEdit(k); }
   };
   document.body.appendChild(d);
 };
 window.cxDel = k => C().del && C().del(k);
+
+/* ---------- ✏️ עריכת הודעה שכתבתי ---------- */
+window.cxEdit = function(k){
+  const c = C(), m = (c.msgs()||{})[k]; if(!m || m.from !== c.me || String(k).startsWith("zzlocal")) return;
+  const d = document.createElement("div"); d.className = "cxm";
+  d.innerHTML = `<div class="sh"><div class="pv">✏️ עריכת ההודעה</div>
+    <textarea id="cxEdT" rows="4" style="width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#fff;direction:rtl"></textarea>
+    <div class="ac"><button data-a="save" style="background:#22c55e;color:#04210f;font-weight:bold">✅ שמור</button><button data-a="no">ביטול</button></div></div>`;
+  document.body.appendChild(d);
+  const ta = d.querySelector("#cxEdT"); ta.value = m.txt || ""; setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 50);
+  d.onclick = async e => {
+    if(e.target === d) return d.remove();
+    const a = e.target.closest("[data-a]"); if(!a) return;
+    if(a.dataset.a === "no") return d.remove();
+    const nv = ta.value.trim();
+    if(!nv) return window.toast && toast("ההודעה ריקה – כדי למחוק לוחצים 🗑️");
+    if(nv === m.txt) return d.remove();
+    a.disabled = true; a.textContent = "⏳";
+    try{
+      await c.req("PATCH", `chat/${k}`, {txt: nv, ed: {".sv": "timestamp"}});
+      m.txt = nv; m.ed = Date.now(); d.remove(); c.rerender(true);
+      window.toast && toast("✏️ ההודעה עודכנה");
+    }catch(_){ a.disabled = false; a.textContent = "✅ שמור"; window.toast && toast("❌ אין אינטרנט – לא נשמר"); }
+  };
+};
 
 /* ---------- לייקים ---------- */
 window.cxReact = async function(k, e, onlyAdd){
