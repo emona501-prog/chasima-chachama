@@ -88,6 +88,7 @@ public class GuardService extends AccessibilityService {
                 }
             } catch (Exception ignored) {}
             sessScreen();
+            if (chatUnseen > 0 && current.equals(getPackageName()) && currentCls.contains("SulamActivity")) { chatUnseen = 0; main.post(GuardService.this::hideChatBubbleSafe); }
             if (System.currentTimeMillis() - lastBeat > 45000 || (!current.equals(beatPkg) && System.currentTimeMillis() - lastBeat > 2500)) beat();
             main.postDelayed(this, 6000);
         }
@@ -793,13 +794,107 @@ public class GuardService extends AccessibilityService {
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
         if (!"p".equals(m.optString("from"))) return;
         Notify.chat(this, (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
-        // פותחים את מסך ההודעות מיד, כדי שהילד יראה גם אם ההתראות כבויות
-        main.post(() -> {
-            try {
-                startActivity(new Intent(this, SulamActivity.class).putExtra("view", "chat")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-            } catch (Exception ignored) {}
-        });
+        // 💬 לא חוטפים אותו מהמשחק! רק בועה צפה עדינה – הילד נכנס רק אם הוא רוצה.
+        if (getPackageName().equals(current) && currentCls.contains("SulamActivity")) return;  // כבר בצ'אט
+        chatUnseen++;
+        main.post(() -> { try { updateChatBubble(); } catch (Exception ignored) {} });
+    }
+
+    // ---------- 💬 בועת הודעה צפה (מעל המשחק, בלי להפריע) ----------
+    private int chatUnseen = 0;
+    private android.widget.FrameLayout chatBubble;
+    private android.view.WindowManager.LayoutParams bubLp;
+    private android.graphics.Bitmap dadBmp;
+
+    private void updateChatBubble() {
+        android.view.WindowManager wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+        if (wm == null) return;
+        if (chatUnseen <= 0) { hideChatBubble(); return; }
+        float dn = getResources().getDisplayMetrics().density;
+        if (chatBubble == null) {
+            if (dadBmp == null) { try { dadBmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("sulam/img/av_dad.png")); } catch (Exception ignored) {} }
+            chatBubble = new android.widget.FrameLayout(this);
+            int sz = (int) (58 * dn);
+            // עיגול הדמות של אבא
+            android.widget.ImageView av = new android.widget.ImageView(this);
+            if (dadBmp != null) av.setImageBitmap(dadBmp); 
+            av.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ring.setColor(0xFF2a2470); ring.setStroke((int) (2 * dn), 0xFFfbbf24);
+            av.setBackground(ring); av.setClipToOutline(true);
+            av.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                public void getOutline(android.view.View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            android.widget.FrameLayout.LayoutParams alp = new android.widget.FrameLayout.LayoutParams((int) (50 * dn), (int) (50 * dn));
+            alp.gravity = android.view.Gravity.CENTER; chatBubble.addView(av, alp);
+            // באדג' מונה
+            android.widget.TextView badge = new android.widget.TextView(this);
+            badge.setId(0x7c01); badge.setTextColor(0xFFFFFFFF); badge.setTextSize(11);
+            badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            badge.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable bd = new android.graphics.drawable.GradientDrawable();
+            bd.setShape(android.graphics.drawable.GradientDrawable.OVAL); bd.setColor(0xFFef4444);
+            badge.setBackground(bd);
+            android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams((int) (20 * dn), (int) (20 * dn));
+            blp.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT; chatBubble.addView(badge, blp);
+            // כפתור × לסגירה
+            android.widget.TextView x = new android.widget.TextView(this);
+            x.setText("✕"); x.setTextColor(0xFFFFFFFF); x.setTextSize(11); x.setGravity(android.view.Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable xd = new android.graphics.drawable.GradientDrawable();
+            xd.setShape(android.graphics.drawable.GradientDrawable.OVAL); xd.setColor(0xCC000000);
+            x.setBackground(xd);
+            android.widget.FrameLayout.LayoutParams xlp = new android.widget.FrameLayout.LayoutParams((int) (20 * dn), (int) (20 * dn));
+            xlp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT; chatBubble.addView(x, xlp);
+
+            bubLp = new android.view.WindowManager.LayoutParams(sz, sz,
+                    android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            bubLp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+            android.content.SharedPreferences sp = Cfg.p(this);
+            bubLp.x = sp.getInt("bubX", getResources().getDisplayMetrics().widthPixels - (int) (70 * dn));
+            bubLp.y = sp.getInt("bubY", (int) (120 * dn));
+            final float[] d = new float[4]; final boolean[] moved = {false}; final boolean[] onX = {false};
+            final int xZone = (int) (26 * dn);
+            chatBubble.setOnTouchListener((v, e) -> {
+                switch (e.getAction()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        d[0] = e.getRawX(); d[1] = e.getRawY(); d[2] = bubLp.x; d[3] = bubLp.y; moved[0] = false;
+                        onX[0] = e.getX() < xZone && e.getY() < xZone;   // נגעו ב-×
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - d[0], dy = e.getRawY() - d[1];
+                        if (Math.abs(dx) + Math.abs(dy) > 12 * dn) moved[0] = true;
+                        bubLp.x = Math.max(0, (int) (d[2] + dx)); bubLp.y = Math.max(0, (int) (d[3] + dy));
+                        try { wm.updateViewLayout(chatBubble, bubLp); } catch (Exception ignored) {}
+                        return true;
+                    }
+                    case android.view.MotionEvent.ACTION_UP:
+                        if (moved[0]) { Cfg.p(this).edit().putInt("bubX", bubLp.x).putInt("bubY", bubLp.y).apply(); return true; }
+                        if (onX[0]) { chatUnseen = 0; hideChatBubble(); return true; }   // × = סוגר בלי להיכנס
+                        // לחיצה על הדמות = הילד בוחר להיכנס לצ'אט
+                        chatUnseen = 0; hideChatBubble();
+                        try { startActivity(new Intent(this, SulamActivity.class).putExtra("view", "chat")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); } catch (Exception ignored) {}
+                        return true;
+                }
+                return false;
+            });
+            try { wm.addView(chatBubble, bubLp); } catch (Exception e) { chatBubble = null; return; }
+        }
+        android.widget.TextView badge = chatBubble.findViewById(0x7c01);
+        if (badge != null) badge.setText(chatUnseen > 9 ? "9+" : String.valueOf(chatUnseen));
+    }
+
+    private void hideChatBubbleSafe() { try { hideChatBubble(); } catch (Exception ignored) {} }
+    private void hideChatBubble() {
+        if (chatBubble == null) return;
+        android.view.WindowManager wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+        try { if (wm != null) wm.removeView(chatBubble); } catch (Exception ignored) {}
+        chatBubble = null;
     }
 
     private void pullCfg(String path) {
@@ -1076,6 +1171,7 @@ public class GuardService extends AccessibilityService {
         stop.set(true);
         instance = null;
         stopAlarm();
+        try { hideChatBubble(); } catch (Exception ignored) {}
         main.removeCallbacksAndMessages(null);
         try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) {}
         final Context c = getApplicationContext();
