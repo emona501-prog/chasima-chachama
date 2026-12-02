@@ -14,6 +14,7 @@ const css = `
 .cxre{display:flex;gap:2px;margin-top:-10px;margin-bottom:2px;position:relative;z-index:1}
 .cxr.st .cxre{justify-content:flex-start;padding-inline-start:44px}.cxr.en .cxre{justify-content:flex-end;padding-inline-end:44px}
 .cxre span{background:#1f2937;border:1px solid #ffffff33;border-radius:99px;padding:1px 6px;font-size:14px;box-shadow:0 2px 6px #0005}
+.cxw{display:flex;flex-direction:column;position:relative}.cxswi{position:absolute;top:50%;left:6px;transform:translateY(-50%) scale(.5);width:36px;height:36px;border-radius:50%;background:#0006;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;pointer-events:none}
 .cxw{display:flex;flex-direction:column}.cxw.st{align-self:flex-start;max-width:88%}.cxw.en{align-self:flex-end;max-width:88%}
 .cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxtk.rd{color:#38bdf8}
 .vc{display:flex;align-items:center;gap:8px;min-width:190px;padding:2px 0}
@@ -104,6 +105,44 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("contextmenu", e => { if(e.target.closest && e.target.closest(".cxb")) e.preventDefault(); });
 
+/* ---------- ↔️ גרירה של הודעה הצידה = תגובה עליה (כמו בוואטסאפ) ---------- */
+let SW = null;
+document.addEventListener("touchstart", e => {
+  const b = e.target.closest && e.target.closest(".cxb");
+  if(!b || e.touches.length !== 1 || e.target.closest("button,.vc,audio,video,img.th,.cxq")) return;
+  const t = e.touches[0];
+  SW = {b, k: b.dataset.k, x: t.clientX, y: t.clientY, dir: 0, d: 0, hit: false, row: b.closest(".cxr"), w: b.closest(".cxw"), ic: null};
+}, {passive: true});
+document.addEventListener("touchmove", e => {
+  if(!SW) return;
+  const t = e.touches[0], dx = t.clientX - SW.x, dy = t.clientY - SW.y;
+  if(!SW.dir){
+    if(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) SW.dir = 1;
+    else if(Math.abs(dy) > 10){ SW = null; return; }
+    else return;
+    clearTimeout(pt); moved = true;                      // לא לפתוח תפריט לחיצה ארוכה
+    SW.ic = document.createElement("div"); SW.ic.className = "cxswi"; SW.ic.textContent = "↩️";
+    if(dx < 0){ SW.ic.style.left = "auto"; SW.ic.style.right = "6px"; }
+    SW.w.appendChild(SW.ic);
+  }
+  e.preventDefault();
+  const d = Math.max(-95, Math.min(95, dx)); SW.d = d;
+  SW.row.style.transition = "none"; SW.row.style.transform = `translateX(${d}px)`;
+  const p = Math.min(1, Math.abs(d) / 65);
+  SW.ic.style.opacity = p; SW.ic.style.transform = `translateY(-50%) scale(${.5 + p * .5})`;
+  if(Math.abs(d) >= 65 && !SW.hit){ SW.hit = true; try{ navigator.vibrate && navigator.vibrate(18); }catch(_){} }
+  if(Math.abs(d) < 65) SW.hit = false;
+}, {passive: false});
+function swEnd(){
+  if(!SW) return;
+  const s = SW; SW = null;
+  if(!s.dir) return;
+  s.row.style.transition = "transform .2s"; s.row.style.transform = "";
+  if(s.ic) s.ic.remove();
+  if(s.hit) cxReply(s.k);
+}
+document.addEventListener("touchend", swEnd); document.addEventListener("touchcancel", swEnd);
+
 window.cxMenu = function(k){
   const c = C(), m = (c.msgs()||{})[k]; if(!m || String(k).startsWith("zzlocal")) return;
   const my = (m.r||{})[c.me] || "";
@@ -167,6 +206,7 @@ window.cxReply = function(k){
   if(!b){ b = document.createElement("div"); b.id = "cxRB"; b.className = "cxrb"; document.body.appendChild(b); }
   b.style.bottom = (c.barBottom ? c.barBottom() : 120) + "px";
   b.innerHTML = `<div class="q"><b>↩️ תגובה ל${esc(c.names[m.from]||"")}</b>${esc(RE.s)}</div><button onclick="cxNoReply()">✕</button>`;
+  try{ const bb = document.querySelector(`#cx_${CSS.escape(k)} .cxb`); if(bb){ bb.classList.remove("cxfl"); void bb.offsetWidth; bb.classList.add("cxfl"); } }catch(_){}
   try{ document.getElementById(c.input).focus(); }catch(_){}
 };
 window.cxNoReply = () => { RE = null; const b = document.getElementById("cxRB"); if(b) b.remove(); };
