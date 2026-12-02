@@ -353,8 +353,14 @@ public class SulamActivity extends Activity {
                 int ok = 1; String res;
                 try {
                     String me = "d/" + Cfg.deviceId(getApplicationContext()) + "/";
-                    if (path == null || path.contains("..") || !(path.startsWith(me + "s/") || path.startsWith(me + "chat")
-                            || path.startsWith(me + "files") || path.startsWith(me + "fc/") || path.startsWith(me + "fcfg"))) throw new Exception("נתיב לא מורשה");
+                    String q = path == null ? "" : path.split("\\?")[0];
+                    boolean okPath = path != null && !path.contains("..") && (path.startsWith(me + "s/") || path.startsWith(me + "chat")
+                            || path.startsWith(me + "files") || path.startsWith(me + "fc/") || path.startsWith(me + "fcfg")
+                            // 📻 מכשיר קשר: שידורים, "שידור אחרון", בקשת שחרור, וקריאה בלבד של מצב ההשתקה
+                            || q.equals(me + "ptt") || q.startsWith(me + "ptt/") || q.equals(me + "pttLast") || q.equals(me + "pttReq")
+                            || q.equals(me + "st/alert")
+                            || (q.equals(me + "cfg/pttMute") && "GET".equals(method)));
+                    if (!okPath) throw new Exception("נתיב לא מורשה");
                     res = Fb.raw(method, path, body == null || body.isEmpty() ? null : body);
                 } catch (Exception e) { ok = 0; res = String.valueOf(e.getMessage()); }
                 final String js = "window.__scb&&__scb(" + JSONObject.quote(cbId) + "," + ok + "," + JSONObject.quote(res == null ? "" : res) + ")";

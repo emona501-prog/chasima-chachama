@@ -1655,7 +1655,7 @@ window.CX = {
     if(mute === false){ pttMuteRefresh(); }
     else { try{ mute = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = mute; }catch(e){ toast("❌ אין אינטרנט"); return false; } }
     if(mute){
-      try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PATCH", "st", {alert: "📻 נחמן מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})}); }catch(e){}
+      try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PUT", "st/alert", "📻 נחמן מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})); }catch(e){}
       showModal('<div style="font-size:70px">📻</div>', "מכשיר הקשר כבוי כרגע", "שלחתי לאבא שאתה רוצה לדבר. כשאבא ישחרר – תוכל לשדר. בינתיים אפשר לכתוב או לשלוח 🎤 הודעה קולית.", "👍 בסדר", "");
       $("chatPttB").classList.add("muted");
       return false;

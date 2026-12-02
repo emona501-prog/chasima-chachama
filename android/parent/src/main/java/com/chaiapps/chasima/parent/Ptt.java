@@ -104,7 +104,7 @@ final class Ptt {
             byte[] b = android.util.Base64.decode(m.getString("b64"), android.util.Base64.DEFAULT);
             File f = new File(c.getCacheDir(), "ptt_in_" + k);
             try (FileOutputStream out = new FileOutputStream(f)) { out.write(b); }
-            play(c, f, g);
+            play(c, f, g, m.optDouble("d", 0));
             //noinspection ResultOfMethodCallIgnored
             f.delete();
         } catch (Exception ignored) {
@@ -113,7 +113,7 @@ final class Ptt {
         }
     }
 
-    private static void play(Context c, File f, long g) {
+    private static void play(Context c, File f, long g, double sentSec) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
@@ -146,9 +146,13 @@ final class Ptt {
             mp.setOnCompletionListener(x -> { synchronized (lk) { dn[0] = true; lk.notifyAll(); } });
             mp.setOnErrorListener((x, w, e) -> { synchronized (lk) { dn[0] = true; lk.notifyAll(); } return true; });
             cur = mp;
-            playingUntil = System.currentTimeMillis() + mp.getDuration() + 2000;
+            // ⚠️ הקלטה מהטלפון (webm) לרוב בלי אורך בכותרת → getDuration מחזיר 0/-1. לא חותכים לפי זה!
+            // מחכים לסיום האמיתי; תקרה רק לביטחון: האורך הידוע (או ששלח השולח) + מרווח, לכל היותר 75 שנ'.
+            long known = Math.max(mp.getDuration(), (long) (sentSec * 1000));
+            long cap = known > 0 ? Math.min(75000, known + 4000) : 75000;
+            playingUntil = System.currentTimeMillis() + cap;
             mp.start();
-            long end = System.currentTimeMillis() + Math.max(2000, mp.getDuration() + 1500);
+            long end = System.currentTimeMillis() + cap;
             synchronized (lk) {
                 while (!dn[0] && g == gen && System.currentTimeMillis() < end) lk.wait(250);
             }
