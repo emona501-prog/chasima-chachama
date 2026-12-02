@@ -139,6 +139,7 @@ public class GuardService extends AccessibilityService {
         if (changed) sessSwitch(pkg);
         account();
         current = pkg;
+        if (pkg.startsWith(BP_PREFIX)) bpAt = System.currentTimeMillis();
         currentCls = e.getClassName() == null ? "" : e.getClassName().toString();
         try { StringBuilder wt = new StringBuilder(); for (CharSequence cs : e.getText()) wt.append(' ').append(cs); lastWinText = wt.toString(); } catch (Exception ignored) { lastWinText = ""; }
         // מסכי בלוטות' בהגדרות – מותרים (מזהים לפי שם המסך או הכותרת)
@@ -162,7 +163,7 @@ public class GuardService extends AccessibilityService {
                 int v = btByContent();
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
-                if (guardedScreen()) {
+                if (!bpInstallOk(Rules.SETTINGS) && guardedScreen()) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
                     block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
@@ -186,6 +187,31 @@ public class GuardService extends AccessibilityService {
             check(pkg);
         }
         if (changed && System.currentTimeMillis() - lastBeat > 5000) beat();
+    }
+
+    // ---------- 📖 ברסלב פרו: התקנה ועדכון תמיד מותרים ----------
+    private static final String BP_PREFIX = "com.chaiproductions.breslovpro";
+    private static final String[] BP_WORDS = {"ברסלב", "breslov", "Breslov", "BRESLOV"};
+    private long bpAt = 0;
+
+    /**
+     * מותר: חלון ההתקנה/העדכון של ברסלב פרו (שמו כתוב בחלון), ומסך "התקנת אפליקציות לא מוכרות"
+     * של ברסלב פרו כשהגיעו אליו ישר מברסלב פרו (תוך 3 דקות). אף פעם לא כשמדובר בחסימה חכמה.
+     */
+    private boolean bpInstallOk(String pkg) {
+        // חלון ההתקנה, או דף ברסלב פרו בחנות Play (רק הדף שלו – לא כל החנות)
+        boolean inst = Rules.isInstaller(pkg) || pkg.equals("com.android.vending");
+        boolean set = pkg.equals(Rules.SETTINGS);
+        if (!inst && !set) return false;
+        if (set && System.currentTimeMillis() - bpAt > 3 * 60000L) return false;
+        if (set) {
+            String c = currentCls.toLowerCase(java.util.Locale.US);
+            String t = (lastWinText + " " + c).toLowerCase(java.util.Locale.US);
+            if (!(c.contains("externalsource") || c.contains("unknown") || c.contains("appinfo") || t.contains("לא מוכרות") || t.contains("unknown") || t.contains("ממקור זה")))
+                return false;
+        }
+        if (!screenHas(BP_WORDS) || screenHas(SELF) || screenHas(UNINST)) return false;
+        return true;
     }
 
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
@@ -350,6 +376,7 @@ public class GuardService extends AccessibilityService {
             }
             return;
         }
+        if (bpInstallOk(pkg)) return;   // 📖 התקנה/עדכון של ברסלב פרו – חופשי
         if (Cfg.setupDone(this)) {
             JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
             if (lost != null && lost.optBoolean("on", false)) {
