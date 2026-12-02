@@ -41,6 +41,7 @@ const css = `
 .pttb{background:#f59e0b!important;color:#241a00!important;touch-action:none;-webkit-user-select:none;user-select:none}.pttb svg{width:22px;height:22px;vertical-align:middle}
 .pttb.pttOn{background:#ef4444!important;transform:scale(1.15);box-shadow:0 0 0 6px #ef444455}
 .pttb.muted{background:#6b7280!important;opacity:.8}
+.cxpl{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;background:#1e293b;color:#fff;border:2px solid #f59e0b;border-radius:30px;padding:6px 8px 6px 14px;box-shadow:0 6px 20px #0008;font-size:15px;direction:rtl}.cxpl button{background:#ef4444;color:#fff;border:0;border-radius:20px;padding:8px 14px;font-size:15px;font-weight:bold}
 .cxptt{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:4px;color:#f59e0b}
 .vc.pt button{background:#f59e0b;color:#241a00}.vc.pt .vb i{background:#fff}
 `;
@@ -149,28 +150,91 @@ window.cxJump = function(k){
   const b = el.querySelector(".cxb"); b.classList.remove("cxfl"); void b.offsetWidth; b.classList.add("cxfl");
 };
 
-/* ---------- השמעת הודעה קולית ---------- */
-let AU = null, AUk = "";
+/* ---------- 🔊 נגן אחד לכל ההשמעות (הודעות קוליות + מכשיר קשר) – תמיד אפשר לעצור ---------- */
+let AU = null, AUbox = "", AUtotal = 0, AUptt = false;
+let LQ = [];                                   // תור שידורים חיים שמגיעים בזמן שמשהו מתנגן
+const $id = x => document.getElementById(x);
+function boxSet(id, playing, cur, total){
+  const el = id && $id(id); if(!el) return;
+  el.querySelector("button").textContent = playing ? "⏸️" : "▶️";
+  const T = total || 0; el.querySelector(".vb i").style.width = (T && cur ? Math.min(100, cur / T * 100) : 0) + "%";
+  el.querySelector("span").textContent = fmt(cur || T);
+}
+function plBar(on, lbl){
+  let bar = $id("cxPl");
+  if(!on){ if(bar) bar.remove(); return; }
+  if(!bar){ bar = document.createElement("div"); bar.id = "cxPl"; bar.className = "cxpl"; document.body.appendChild(bar); }
+  bar.innerHTML = `<span>${lbl || "🔊 מתנגן…"}</span><button onclick="cxStopAll()">⏹ עצור</button>`;
+}
+function auKill(){
+  if(AU){ try{ AU.onended = AU.onerror = AU.ontimeupdate = null; AU.pause(); AU.src = ""; }catch(_){} }
+  const id = AUbox; AU = null; AUbox = ""; AUptt = false; boxSet(id, false, 0, AUtotal); AUtotal = 0;
+}
+// עוצר הכול: מה שמתנגן כאן, התור, וגם השמעה מקומית של האפליקציה
+window.cxStopAll = function(){
+  LQ = []; auKill(); plBar(false);
+  try{ const B = window.ChasimaApp || window.Sulam; if(B && B.pttStop) B.pttStop(); }catch(_){}
+  clearTimeout(window._natT);
+};
+function auStart(blob, id, total, lbl, ptt){
+  auKill();
+  const a = new Audio(URL.createObjectURL(blob));
+  AU = a; AUbox = id || ""; AUtotal = total || 0; AUptt = !!ptt;
+  a.ontimeupdate = () => { if(AU !== a) return; const T = isFinite(a.duration) && a.duration > 0 ? a.duration : AUtotal; boxSet(AUbox, !a.paused, a.currentTime, T); };
+  const done = () => { if(AU !== a) return; const wasPtt = AUptt; auKill(); if(wasPtt) pttFx(false); if(LQ.length) setTimeout(liveNext, 350); else plBar(false); };
+  a.onended = done; a.onerror = done;
+  plBar(true, lbl);
+  boxSet(AUbox, true, 0, AUtotal);
+  return a.play().catch(err => { if(AU === a){ auKill(); plBar(false); } throw err; });
+}
 window.cxPlay = async function(fk, isPtt){
-  const box = document.getElementById("vc_" + (isPtt ? "ptt" : "") + fk); if(!box) return;
-  if(isPtt){
-    const btn = box.querySelector("button");
-    try{ btn.textContent = "⏳"; const p = await C().req("GET", "ptt/" + fk); btn.textContent = "▶️"; if(!p || !p.b64) return window.toast && toast("השידור הישן נמחק"); pttPlay(p.b64, p.m); }
-    catch(e){ btn.textContent = "▶️"; window.toast && toast("❌ אין אינטרנט"); }
+  const id = "vc_" + (isPtt ? "ptt" : "") + fk, box = $id(id); if(!box) return;
+  const btn = box.querySelector("button");
+  if(AU && AUbox === id){                       // אותה הודעה → עצירה/המשך
+    if(AU.paused){ AU.play(); btn.textContent = "⏸️"; plBar(true, isPtt ? "📻 מכשיר קשר" : "🔊 הודעה קולית"); }
+    else { AU.pause(); btn.textContent = "▶️"; plBar(false); }
     return;
   }
-  const btn = box.querySelector("button"), bar = box.querySelector(".vb i"), lab = box.querySelector("span");
-  if(AU && AUk === fk){ if(AU.paused){ AU.play(); btn.textContent = "⏸️"; } else { AU.pause(); btn.textContent = "▶️"; } return; }
-  if(AU){ AU.pause(); const ob = document.getElementById("vc_" + AUk); if(ob) ob.querySelector("button").textContent = "▶️"; }
+  cxStopAll();
   try{
     btn.textContent = "⏳";
-    const {meta, b64} = await fileGet(fk);
-    AU = new Audio(URL.createObjectURL(b64Blob(b64, meta.m))); AUk = fk;
-    const total = meta.d || 0;
-    AU.ontimeupdate = () => { const el = document.getElementById("vc_" + fk); if(!el) return; const T = isFinite(AU.duration) && AU.duration > 0 ? AU.duration : total; el.querySelector(".vb i").style.width = (T ? Math.min(100, AU.currentTime / T * 100) : 0) + "%"; el.querySelector("span").textContent = fmt(AU.currentTime); };
-    AU.onended = () => { const el = document.getElementById("vc_" + fk); if(el){ el.querySelector("button").textContent = "▶️"; el.querySelector(".vb i").style.width = "0"; el.querySelector("span").textContent = fmt(total); } AU = null; AUk = ""; };
-    await AU.play(); btn.textContent = "⏸️";
-  }catch(e){ btn.textContent = "▶️"; if(window.toast) toast("❌ " + (e.message || "לא הצלחתי להשמיע")); }
+    let blob, total;
+    if(isPtt){
+      const p = await C().req("GET", "ptt/" + fk);
+      if(!p || !p.b64){ btn.textContent = "▶️"; return window.toast && toast("השידור הישן נמחק"); }
+      blob = b64Blob(p.b64, p.m || "audio/webm"); total = p.d || 0;
+      pttFx(true); await new Promise(r => setTimeout(r, 230));
+    }else{
+      const {meta, b64} = await fileGet(fk);
+      blob = b64Blob(b64, meta.m); total = meta.d || 0;
+    }
+    await auStart(blob, id, total, isPtt ? "📻 מכשיר קשר" : "🔊 הודעה קולית", isPtt);
+  }catch(e){ btn.textContent = "▶️"; if(window.toast) toast("❌ " + (e && e.message && !/play|interact|NotAllowed/i.test(e.message) ? e.message : "לא הצלחתי להשמיע")); }
+};
+/* שידור חי שמגיע כשהדף פתוח (רק כשאין השמעה מקומית של האפליקציה) */
+window.pttPlay = function(b64, mime, lbl){
+  if(LQ.length >= 3) LQ.shift();
+  LQ.push({b64, mime, lbl});
+  if(!AU) liveNext();
+};
+function liveNext(){
+  const x = LQ.shift(); if(!x) return plBar(false);
+  pttFx(true);
+  setTimeout(() => {
+    auStart(b64Blob(x.b64, x.mime || "audio/webm"), "", 0, x.lbl || "📻 שידור נכנס…", true)
+      .catch(() => { window.toast && toast("📻 הגיע שידור – לוחצים ▶️ בצ'אט כדי לשמוע"); if(LQ.length) liveNext(); });
+  }, 230);
+}
+/* האפליקציה משמיעה בעצמה – כאן רק פס עם ⏹ עצור */
+window.pttNativeBar = function(lbl, sec){
+  plBar(true, lbl || "📻 שידור נכנס…");
+  clearTimeout(window._natT);
+  const B = window.ChasimaApp || window.Sulam, t0 = Date.now(), max = ((sec || 20) + 8) * 1000;
+  const tick = () => { let p = true; try{ p = B && B.pttPlaying ? B.pttPlaying() : true; }catch(_){}
+    if(AU) return;                                         // משהו אחר מתנגן – הפס שלו
+    if((Date.now() - t0 > 2500 && !p) || Date.now() - t0 > max) return plBar(false);
+    window._natT = setTimeout(tick, 500); };
+  window._natT = setTimeout(tick, 1200);
 };
 
 /* ---------- הקלטה ---------- */
@@ -227,12 +291,19 @@ window.cxRec = async function(){
 window.cxRecStop = function(cancel){ if(!REC) return; REC.cancel = !!cancel; try{ REC.mr.stop(); }catch(_){ } };
 
 
-/* ---------- 📻 מכשיר קשר: לוחצים ומחזיקים, מדברים, עוזבים – ומתנגן מיד אצל הצד השני ---------- */
+/* ---------- 📻 מכשיר קשר: לוחצים ומחזיקים, מחכים לצפצוף, מדברים, עוזבים – ומתנגן מיד אצל הצד השני ----------
+   · מקליטים את המיקרופון ישירות (בלי עיבוד שעלול להשתיק)
+   · הצפצוף = "אפשר לדבר". עזבת לפני הצפצוף → מבוטל עם הסבר
+   · לחיצה קצרה = מצב "לחץ שוב לשליחה" */
 let PT = null, PTac = null;
+function pttAC(){
+  try{ PTac = PTac || new (window.AudioContext || window.webkitAudioContext)(); if(PTac.state !== "running") PTac.resume(); }catch(_){}
+  return PTac;
+}
 function pttFx(beep){
   try{
-    PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
-    const ac = PTac, t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+    const ac = pttAC(); if(!ac) return;
+    const t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
     if(beep){
       const o = ac.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(1400, t); o.frequency.setValueAtTime(1850, t + .09);
       g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .01); g.gain.setValueAtTime(.3, t + .16); g.gain.exponentialRampToValueAtTime(.0001, t + .19);
@@ -246,12 +317,12 @@ function pttFx(beep){
   }catch(_){}
 }
 window.pttFx = pttFx;
-async function pttDown(e){
+async function pttDown(){
   const c = C();
-  if(e){ e.preventDefault(); }
   if(PT) return;
+  cxStopAll();                                   // לא מקליטים מעל השמעה
   PT = {t0: Date.now(), pending: true};
-  pttUi(true, "⏳ רגע…");                       // משוב מיידי – עוד לפני הבדיקות
+  pttUi(true, "⏳ רגע…");
   const fail = m => { PT = null; pttUi(false); if(m) toast(m); };
   if(c.pttGate){ let ok = false; try{ ok = await c.pttGate(); }catch(_){ ok = false; } if(!ok) return fail(""); }
   const B = window.ChasimaApp || window.Sulam || null;
@@ -269,52 +340,57 @@ async function pttDown(e){
     if(c.me === "p" && window.ChasimaApp && ChasimaApp.askPerm){ ChasimaApp.askPerm("mic"); return toast("🔑 לאשר מיקרופון – ואז ללחוץ שוב"); }
     if(c.me === "p" && window.ChasimaApp && !ChasimaApp.askPerm) return toast("📻 צריך לעדכן את אפליקציית ההורים (פעם אחת)");
     return toast("🎤 אין גישה למיקרופון" + (c.me === "k" ? " – אבא צריך לאשר" : "") + " (" + (err && err.name || "") + ")"); }
-  if(!PT){ ms.getTracks().forEach(t => t.stop()); pttUi(false); return; }
-  // 🎛️ אפקט קול-מכשיר-קשר צרוב בהקלטה: פס צר + קצת עיוות
-  PTac = PTac || new (window.AudioContext || window.webkitAudioContext)();
-  try{ await PTac.resume(); }catch(_){}
-  const ac = PTac, src = ac.createMediaStreamSource(ms), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), ws = ac.createWaveShaper(), gn = ac.createGain(), dst = ac.createMediaStreamDestination();
-  hp.type = "highpass"; hp.frequency.value = 350; lp.type = "lowpass"; lp.frequency.value = 3000;
-  const cv = new Float32Array(256); for(let i = 0; i < 256; i++){ const x = i/128 - 1; cv[i] = Math.tanh(2.2*x) / Math.tanh(2.2); } ws.curve = cv;
-  gn.gain.value = 1.4;
-  src.connect(hp); hp.connect(lp); lp.connect(ws); ws.connect(gn); gn.connect(dst);
+  if(!PT || PT.released){                        // עזב לפני שהמיקרופון נפתח
+    ms.getTracks().forEach(t => t.stop());
+    const why = PT && PT.released && !PT.cancel; PT = null; pttUi(false);
+    if(why) toast("📻 מחזיקים את הכפתור, מחכים לצפצוף – ורק אז מדברים");
+    return;
+  }
   const mt = ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"].find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(_){ return false; } }) || "";
-  const mr = new MediaRecorder(dst.stream, mt ? {mimeType: mt, audioBitsPerSecond: 24000} : undefined), ch = [];
-  mr.ondataavailable = ev => ev.data && ev.data.size && ch.push(ev.data);
+  let mr;
+  try{ mr = new MediaRecorder(ms, mt ? {mimeType: mt, audioBitsPerSecond: 32000} : undefined); }
+  catch(_){ ms.getTracks().forEach(t => t.stop()); return fail("📻 ההקלטה לא נתמכת במכשיר הזה"); }
+  const ch = [], me = PT;
+  mr.ondataavailable = ev => { if(ev.data && ev.data.size) ch.push(ev.data); };
   mr.onstop = () => {
-    ms.getTracks().forEach(t => t.stop()); try{ src.disconnect(); }catch(_){}
-    const sec = (Date.now() - PT.t1) / 1000, cancel = PT.cancel; PT = null; pttUi(false);
+    ms.getTracks().forEach(t => t.stop());
+    clearInterval(me.iv);
+    const sec = (Date.now() - me.t1) / 1000, cancel = me.cancel;
+    if(PT === me) PT = null;
+    pttUi(false);
     if(cancel) return;
-    if(sec < 0.6) return toast("📻 מחזיקים את הכפתור בזמן שמדברים");
+    if(sec < 0.7) return toast("📻 קצר מדי – מחזיקים את הכפתור כל זמן שמדברים");
+    const blob = new Blob(ch, {type: ((ch[0] && ch[0].type) || mt || "audio/webm").split(";")[0]});
+    if(blob.size < 600 + sec * 200) return toast("📻 לא נקלט קול – בדוק שהמיקרופון לא חסום ונסה שוב");
     pttFx(false);
-    c.sendPtt(new Blob(ch, {type: ((ch[0] && ch[0].type) || mt || "audio/webm").split(";")[0]}), Math.round(sec));
+    Promise.resolve(c.sendPtt(blob, Math.max(1, Math.round(sec)))).catch(err => toast("❌ לא נשלח – " + ((err && err.message) || "אין אינטרנט")));
   };
+  try{ mr.start(250); }catch(_){ ms.getTracks().forEach(t => t.stop()); return fail("📻 ההקלטה לא התחילה – נסה שוב"); }
   PT.mr = mr; PT.t1 = Date.now(); PT.pending = false;
-  pttFx(true);
-  mr.start(200);
-  pttUi(true);
-  PT.iv = setInterval(() => { if(!PT) return; const s = (Date.now() - PT.t1)/1000; const el = document.getElementById("pttLbl"); if(el) el.textContent = "🔴 משדר… " + fmt(s); if(s >= 60) pttStop(false); }, 250);
-  if(PT.stopWhenReady) setTimeout(() => pttStop(PT && PT.cancel), 600);
+  pttFx(true);                                   // 🔔 "אפשר לדבר"
+  try{ navigator.vibrate && navigator.vibrate(40); }catch(_){}
+  pttUi(true, "🔴 דבר עכשיו…");
+  PT.iv = setInterval(() => { if(PT !== me) return; const s = (Date.now() - me.t1)/1000; const el = $id("pttLbl"); if(el) el.textContent = "🔴 משדר… " + fmt(s); if(s >= 60) pttStop(false); }, 250);
+  if(PT.stopWhenReady) pttStop(PT.cancel);       // לחץ "שלח" בזמן שהמיקרופון נפתח
 }
-// שני מצבים: מחזיקים ועוזבים = נשלח · לחיצה קצרה = מתחיל, לחיצה נוספת (או ➤) = נשלח
-function pttUp(e){
-  if(e) e.preventDefault();
-  if(!PT) return;
+function pttUp(){
+  if(!PT || PT.upDone) return;
   const held = Date.now() - PT.t0;
-  if(held < 450 && !PT.tap){ PT.tap = true; pttUi(true); return; }   // לחיצה קצרה → מצב "לחץ שוב לשליחה"
+  if(held < 450 && !PT.tap){ PT.tap = true; pttUi(true, PT.pending ? "⏳ פותח מיקרופון…" : "🔴 משדר… לחץ שוב לשליחה"); return; }
+  if(PT.tap) return;                             // במצב לחיצה – השליחה בלחיצה נוספת
+  if(PT.pending){ PT.released = true; return; }  // עזב לפני הצפצוף
   pttStop(false);
 }
 function pttStop(cancel){
   if(!PT) return;
-  PT.cancel = !!cancel;
-  if(PT.pending){ PT.stopWhenReady = true; return; }
-  clearInterval(PT.iv);
+  PT.cancel = !!cancel; PT.upDone = true;
+  if(PT.pending){ if(cancel) PT.released = true; else PT.stopWhenReady = true; return; }
   try{ PT.mr.state !== "inactive" ? PT.mr.stop() : null; }catch(_){}
 }
 window.pttStop = pttStop;
 function pttUi(on, lbl){
-  const b = document.getElementById(C().pttBtn); if(b) b.classList.toggle("pttOn", on);
-  let bar = document.getElementById("pttBar");
+  const b = $id(C().pttBtn); if(b) b.classList.toggle("pttOn", on);
+  let bar = $id("pttBar");
   if(!on){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().barBottom ? C().barBottom() - 62 : 60) + "px"; document.body.appendChild(bar); }
   const tap = PT && PT.tap;
@@ -322,25 +398,18 @@ function pttUi(on, lbl){
     (tap ? `<button class="x" onclick="pttStop(true)">🗑️</button><button class="s" onclick="pttStop(false)">➤ שלח</button>` : `<span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`);
 }
 window.pttBind = function(){
-  try{ const pb = document.getElementById(C().pttBtn); if(pb && !/svg/.test(pb.innerHTML)) pb.innerHTML = PTT_SVG(22); }catch(_){}
-  const b = document.getElementById(C().pttBtn); if(!b || b._ptt) return; b._ptt = 1;
-  b.addEventListener("pointerdown", e => { e.preventDefault(); if(PT && PT.tap){ pttStop(false); return; } pttDown(e); });
-  b.addEventListener("pointerup", e => { if(PT && !PT.tapDone){ pttUp(e); } });
+  try{ const pb = $id(C().pttBtn); if(pb && !/svg/.test(pb.innerHTML)) pb.innerHTML = PTT_SVG(22); }catch(_){}
+  const b = $id(C().pttBtn); if(!b || b._ptt) return; b._ptt = 1;
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault(); pttAC();                 // פותח את השמע בלחיצה עצמה
+    try{ b.setPointerCapture(e.pointerId); }catch(_){}
+    if(PT && PT.tap){ pttStop(false); return; }
+    pttDown();
+  });
+  b.addEventListener("pointerup", e => { e.preventDefault(); pttUp(); });
+  b.addEventListener("pointercancel", () => pttUp());
   b.addEventListener("contextmenu", e => e.preventDefault());
   b.addEventListener("click", e => e.preventDefault());
-};
-/* השמעה בדפדפן (כשהאפליקציה פתוחה) */
-let PTq = Promise.resolve();
-window.pttPlay = function(b64, mime){
-  PTq = PTq.then(() => new Promise(ok => {
-    pttFx(true);
-    setTimeout(() => {
-      const a = new Audio(URL.createObjectURL(b64Blob(b64, mime || "audio/webm")));
-      a.onended = () => { pttFx(false); setTimeout(ok, 300); }; a.onerror = () => ok();
-      a.play().catch(() => { ok(); });
-      setTimeout(ok, 65000);
-    }, 230);
-  }));
 };
 
 /* כפתור 🎤 מתחלף ב-➤ כשכותבים */

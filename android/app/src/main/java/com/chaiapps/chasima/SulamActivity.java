@@ -302,6 +302,16 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public String permState(String name) { return Perm.state(SulamActivity.this, name); }
 
+        /** 📻 מכשיר קשר – ההשמעה החיה נעשית מקומית */
+        @JavascriptInterface
+        public boolean hasPtt() { return true; }
+
+        @JavascriptInterface
+        public void pttStop() { Ptt.stopNow(); }
+
+        @JavascriptInterface
+        public boolean pttPlaying() { return Ptt.isPlaying(); }
+
         /** 🛡️ דלת סודית: פתיחת חסימה חכמה (גם כשהאייקון מוסתר) – שם עדיין צריך קוד הורה */
         @JavascriptInterface
         public void openGuard() {

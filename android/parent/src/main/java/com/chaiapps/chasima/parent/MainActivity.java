@@ -195,6 +195,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int appVersion() { return BuildConfig.VERSION_CODE; }
 
+        /** 📻 מכשיר קשר מושמע מקומית ע"י האפליקציה (לא ע"י הדף) */
+        @JavascriptInterface
+        public boolean hasPtt() { return true; }
+
+        @JavascriptInterface
+        public void pttStop() { Ptt.stopNow(); }
+
+        @JavascriptInterface
+        public boolean pttPlaying() { return Ptt.isPlaying(); }
+
         /** עדכון האפליקציה מתוכה: הורדה והתקנה בלי דפדפן. התקדמות חוזרת ל-window.__updMsg */
         @JavascriptInterface
         public void selfUpdate(boolean onlyIfNew) {

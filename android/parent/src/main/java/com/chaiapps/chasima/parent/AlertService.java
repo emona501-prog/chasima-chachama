@@ -59,7 +59,7 @@ public class AlertService extends Service {
         new Thread(() -> loop(Fb.url("d/" + id + "/st/alert"), this::onAlert)).start();
         new Thread(() -> loop(Fb.url("d/" + id + "/photo/t"), this::onPhoto)).start();
         new Thread(this::netLoop).start();
-        Ptt.start(this, id, "p", () -> !MainActivity.inFront);
+        Ptt.start(this, id, "p", null);   // תמיד משמיע בצורה מקומית (גם כשהאפליקציה פתוחה) – אמין יותר מהדפדפן
     }
 
     // ---------- הנגן התחבר / התנתק מהאינטרנט ----------

@@ -1227,8 +1227,11 @@ function pttListen(){
     const on = ev => { try{ const o = (JSON.parse(ev.data)||{}).data; if(!o || !o.t) return;
       if(!pttSeen){ pttSeen = o.t; return; }
       if(o.t <= pttSeen) return; pttSeen = o.t;
-      if(o.from === "p" || Date.now() - o.t > 5*60000) return;
-      fb("GET", `d/${ID}/ptt/${o.k}`).then(p => { if(p && p.b64){ pttPlay(p.b64, p.m); toast("📻 " + ((S.cfg||{}).name||"נחמן") + " משדר…"); } }).catch(()=>{});
+      if(o.from === "p") return;
+      const nm = "📻 " + ((S.cfg||{}).name||"נחמן") + " משדר…";
+      // האפליקציה משמיעה בעצמה (אמין גם כשהמסך כבוי) – כאן רק פס עם ⏹ עצור
+      if(window.ChasimaApp && ChasimaApp.hasPtt){ pttNativeBar(nm, 0); return; }
+      fb("GET", `d/${ID}/ptt/${o.k}`).then(p => { if(p && p.b64) pttPlay(p.b64, p.m, nm); }).catch(()=>{});
     }catch(e){} };
     pttES.addEventListener("put", on); pttES.addEventListener("patch", on);
     pttES.onerror = () => { try{ pttES.close(); }catch(e){} pttES = null; setTimeout(pttListen, 5000); };

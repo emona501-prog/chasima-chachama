@@ -1623,7 +1623,7 @@ let CHAT = {}, chatT = null;
 const CHUNK = 380000, FMAX = 20*1024*1024;
 function fsize(z){ return z > 1048576 ? (z/1048576).toFixed(1)+" MB" : Math.max(1, Math.round(z/1024))+" KB"; }
 async function chatLoad(scroll){
-  clearTimeout(chatT);
+  clearTimeout(chatT); try{ pttMuteRefresh(); }catch(e){}
   try{
     const r = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=80") || {};
     const sn = await fbD("GET", "chatSeen").catch(()=>null) || {};
@@ -1650,7 +1650,10 @@ window.CX = {
   pttBtn: "chatPttB",
   pttGate: async () => {
     if(isHoly(new Date())){ toast("🕯️ בשבת ובחג מכשיר הקשר כבוי"); return false; }
-    let mute = false; try{ mute = !!(await fbD("GET", "cfg/pttMute")); }catch(e){ toast("❌ אין אינטרנט"); return false; }
+    // ⚡ בלי לחכות לרשת בכל לחיצה: אם ידוע שפתוח – מתחילים מיד ובודקים ברקע
+    let mute = window.PTT_MUTE;
+    if(mute === false){ pttMuteRefresh(); }
+    else { try{ mute = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = mute; }catch(e){ toast("❌ אין אינטרנט"); return false; } }
     if(mute){
       try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PATCH", "st", {alert: "📻 נחמן מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})}); }catch(e){}
       showModal('<div style="font-size:70px">📻</div>', "מכשיר הקשר כבוי כרגע", "שלחתי לאבא שאתה רוצה לדבר. כשאבא ישחרר – תוכל לשדר. בינתיים אפשר לכתוב או לשלוח 🎤 הודעה קולית.", "👍 בסדר", "");
@@ -1671,7 +1674,10 @@ window.CX = {
     }catch(e){ toast("❌ לא נשלח – אין אינטרנט"); }
   }
 };
-setTimeout(() => { try{ pttBind(); }catch(e){} }, 500);
+window.PTT_MUTE = undefined;
+async function pttMuteRefresh(){ try{ const m = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = m; const b = $("chatPttB"); if(b) b.classList.toggle("muted", m); }catch(e){} }
+setTimeout(() => { try{ pttBind(); }catch(e){} pttMuteRefresh(); }, 500);
+setInterval(() => { if(!document.hidden) pttMuteRefresh(); }, 20000);
 function renderChat(scroll){
   const ks = Object.keys(CHAT).sort(), seenP = SEEN.p || "";
   const y = scrollY;
