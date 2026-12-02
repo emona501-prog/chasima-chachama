@@ -135,7 +135,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <!-- בית -->
     <div id="t-home">
       <div class="card"><button class="y" style="width:100%" onclick="diag()">🩺 בדיקת חיבור</button><div id="diagOut" class="muted" style="margin-top:10px;line-height:1.8"></div></div>
-      <div id="selfUpdBar" class="alert hide" style="background:rgba(59,130,246,.25);border-color:#3b82f6">📱 יש גרסה חדשה לאפליקציה שלך <button class="sm" style="margin-top:6px;width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו (בלי לצאת)</button><div id="selfUpdMsg2" class="muted"></div></div><div id="netErr" class="alert hide"></div><div class="card" id="liveCard"></div><div id="permBar" class="alert hide" style="background:rgba(245,158,11,.22);border-color:#f59e0b"></div><div id="alerts"></div>
+      <div id="selfUpdBar" class="alert hide" style="background:rgba(59,130,246,.25);border-color:#3b82f6">📱 יש גרסה חדשה לאפליקציה שלך <button class="sm" style="margin-top:6px;width:100%" onclick="selfUpdate()">⬇️ עדכן עכשיו (בלי לצאת)</button><div id="selfUpdMsg2" class="muted"></div></div><div id="netErr" class="alert hide"></div><div class="card" id="liveCard"></div><div class="card" id="pttHome"></div><div id="permBar" class="alert hide" style="background:rgba(245,158,11,.22);border-color:#f59e0b"></div><div id="alerts"></div>
       <div class="card" id="gameCard"></div>
       <div class="card" id="pauseCard">
         <button id="pauseBtn" style="width:100%;font-size:18px;padding:14px" onclick="togglePause()">⏸️ השהה את כל ההגנה</button>
@@ -1205,6 +1205,7 @@ async function pttSend(blob, sec, me){
 }
 function renderPtt(){
   const el = $("pttCard"); if(!el) return;
+  setTimeout(() => { const h = $("pttHome"); if(h) h.innerHTML = el.innerHTML; }, 0);
   const muted = !!(S.cfg||{}).pttMute, rq = S.pttReq && S.pttReq.t, name = (S.cfg||{}).name || "נחמן";
   const vstr = String((S.st||{}).v||""), vold = vstr && vstr.localeCompare("2.8.32", undefined, {numeric:true}) < 0;
   el.innerHTML = `<div class="row"><div style="flex:1"><b>📻 מכשיר קשר</b>
@@ -1598,6 +1599,7 @@ function updateDevice(){ patchCfg({updateReq: Date.now()}, "📲 שלחתי לנ
 
 function tab(t){
   if(!$("t-"+t)) t="home";
+  try{ renderPtt(); }catch(e){}
   ["home","apps","chat","secure","time","sulam","set"].forEach(x=>$("t-"+x).classList.toggle("hide", x!==t));
   $("chatBar").classList.toggle("hide", t!=="chat");
   if(t!=="chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
@@ -1803,6 +1805,7 @@ function permBar(){
 const _onPerm0 = window.onPerm;
 window.onPerm = (n, st) => { if(n === "notif") permBar(); if(n === "mic" && window.onPermMic) onPermMic(n, st); };
 setTimeout(permBar, 1500);
+setTimeout(() => { try{ renderPtt(); }catch(e){} }, 2500);
 function hasSelfUpd(){ try{ return !!(window.ChasimaApp && ChasimaApp.selfUpdate); }catch(e){ return false; } }
 /* ⬆️ עדכון בתוך האפליקציה (כמו בקליפ חכם): חלון קופץ עם התקדמות – בלי לצאת לדפדפן */
 function updModal(show){
