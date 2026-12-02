@@ -38,14 +38,16 @@ const css = `
 .cxrec .x{background:#ffffff22}.cxrec .s{background:#22c55e}
 .cxfl{animation:cxfl 1.4s}@keyframes cxfl{0%,100%{filter:none}30%,70%{filter:brightness(1.5) drop-shadow(0 0 6px #fbbf24)}}
 .cxmic{font-size:20px!important}
-.pttb{font-size:20px!important;background:#f59e0b!important;color:#111!important;touch-action:none;-webkit-user-select:none;user-select:none}
+.pttb{background:#f59e0b!important;color:#241a00!important;touch-action:none;-webkit-user-select:none;user-select:none}.pttb svg{width:22px;height:22px;vertical-align:middle}
 .pttb.pttOn{background:#ef4444!important;transform:scale(1.15);box-shadow:0 0 0 6px #ef444455}
 .pttb.muted{background:#6b7280!important;opacity:.8}
-.cxptt{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.95;margin-bottom:3px}
+.cxptt{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:4px;color:#f59e0b}
+.vc.pt button{background:#f59e0b;color:#241a00}.vc.pt .vb i{background:#fff}
 `;
 const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
 const EM = ["❤️","👍","😂","😮","🙏","🔥"];
+const PTT_SVG = sz => `<svg viewBox="0 0 24 24" style="width:${sz}px;height:${sz}px;vertical-align:middle;flex:none" fill="currentColor"><rect x="5.5" y="6.3" width="13" height="15.7" rx="3"/><rect x="8.7" y="1.8" width="2" height="5.8" rx="1"/><circle cx="9.7" cy="2.4" r="1.4"/><rect x="16.6" y="3.3" width="2" height="4.8" rx="1"/><rect x="7.6" y="8.4" width="9" height="5" rx="1.2" fill="rgba(0,0,0,.45)"/><circle cx="9.6" cy="17.6" r="1.15" fill="rgba(0,0,0,.4)"/><circle cx="14.4" cy="17.6" r="1.15" fill="rgba(0,0,0,.4)"/></svg>`;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
 const C = () => window.CX;
 const fmt = s => { s = Math.max(0, Math.round(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
@@ -67,7 +69,7 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   let q = "";
   if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
   let body = "";
-  if(m.ptt) body = `<div class="cxptt">📻 מכשיר קשר</div><div class="vc" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
+  if(m.ptt) body = `<div class="cxptt">${PTT_SVG(18)} <b>מכשיר קשר</b></div><div class="vc pt" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
   else if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;
   else if(m.f) body = fileHtml(m.f);
   const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${seenKey && seenKey >= k ? "rd" : ""}">✓✓</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
@@ -320,6 +322,7 @@ function pttUi(on, lbl){
     (tap ? `<button class="x" onclick="pttStop(true)">🗑️</button><button class="s" onclick="pttStop(false)">➤ שלח</button>` : `<span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`);
 }
 window.pttBind = function(){
+  try{ const pb = document.getElementById(C().pttBtn); if(pb && !/svg/.test(pb.innerHTML)) pb.innerHTML = PTT_SVG(22); }catch(_){}
   const b = document.getElementById(C().pttBtn); if(!b || b._ptt) return; b._ptt = 1;
   b.addEventListener("pointerdown", e => { e.preventDefault(); if(PT && PT.tap){ pttStop(false); return; } pttDown(e); });
   b.addEventListener("pointerup", e => { if(PT && !PT.tapDone){ pttUp(e); } });

@@ -1206,10 +1206,13 @@ async function pttSend(blob, sec, me){
 function renderPtt(){
   const el = $("pttCard"); if(!el) return;
   const muted = !!(S.cfg||{}).pttMute, rq = S.pttReq && S.pttReq.t, name = (S.cfg||{}).name || "נחמן";
-  el.innerHTML = `<div class="row"><div style="flex:1"><b>📻 מכשיר קשר</b><div class="muted">${muted ? "🔇 מושתק – " + esc(name) + " לא יכול לשדר אליך" : "🟢 פתוח – לוחצים ומחזיקים 📻 למטה ומדברים"}</div></div>
-    ${(()=>{ const v = String((S.st||{}).v||""); const ok = v && v.localeCompare("2.8.32", undefined, {numeric:true}) >= 0; return v && !ok ? `<div style="color:#fca5a5;font-size:13px">⚠️ בנגן גרסה ${esc(v)} – צריך לעדכן אותו ("🔄 עדכון האפליקציה")</div>` : ""; })()}
-    <button class="${muted ? "g" : "r"} sm" style="flex:none" onclick="pttMute(${!muted})">${muted ? "🔊 לשחרר" : "🔇 להשתיק"}</button></div>
-    ${rq ? `<div class="alert" style="margin-top:8px">📻 ${esc(name)} ניסה לדבר איתך במכשיר הקשר (${ago(S.pttReq.t)})<div class="grid2" style="margin-top:6px"><button class="g sm" onclick="pttMute(false)">🔊 לשחרר</button><button class="ghost sm" onclick="pttReqDone()">להשאיר מושתק</button></div></div>` : ""}`;
+  const vstr = String((S.st||{}).v||""), vold = vstr && vstr.localeCompare("2.8.32", undefined, {numeric:true}) < 0;
+  el.innerHTML = `<div class="row"><div style="flex:1"><b>📻 מכשיר קשר</b>
+      <div class="muted">${muted ? "🔇 <b style='color:#fca5a5'>" + esc(name) + " חסום</b> – הוא לא יכול לשדר אליך (אתה כן יכול אליו)" : "🟢 פתוח – " + esc(name) + " יכול לשדר אליך"}</div></div>
+    <label class="sw" title="${muted?"שחרר":"השתק"}"><input type="checkbox" ${muted?"":"checked"} onchange="pttMute(!this.checked)"><i></i></label></div>
+    ${muted ? `<button class="g" style="width:100%;margin-top:8px" onclick="pttMute(false)">🔊 שחרר את מכשיר הקשר ל${esc(name)}</button>` : ""}
+    ${vold ? `<div style="color:#fca5a5;font-size:13px;margin-top:6px">⚠️ בנגן גרסה ${esc(vstr)} – צריך לעדכן אותו ("🔄 עדכון האפליקציה")</div>` : ""}
+    ${rq ? `<div class="alert" style="margin-top:8px">📻 ${esc(name)} ניסה לדבר איתך במכשיר הקשר (${ago(S.pttReq.t)})<div class="grid2" style="margin-top:6px"><button class="g sm" onclick="pttMute(false)">🔊 שחרר לו</button><button class="ghost sm" onclick="pttReqDone()">להשאיר חסום</button></div></div>` : ""}`;
   const b = $("chatPttB"); if(b) b.classList.toggle("muted", muted);
 }
 async function pttMute(on){ await patchCfg({pttMute: !!on}, on ? "🔇 מכשיר הקשר הושתק" : "🔊 מכשיר הקשר פתוח"); if(!on) pttReqDone(); renderPtt(); }
