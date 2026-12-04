@@ -163,7 +163,8 @@ public class GuardService extends AccessibilityService {
                 int v = btByContent();
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
-                if (!bpInstallOk(Rules.SETTINGS) && guardedScreen()) {
+                // 📶 מסך בלוטות'/וויפיי אמיתי (לפי התוכן, בלי שום מילה מסוכנת) – לעולם לא נחסם כ"מסך מוגן"
+                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && guardedScreen()) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
                     block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
@@ -339,7 +340,8 @@ public class GuardService extends AccessibilityService {
         String t = sb.toString().toLowerCase(java.util.Locale.US);
         String[] danger = {"נגישות", "accessibility", "אפליקציות", "apps", "מנהל", "admin", "אבטחה", "security",
                 "פרטיות", "privacy", "מערכת", "system", "איפוס", "reset", "משתמש", "user", "חסימה חכמה", "מפתח", "developer",
-                "סוללה", "battery", "אחסון", "storage", "הרשאות", "permission", "חשבונות", "accounts", "google"};
+                "סוללה", "battery", "אחסון", "storage", "הרשאות", "permission", "חשבונות", "accounts", "google",
+                "dns", "vpn"};
         for (String d : danger) if (t.contains(d)) return -1;
         return Rules.isBtScreen(t) ? 1 : 0;
     }
