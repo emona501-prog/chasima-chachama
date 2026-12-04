@@ -899,8 +899,19 @@ function renderDev(fromPoll){
     <div class="row" style="margin:4px 0"><span style="flex:1">🎶 צלילים</span><label class="sw"><input type="checkbox" ${DV.sfx?"checked":""} onchange="devSet('sfx', this.checked)"><i></i></label></div>
     <div class="muted">🎬 סרטון פתיחה:</div>${ch("intro", DV.intro, [["day","פעם ביום"],["always","בכל כניסה"],["off","כבוי"]])}
     <div class="row" style="margin:6px 0"><span style="flex:1">⏰ תזכורת יומית לסולם</span><input type="time" value="${DV.rem}" style="width:120px" onchange="devSet('rem', this.value)"><button class="ghost sm" style="flex:none" onclick="devSet('rem','')">✕</button></div>
+    ${adsBlockHtml(st)}
     <button class="g" style="width:100%;margin-top:8px" onclick="devApply()">✅ החל בנגן</button>
     <div class="muted" style="margin-top:6px">${esc(st.devMsg||"")}${dv.vol ? ` · עכשיו בנגן: 🎵${dv.vol.m}% 📞${dv.vol.r}% ⏰${dv.vol.a}%${dv.ring===0?" · 🔕 מצב שקט":dv.ring===1?" · 📳 רטט":""}` : ""}</div>`;
+}
+function adsBlockHtml(st){
+  const d = st.dns;
+  const head = `<div style="margin-top:10px"><b>🛡️ חוסם פרסומות</b></div>`;
+  if(!d) return head + `<div class="muted">⏳ צריך לעדכן את הנגן כדי לראות את המצב</div>`;
+  if(d.on) return head + `<div class="row" style="margin:4px 0"><span style="flex:1;color:#86efac">🟢 דולק${d.host ? ` · <span dir="ltr">${esc(d.host)}</span>` : ""}</span></div>
+    <div class="muted">המסך "DNS פרטי" נעול לנחמן – אם הוא יכבה, תקבל התראה</div>`;
+  return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>
+    <div class="muted" style="line-height:1.6">להדלקה (פעם אחת, בנגן עם הקוד): הגדרות ← חיבורים ← עוד הגדרות חיבור ← <b>DNS פרטי</b> ← "שם מארח" ← לכתוב:
+    <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><code dir="ltr" style="flex:1;background:#0f172a;padding:6px 8px;border-radius:8px">family.adguard-dns.com</code><button class="ghost sm" style="flex:none" onclick="try{navigator.clipboard.writeText('family.adguard-dns.com');toast('📋 הועתק')}catch(e){}">📋</button></div></div>`;
 }
 function devSet(path, v, inp){
   DVdirty = true;

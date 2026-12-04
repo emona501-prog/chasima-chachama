@@ -214,13 +214,34 @@ public class GuardService extends AccessibilityService {
         return true;
     }
 
+    /** 🛡️ חוסם פרסומות = "DNS פרטי" של אנדרואיד (למשל family.adguard-dns.com) */
+    private JSONObject dnsState() {
+        JSONObject o = new JSONObject();
+        try {
+            String mode = android.provider.Settings.Global.getString(getContentResolver(), "private_dns_mode");
+            String host = android.provider.Settings.Global.getString(getContentResolver(), "private_dns_specifier");
+            String srv = ""; boolean act = false;
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                android.net.Network n = cm == null ? null : cm.getActiveNetwork();
+                android.net.LinkProperties lp = n == null ? null : cm.getLinkProperties(n);
+                if (lp != null) { act = lp.isPrivateDnsActive(); srv = lp.getPrivateDnsServerName() == null ? "" : lp.getPrivateDnsServerName(); }
+            }
+            if (host == null || host.isEmpty()) host = srv;
+            boolean on = ("hostname".equals(mode) && host != null && !host.isEmpty()) || !srv.isEmpty();
+            o.put("on", on); o.put("host", on ? host : ""); o.put("mode", mode == null ? "" : mode); o.put("act", act);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
     private static final String[] UNINST = {"להסיר", "הסרת ההתקנה", "הסרת התקנה", "למחוק", "uninstall"};
     // כותרות של מסכים מסוכנים (נבדקת רק הכותרת של המסך – לא כל מה שכתוב בו, כדי לא לחסום את הדף הראשי)
     private static final String[] GUARDED_TITLES = {"נגישות", "accessibility", "מנהל מכשיר", "מנהלי מכשיר", "ניהול המכשיר",
             "device admin", "איפוס", "reset", "אפשרויות מפתח", "אפשרויות למפתחים", "developer", "משתמשים", "users",
             "multiple users", "תאריך ושעה", "date & time", "date and time", "מצב בטוח", "safe mode", "גישה מיוחדת", "special app access",
-            "מנהל ההרשאות", "permission manager", "התקנת אפליקציות לא מוכרות", "install unknown apps"};
+            "מנהל ההרשאות", "permission manager", "התקנת אפליקציות לא מוכרות", "install unknown apps",
+            "dns פרטי", "private dns"};   // 🛡️ חוסם הפרסומות
     private String lastWinText = "", lastGuardTitle = "";
     private long lastGuardAlert = 0;
 
@@ -1077,6 +1098,14 @@ public class GuardService extends AccessibilityService {
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
                 st.put("admin", dpm.isAdminActive(AdminReceiver.name(this)));
                 st.put("owner", Owner.is(this));
+                JSONObject dns = dnsState();
+                st.put("dns", dns);
+                boolean dOn = dns.optBoolean("on", false), was = Cfg.p(this).getBoolean("dnsOn", false);
+                if (was != dOn) {
+                    Cfg.p(this).edit().putBoolean("dnsOn", dOn).apply();
+                    if (was && Cfg.localSettingsUntil(this) <= System.currentTimeMillis())
+                        st.put("alert", "⚠️ חוסם הפרסומות בנגן כבה · " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date()));
+                }
                 st.put("hidden", Cfg.p(this).getBoolean("iconHidden", false));
                 BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
                 st.put("bat", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
