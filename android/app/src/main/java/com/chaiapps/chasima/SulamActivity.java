@@ -290,6 +290,26 @@ public class SulamActivity extends Activity {
             return ok;
         }
 
+        /** 🛡️ חוסם פרסומות: מצב + מתי אבא ביקש להדליק */
+        @JavascriptInterface
+        public String dnsInfo() {
+            try {
+                JSONObject o = Dns.state(SulamActivity.this);
+                o.put("ask", Cfg.cfg(SulamActivity.this).optLong("dnsAsk", 0));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        /** אבא הקיש קוד → מדליק לבד (אם אפשר) או פותח את ההגדרה ל-10 דקות. "" = קוד שגוי */
+        @JavascriptInterface
+        public String dnsOpen(String pin) {
+            if (!Pin.check(SulamActivity.this, pin)) { if (Pin.locked(SulamActivity.this)) Pin.show(SulamActivity.this); return ""; }
+            if (Dns.autoSet(SulamActivity.this)) return "auto";
+            Cfg.setLocalSettingsUntil(SulamActivity.this, System.currentTimeMillis() + 10 * 60000L);
+            runOnUiThread(() -> Dns.openSettings(SulamActivity.this));
+            return "open";
+        }
+
         /** 🎛️ הגדרות שאבא קבע מרחוק (קול, צלילים, פתיחה) */
         @JavascriptInterface
         public String sulRemote() { return Cfg.p(SulamActivity.this).getString("sulRemote", ""); }

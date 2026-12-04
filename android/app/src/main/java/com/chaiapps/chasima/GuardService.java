@@ -215,25 +215,7 @@ public class GuardService extends AccessibilityService {
         return true;
     }
 
-    /** 🛡️ חוסם פרסומות = "DNS פרטי" של אנדרואיד (למשל family.adguard-dns.com) */
-    private JSONObject dnsState() {
-        JSONObject o = new JSONObject();
-        try {
-            String mode = android.provider.Settings.Global.getString(getContentResolver(), "private_dns_mode");
-            String host = android.provider.Settings.Global.getString(getContentResolver(), "private_dns_specifier");
-            String srv = ""; boolean act = false;
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
-                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-                android.net.Network n = cm == null ? null : cm.getActiveNetwork();
-                android.net.LinkProperties lp = n == null ? null : cm.getLinkProperties(n);
-                if (lp != null) { act = lp.isPrivateDnsActive(); srv = lp.getPrivateDnsServerName() == null ? "" : lp.getPrivateDnsServerName(); }
-            }
-            if (host == null || host.isEmpty()) host = srv;
-            boolean on = ("hostname".equals(mode) && host != null && !host.isEmpty()) || !srv.isEmpty();
-            o.put("on", on); o.put("host", on ? host : ""); o.put("mode", mode == null ? "" : mode); o.put("act", act);
-        } catch (Exception ignored) {}
-        return o;
-    }
+    private JSONObject dnsState() { return Dns.state(this); }
 
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
     private static final String[] UNINST = {"להסיר", "הסרת ההתקנה", "הסרת התקנה", "למחוק", "uninstall"};

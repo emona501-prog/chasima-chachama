@@ -1674,6 +1674,36 @@ window.CX = {
     }catch(e){ toast("❌ לא נשלח – אין אינטרנט"); }
   }
 };
+/* 🛡️ חוסם פרסומות – אבא לחץ "תקפיץ לי בנגן" באפליקציית ההורים */
+function dnsCheck(){
+  if(!NB || !NB.dnsInfo || document.getElementById("dnsPop")) return;
+  let d = {}; try{ d = JSON.parse(NB.dnsInfo() || "{}"); }catch(e){ return; }
+  const ask = +d.ask || 0, done = +(localStorage.dnsDone || 0);
+  if(!ask || ask <= done || Date.now() - ask > 3*3600e3) return;
+  if(d.on){ localStorage.dnsDone = ask; return; }
+  const w = document.createElement("div"); w.id = "dnsPop";
+  w.style.cssText = "position:fixed;inset:0;background:#000b;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl";
+  w.innerHTML = `<div style="background:#1e293b;color:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px #000a;border:2px solid #22c55e">
+    <div style="font-size:22px;font-weight:bold;margin-bottom:6px">🛡️ הדלקת חוסם פרסומות</div>
+    <div style="font-size:15px;line-height:1.6;opacity:.9">לאבא בלבד. מקישים את הקוד, ומיד נפתחת ההגדרה – והכתובת <b dir="ltr">family.adguard-dns.com</b> כבר מועתקת.<br>
+      שם: <b>DNS פרטי</b> ← "שם מארח של ספק DNS פרטי" ← לחיצה ארוכה ← <b>הדבק</b> ← <b>שמור</b>.<br>
+      <span style="opacity:.75">(אם לא רואים "DNS פרטי" – נמצא תחת "מתקדם" / "עוד הגדרות חיבור")</span></div>
+    <input id="dnsPin" type="password" inputmode="numeric" autocomplete="off" placeholder="קוד אבא" style="width:100%;box-sizing:border-box;margin-top:12px;font-size:22px;padding:10px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#fff;text-align:center">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="dnsGo" style="flex:2;background:#22c55e;color:#04210f;border:0;border-radius:12px;padding:12px;font-size:17px;font-weight:bold">🔓 פתח את ההגדרה</button>
+      <button id="dnsNo" style="flex:1;background:#334155;color:#fff;border:0;border-radius:12px;padding:12px;font-size:16px">אחר כך</button></div>
+    <div id="dnsMsg" style="color:#fca5a5;margin-top:8px;min-height:18px;font-size:14px"></div></div>`;
+  document.body.appendChild(w);
+  const close = () => { localStorage.dnsDone = ask; w.remove(); };
+  w.querySelector("#dnsNo").onclick = close;
+  w.querySelector("#dnsGo").onclick = () => {
+    const r = NB.dnsOpen(w.querySelector("#dnsPin").value.trim());
+    if(r === ""){ w.querySelector("#dnsMsg").textContent = "❌ קוד שגוי"; w.querySelector("#dnsPin").value = ""; return; }
+    close();
+    if(r === "auto") toast("🛡️ חוסם הפרסומות הודלק!");
+  };
+}
+setInterval(dnsCheck, 5000); setTimeout(dnsCheck, 1500);
 window.PTT_MUTE = undefined;
 async function pttMuteRefresh(){ try{ const m = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = m; const b = $("chatPttB"); if(b) b.classList.toggle("muted", m); }catch(e){} }
 setTimeout(() => { try{ pttBind(); }catch(e){} pttMuteRefresh(); }, 500);
