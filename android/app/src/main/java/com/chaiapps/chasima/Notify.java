@@ -31,8 +31,7 @@ final class Notify {
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)
                 .setContentIntent(pi);
-        if (Build.VERSION.SDK_INT < 26) { if (quiet) b.setPriority(Notification.PRIORITY_LOW); else b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL); }
-        if (quiet && Build.VERSION.SDK_INT >= 24) b.setOnlyAlertOnce(true);
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         try { nm.notify(id, b.build()); } catch (Exception ignored) {}
     }
 
@@ -102,7 +101,8 @@ final class Notify {
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)
                 .setContentIntent(pi);
-        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        if (Build.VERSION.SDK_INT < 26) { if (quiet) b.setPriority(Notification.PRIORITY_LOW); else b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL); }
+        if (quiet && Build.VERSION.SDK_INT >= 24) b.setOnlyAlertOnce(true);
         try {
             nm.notify(1001, b.build());
         } catch (Exception ignored) {}
