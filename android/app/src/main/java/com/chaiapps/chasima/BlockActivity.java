@@ -15,7 +15,7 @@ import org.json.JSONObject;
 /** המסך שהילד רואה כשאפליקציה חסומה. */
 public class BlockActivity extends Activity {
 
-    private String pkg = "", name = "", why = "";
+    private String pkg = "", name = "", why = "", scr = "";
     private int tapCount = 0;
     private long lastTap = 0;
 
@@ -36,6 +36,16 @@ public class BlockActivity extends Activity {
                 } catch (Exception ignored) {}
                 runOnUiThread(() -> {
                     if (pkg.isEmpty() || isFinishing()) return;
+                    if (!scr.isEmpty()) {
+                        // ⚙️ בקשה למסך מסוים – נפתח רק כשאבא אישר בדיוק אותו
+                        JSONObject sp = Cfg.cfg(BlockActivity.this).optJSONObject("scrPass");
+                        if (sp != null && sp.optLong(GuardService.scrKey(scr), 0) > System.currentTimeMillis()) {
+                            finish();
+                            try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                            android.widget.Toast.makeText(BlockActivity.this, "✅ אבא פתח את: " + scr, android.widget.Toast.LENGTH_LONG).show();
+                        } else h.postDelayed(recheck, 4000);
+                        return;
+                    }
                     String r = Rules.check(BlockActivity.this, pkg, "", Apps.launchable(BlockActivity.this), Apps.exempt(BlockActivity.this));
                     if (r == null) {
                         Intent li = getPackageManager().getLaunchIntentForPackage(pkg);
@@ -73,6 +83,8 @@ public class BlockActivity extends Activity {
         name = in.getStringExtra("name");
         String reason = in.getStringExtra("reason");
         why = reason == null ? "" : reason;
+        scr = in.getStringExtra("scr");
+        if (scr == null) scr = "";
         if (pkg == null) pkg = "";
         if (name == null) name = pkg;
 
@@ -91,6 +103,7 @@ public class BlockActivity extends Activity {
         });
         Ui.text(this, l, name, 26, Color.WHITE, true);
         Ui.text(this, l, reason == null ? "האפליקציה חסומה" : reason, 19, 0xFFFDE68A, true);
+        if (!scr.isEmpty()) Ui.text(this, l, "⚙️ המסך: " + scr, 17, 0xFFFFFFFF, true);
         final TextView timerTv = Ui.text(this, l, "", 18, 0xFFFFFFFF, true);
         final android.os.Handler th = new android.os.Handler(android.os.Looper.getMainLooper());
         th.post(new Runnable() {
@@ -125,7 +138,7 @@ public class BlockActivity extends Activity {
             l.addView(note, nlp);
             final TextView status = Ui.text(this, l, "", 16, 0xFFBBF7D0, true);
             final Button[] ask = new Button[1];
-            ask[0] = Ui.button(this, l, "📩 בקשת אישור מאבא", Ui.GREEN, v -> {
+            ask[0] = Ui.button(this, l, scr.isEmpty() ? "📩 בקשת אישור מאבא" : "📩 בקש מאבא לפתוח רק את המסך הזה", Ui.GREEN, v -> {
                 ask[0].setEnabled(false);
                 status.setText("שולח...");
                 new Thread(() -> {
@@ -199,9 +212,11 @@ public class BlockActivity extends Activity {
             r.put("n", name);
             r.put("why", why);
             if (Rules.SETTINGS.equals(pkg) || Rules.isInstaller(pkg)) r.put("sys", true);
+            String rk = Cfg.key(pkg);
+            if (!scr.isEmpty()) { r.put("scr", scr); r.put("sk", GuardService.scrKey(scr)); rk = "scr_" + GuardService.scrKey(scr); }
             if (!msg.isEmpty()) r.put("msg", msg);
             r.put("t", new JSONObject().put(".sv", "timestamp"));
-            Fb.put("d/" + Cfg.deviceId(this) + "/req/" + Cfg.key(pkg), r.toString());
+            Fb.put("d/" + Cfg.deviceId(this) + "/req/" + rk, r.toString());
             if (!msg.isEmpty()) ChatActivity.sendMsg(this, "📩 ביקשתי את " + name + ": " + msg);
             return true;
         } catch (Exception e) {

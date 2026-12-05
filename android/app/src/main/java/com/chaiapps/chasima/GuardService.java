@@ -164,9 +164,11 @@ public class GuardService extends AccessibilityService {
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
                 // 📶 מסך בלוטות'/וויפיי אמיתי (לפי התוכן, בלי שום מילה מסוכנת) – לעולם לא נחסם כ"מסך מוגן"
-                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && guardedScreen()) {
+                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && guardedScreen()
+                        && !scrPassOk(lastGuardTitle)) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
+                    blockScr = lastGuardTitle;
                     block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
                     return;
                 }
@@ -226,6 +228,31 @@ public class GuardService extends AccessibilityService {
         String t = (lastWinText + " " + c).toLowerCase(java.util.Locale.US);
         boolean unk = c.contains("externalsource") || t.contains("לא מוכרות") || t.contains("unknown") || t.contains("ממקור זה");
         return unk && !screenHas(UNINST);
+    }
+
+    // ---------- ⚙️ פתיחת מסך הגדרות אחד בלבד (אבא אישר בקשה) ----------
+    private String blockScr = "";
+
+    /** מפתח קבוע למסך (לפי הכותרת שלו) – אותו מפתח בנגן ובאפליקציית ההורים */
+    static String scrKey(String title) {
+        String t = title == null ? "" : title.trim().toLowerCase(java.util.Locale.US).replaceAll("[.#$\\[\\]/\\s]+", "_");
+        return t.length() > 60 ? t.substring(0, 60) : t;
+    }
+
+    private boolean anyScrPass() {
+        JSONObject p = Cfg.cfg(this).optJSONObject("scrPass");
+        if (p == null) return false;
+        long now = System.currentTimeMillis();
+        java.util.Iterator<String> it = p.keys();
+        while (it.hasNext()) if (p.optLong(it.next(), 0) > now) return true;
+        return false;
+    }
+
+    private boolean scrPassOk(String title) {
+        String k = scrKey(title);
+        if (k.isEmpty()) return false;
+        JSONObject p = Cfg.cfg(this).optJSONObject("scrPass");
+        return p != null && p.optLong(k, 0) > System.currentTimeMillis();
     }
 
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
@@ -405,6 +432,14 @@ public class GuardService extends AccessibilityService {
         }
         String reason = Rules.check(this, pkg, pkg.equals(current) ? currentCls : "", launchable, exempt);
         if (reason == null) return;
+        if (pkg.equals(Rules.SETTINGS) && pkg.equals(current)) {
+            // ⚙️ ההגדרות נעולות – אולי אבא פתח בדיוק את המסך הזה
+            String st = screenTitle();
+            if (!st.isEmpty() && scrPassOk(st)) return;
+            // כשאבא פתח מסך מסוים – אפשר להגיע אליו דרך מסכים רגילים, אבל לא לשום מסך מוגן אחר
+            if (anyScrPass() && !guardedScreen()) return;
+            blockScr = st;
+        }
         block(pkg, reason);
     }
 
@@ -422,7 +457,10 @@ public class GuardService extends AccessibilityService {
             } catch (Exception ignored) {}
         });
         performGlobalAction(GLOBAL_ACTION_HOME);
+        final String scr = pkg.equals(Rules.SETTINGS) ? blockScr : "";
+        blockScr = "";
         Intent i = new Intent(this, BlockActivity.class)
+                .putExtra("scr", scr == null ? "" : scr)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
                         | Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 .putExtra("pkg", pkg)

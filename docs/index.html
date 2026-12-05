@@ -979,7 +979,7 @@ function renderReqs(){
     <div class="app">${appIcon(k)}
       <div class="n"><b>${esc(r[k].n||appName(k))}</b><span class="muted">${r[k].game?(r[k].auto?"🎮 משחק חדש – נחסם אוטומטית":"🎮 הותקן משחק חדש"):r[k].nw?"🆕 הותקנה אפליקציה חדשה":"מבקש לפתוח"} · ${ago(r[k].t)}</span></div>
     </div>${r[k].sys?"":appInfoLinks(k, r[k].n)}${r[k].why?`<div class="muted" style="margin:2px 0;color:#fde68a">🔒 נחסם כי: ${esc(r[k].why)}</div>`:""}${r[k].msg?`<div class="msg k" style="max-width:100%;margin:4px 0">💬 ${esc(r[k].msg)}</div>`:""}
-    ${r[k].sys ? `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr;margin:6px 0 4px">
+    ${r[k].scr ? scrReqHtml(k, r[k]) : r[k].sys ? `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr;margin:6px 0 4px">
       <button class="y sm" onclick="sysOpen('${k}',10)">⚙️ 10 ד׳</button>
       <button class="y sm" onclick="sysOpen('${k}',30)">⚙️ 30 ד׳</button>
       <button class="y sm" onclick="sysOpen('${k}',60)">⚙️ שעה</button>
@@ -999,6 +999,31 @@ function renderReqs(){
       <button class="g sm" onclick="answer('${k}','always')">⭐ תמיד</button>
       <button class="r sm" onclick="answer('${k}','block')">✖️ דחה</button>
     </div>`}`).join("") : `<p class="muted">אין בקשות חדשות 👍</p>`;
+}
+/* ⚙️ בקשה לפתוח מסך הגדרות אחד בלבד */
+function scrReqHtml(k, q){
+  const risky = /חסימה חכמה|נגישות|accessibility|deviceadmin|מנהל|איפוס|reset|development|מפתחים|משתמשים|users/i.test(q.scr||"");
+  return `<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:#1e293b">⚙️ מבקש לפתוח רק את המסך: <b>${esc(q.scr)}</b></div>
+    ${risky ? `<div style="color:#fca5a5;margin:0 0 6px">⚠️ זה מסך שממנו אפשר לכבות או לעקוף את ההגנה – לפתוח רק אם אתה בטוח</div>` : ""}
+    <div class="grid2" style="grid-template-columns:1fr 1fr 1fr;margin:4px 0">
+      <button class="y sm" onclick="scrOpen('${k}',10)">🔓 10 ד׳</button>
+      <button class="y sm" onclick="scrOpen('${k}',30)">🔓 30 ד׳</button>
+      <button class="r sm" onclick="scrNo('${k}')">✖️ דחה</button>
+    </div>
+    <div class="muted" style="margin:0 0 10px">נפתח רק המסך הזה (והדרך אליו). כל שאר המסכים המוגנים נשארים נעולים.</div>`;
+}
+async function scrOpen(k, min){
+  const q = (S.req||{})[k] || {}; if(!q.sk) return;
+  if(S.req){ delete S.req[k]; renderReqs(); }
+  try{
+    await fb("PATCH", `d/${ID}/cfg/scrPass`, {[q.sk]: Date.now() + min*60000});
+    await fb("DELETE", `d/${ID}/req/${k}`);
+    toast(`🔓 המסך "${q.scr}" פתוח ל־${min} דק׳`);
+  }catch(e){ toast("❌ "+e.message); }
+}
+async function scrNo(k){
+  if(S.req){ delete S.req[k]; renderReqs(); }
+  try{ await fb("DELETE", `d/${ID}/req/${k}`); toast("✖️ נדחה"); }catch(e){ toast("❌ "+e.message); }
 }
 function timeWhy(w){ return /שעות|זמן המסך|נעול|מנוחה/.test(w||""); }
 async function answer(k, val){
