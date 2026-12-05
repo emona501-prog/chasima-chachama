@@ -1904,12 +1904,55 @@ function chalsFor(date){
   return out.map((c,i) => Object.assign({at: sl[i]}, c));
 }
 function nowHM(){ const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+/* ======================= 📜 בונוס שבת: דבר תורה בסעודות ======================= */
+// ביום שישי – הצעה. במוצאי שבת וביום ראשון – מסמנים כמה אמר, והנקודות נכנסות ליום שישי.
+const DT_MSG = `הכן דבר תורה לסעודה הראשונה – <b>10 נקודות</b>.<br>דבר תורה + סיפור צדיקים – <b>15 נקודות</b>.<br>ובכל סעודה נוספת, חידוש או סיפור – עוד <b>15 נקודות</b>.`;
+function dtFriday(date){
+  const d = new Date(date); d.setHours(0,0,0,0); const w = d.getDay();
+  if(w === 6) d.setDate(d.getDate()-1); else if(w === 0) d.setDate(d.getDate()-2); else if(w !== 5) return null;
+  return isHoly(d) ? null : d;
+}
+function dtState(){
+  if(D.set.chalOff) return null;
+  const now = new Date(), f = dtFriday(now); if(!f) return null;
+  const fk = dk(f), got = ((D.days[fk]||{}).ch||{}).dt, w = now.getDay(), m = now.getHours()*60 + now.getMinutes();
+  if(w === 5) return chalClosed(now) ? null : {ph:"offer", fk, got};
+  if(w === 6 && m < sunsetMin(now) + 45) return null;            // עדיין שבת
+  return {ph:"claim", fk, got};
+}
+function dtCard(){
+  const s = dtState(); if(!s) return "";
+  if(s.got !== undefined) return `<div class="cg on"><div class="ic">📜</div><div class="nm">דברי תורה בשבת<small>✓ קיבלת ${P(s.got)}</small></div></div>`;
+  if(s.ph === "offer") return `<div class="cg"><div class="ic">📜</div><div class="nm"><b>בונוס לשבת – דבר תורה</b><div style="font-size:13px;line-height:1.6;margin-top:3px">${DT_MSG}</div><small>במוצאי שבת מסמנים כאן כמה אמרת</small></div></div>`;
+  return `<div class="cg"><div class="ic">📜</div><div class="nm"><b>כמה דברי תורה אמרת בשבת?</b>
+    <div style="font-size:14px;line-height:2;margin-top:4px">
+      <label><input type="radio" name="dt1" value="0" checked> סעודה ראשונה: לא אמרתי</label><br>
+      <label><input type="radio" name="dt1" value="10"> סעודה ראשונה: דבר תורה (10)</label><br>
+      <label><input type="radio" name="dt1" value="15"> סעודה ראשונה: דבר תורה + סיפור (15)</label><br>
+      <label><input type="checkbox" id="dt2"> סעודה שנייה: חידוש או סיפור (15)</label><br>
+      <label><input type="checkbox" id="dt3"> סעודה שלישית: חידוש או סיפור (15)</label></div>
+    <button class="y" style="margin-top:6px" onclick="dtClaim()">✅ זה מה שאמרתי</button></div></div>`;
+}
+function dtClaim(){
+  const s = dtState(); if(!s || s.ph !== "claim" || s.got !== undefined) return;
+  const r = document.querySelector('input[name="dt1"]:checked');
+  const p = (r ? +r.value : 0) + ($("dt2") && $("dt2").checked ? 15 : 0) + ($("dt3") && $("dt3").checked ? 15 : 0);
+  if(!p) return toast("לא סימנת כלום – בשבת הבאה! 💪");
+  const t = s.fk, before = calc(t), day = D.days[t] = D.days[t] || {v:{}};
+  day.ch = Object.assign({}, day.ch, {dt: p}); day.at = Date.now();
+  const st = calc(t); day.sc = st.total; day.pct = st.pct; day.top = st.top;
+  save(); enqueue("PUT", "days/"+t, day); writeSum();
+  flyPlus(p, $("chalBox")); sparkle(); SFX.fix(); praise("big");
+  renderToday(); chalNotes();
+}
+
 function renderChal(){
   const box = $("chalBox"); if(!box) return;
   if(VIEW !== dk(new Date())){ box.innerHTML = ""; return; }
   const list = chalsFor(new Date()), day = D.days[VIEW] || {}, done = day.ch || {}, hm = nowHM();
-  if(!list.length){ box.innerHTML = ""; return; }
-  box.innerHTML = `<div class="card chal"><h2>🎯 אתגרי בונוס להיום</h2>` + list.map(c => {
+  const dtH = dtCard();
+  if(!list.length){ box.innerHTML = dtH ? `<div class="card chal"><h2>📜 בונוס שבת</h2>${dtH}</div>` : ""; return; }
+  box.innerHTML = `<div class="card chal"><h2>🎯 אתגרי בונוס להיום</h2>` + dtH + list.map(c => {
     const on = done[c.id] !== undefined, open = hm >= c.at;
     if(!open) return `<div class="cg lock"><div class="ic">🔒</div><div class="nm">אתגר מפתיע נפתח ב־${c.at}<small>${P(c.p)}</small></div></div>`;
     const lk = bpLinkKind(c), link = lk && bpApp() && !on ? `<button class="ghost" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="bpGo('${lk}')">📖 פתח בברסלב PRO</button>` : "";
@@ -1957,6 +2000,15 @@ function chalAuto(id){
 // חלון קופץ כשנפתח אתגר חדש
 function chalPop(){
   if(CUR !== "today" || $("modal").innerHTML || !$("intro").classList.contains("hide")) return;
+  // 📜 דבר תורה לשבת – פעם אחת בשישי (מהאתגר הראשון), ופעם אחת במוצאי שבת
+  { const s = dtState(), sn = JSON.parse(LS.get("chalSeen")||"{}");
+    if(s && s.got === undefined && nowHM() >= (s.ph === "offer" ? slotsFor(new Date())[0] : "00:00") && !sn["dt" + s.ph + s.fk]){
+      sn["dt" + s.ph + s.fk] = 1; LS.set("chalSeen", JSON.stringify(sn));
+      const go = () => scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"});
+      if(s.ph === "offer") showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='📜'">`, "נחמן הצדיק, רוצה בונוס לשבת?", DT_MSG, "💪 אני מכין!", "", go);
+      else showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='📜'">`, "שבוע טוב! 📜", "כמה דברי תורה אמרת בשבת?<br>סמן ותקבל את הבונוס.", "לסימון", "", go);
+      return;
+    } }
   if(chalClosed(new Date())) return;
   const t = dk(new Date()), hm = nowHM(), seen = JSON.parse(LS.get("chalSeen")||"{}");
   const c = chalsFor(new Date()).find(x => hm >= x.at && !seen[t+x.id] && ((D.days[t]||{}).ch||{})[x.id] === undefined);
@@ -1974,6 +2026,14 @@ function chalNotes(){
   for(let i=0;i<7;i++){
     const d = new Date(Date.now()+i*864e5), k = dk(d);
     for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, t:"🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.e + " " + c.t});
+    // 📜 דבר תורה לשבת
+    if(!D.set.chalOff && d.getDay() === 5 && !isHoly(d) && ((D.days[k]||{}).ch||{}).dt === undefined)
+      out.push({d:k, at:slotsFor(d)[0], id:"dt", t:"📜 בונוס לשבת – דבר תורה", x:"דבר תורה לסעודה הראשונה: 10 נק׳ · עם סיפור: 15 · כל סעודה נוספת: עוד 15"});
+    if(!D.set.chalOff && d.getDay() === 6){ const f = dtFriday(d);
+      if(f && ((D.days[dk(f)]||{}).ch||{}).dt === undefined) out.push({d:k, at:hm2(sunsetMin(d) + 100), id:"dtc", t:"📜 שבוע טוב!", x:"כמה דברי תורה אמרת בשבת? סמן בסולם וקבל את הבונוס"}); }
+    // 🌙 לפני השינה – רק בלילות חול (לא בליל שבת / חג)
+    const nx = new Date(d); nx.setDate(nx.getDate()+1);
+    if(!isHoly(nx)) out.push({d:k, at:"23:30", id:"night", t:"🌙 לפני השינה", x:"🌳 התבודדות · 🕯️ תיקון חצות · 🛏️ קריאת שמע על המיטה"});
   }
   try{ NB.setNotes(JSON.stringify(out)); }catch(e){}
 }
