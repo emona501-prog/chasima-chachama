@@ -254,6 +254,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       <div class="chatbox" id="chatList"></div>
       <div class="pend hide" id="chatPend"></div>
       <div class="chatbar hide" id="chatBar">
+        <button class="ghost" id="chatQuietB" style="flex:none;padding:10px 10px" onclick="quietToggle()" title="הודעה שקטה – בלי צלצול">🌙</button>
         <button class="ghost" style="flex:none;padding:10px 12px" onclick="chatPick()" title="צירוף קובץ">📎</button>
         <input id="chatIn" placeholder="כתוב הודעה…" onkeydown="if(event.key==='Enter')sendChat()" oninput="cxSync()">
         <button class="g hide" id="chatSendB" onclick="sendChat()">שלח</button>
@@ -1295,12 +1296,26 @@ async function delChat(k){
     const c = Object.assign({}, S.chat); delete c[k]; S.chat = c; renderChat(); toast("🗑️ ההודעה נמחקה");
   }catch(e){ toast("❌ לא נמחק – בדוק אינטרנט"); }
 }
+/* 🌙 הודעה שקטה: אצל נחמן רק התראה שקטה (בלי צלצול ובלי בועה) – יראה כשיפתח */
+function quietOn(){ try{ return localStorage.chatQuiet === "1"; }catch(e){ return false; } }
+function quietUi(){
+  const b = $("chatQuietB"), on = quietOn(); if(!b) return;
+  b.style.background = on ? "#6366f1" : ""; b.style.color = on ? "#fff" : "";
+  b.textContent = on ? "🌙" : "🔔";
+  const i = $("chatIn"); if(i && !PEND) i.placeholder = on ? "🌙 הודעה שקטה…" : "כתוב הודעה…";
+}
+function quietToggle(){
+  try{ localStorage.chatQuiet = quietOn() ? "0" : "1"; }catch(e){}
+  quietUi(); toast(quietOn() ? "🌙 שליחה שקטה – נחמן יקבל רק התראה שקטה, בלי צלצול" : "🔔 שליחה רגילה");
+}
+setTimeout(quietUi, 300);
 async function sendChat(){
   if(PEND){ const f = PEND; chatUnpick(); return chatSendFile(f); }
   const t=$("chatIn").value.trim(); if(!t) return;
   $("chatIn").value="";
   const lk = "zzlocal" + Date.now();                 // מופיע מיד למטה עד שהשרת מאשר
   const msg = {from:"p", txt:t, t:{".sv":"timestamp"}}, re = cxTakeRe(); if(re) msg.re = re;
+  if(quietOn()) msg.q = 1;
   S.chat = Object.assign({}, S.chat, {[lk]:Object.assign({}, msg, {t:Date.now()})});
   renderChat(); cxSync();
   try{
@@ -1422,6 +1437,7 @@ async function chatSendFile(f, ex){
     let cap = ""; if(!ex.v){ cap = $("chatIn").value.trim(); $("chatIn").value = ""; }
     const msg = {from:"p", txt:cap, f:Object.assign({k, n:name, m:mime, z:size, th}, ex.v ? {v:1, d:ex.d} : {}), t:{".sv":"timestamp"}};
     const re = cxTakeRe(); if(re) msg.re = re;
+    if(quietOn()) msg.q = 1;
     await fb("POST", `d/${ID}/chat`, msg);
     upl(""); toast(ex.v ? "🎤 ההודעה הקולית נשלחה" : "✅ נשלח"); pollAll(true); cxSync();
   }catch(e){ upl(""); toast("❌ השליחה נכשלה: "+e.message); if(!ex.v){ PEND = f; $("chatPend").classList.remove("hide"); } }

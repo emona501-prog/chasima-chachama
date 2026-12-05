@@ -78,7 +78,7 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   const del = mine && c.canDel && c.canDel(k, m) ? ` <button class="mdel" onclick="event.stopPropagation();cxDel('${k}')">🗑️</button>` : "";
   const canEd = mine && m.txt && !m.ptt && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
-  const edl = m.ed ? ` · <i style="opacity:.75">נערך</i>` : "";
+  const edl = (m.ed ? ` · <i style="opacity:.75">נערך</i>` : "") + (m.q ? ` · <span title="נשלח בשקט">🌙</span>` : "");
   const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
   const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
