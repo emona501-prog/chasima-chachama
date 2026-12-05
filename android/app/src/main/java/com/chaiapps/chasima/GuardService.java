@@ -836,7 +836,7 @@ public class GuardService extends AccessibilityService {
                 if (now.compareTo(rem) >= 0 && !today.equals(sp.getString("sulRemDone", "")) ) {
                     sp.edit().putString("sulRemDone", today).apply();
                     if (!today.equals(sp.getString("sulDay", "")))
-                        Notify.sulam(this, 1102, "🪜 הסולם מחכה לך!", "עוד לא סימנת היום – כמה לחיצות ואתה מטפס. קדימה אלוף! 💪");
+                        Notify.sulam(this, 1102, "🪜 הסולם מחכה לך!", "עוד לא סימנת היום – כמה לחיצות ואתה מטפס. קדימה אלוף! 💪", "img/top.jpg");
                 }
             }
         } catch (Exception ignored) {}

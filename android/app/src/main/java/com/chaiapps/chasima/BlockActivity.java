@@ -89,9 +89,25 @@ public class BlockActivity extends Activity {
         if (name == null) name = pkg;
 
         LinearLayout l = Ui.screen(this);
-        android.widget.TextView lock = Ui.text(this, l, "🔒", 72, Color.WHITE, false);
-        lock.setPadding(0, Ui.dp(this, 30), 0, 0);
-        lock.setOnClickListener(v -> {
+        // 🙂 נחמן מחכה רגוע עם ספר (במקום מנעול) – אותו כפתור סודי של 10 לחיצות
+        android.view.View lock;
+        try {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(getAssets().open("sulam/img/wait.jpg")));
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            GradientDrawable rg = new GradientDrawable(); rg.setCornerRadius(Ui.dp(this, 24)); iv.setBackground(rg);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 170), Ui.dp(this, 220));
+            ilp.gravity = android.view.Gravity.CENTER_HORIZONTAL; ilp.topMargin = Ui.dp(this, 24);
+            l.addView(iv, ilp);
+            lock = iv;
+        } catch (Exception e) {
+            android.widget.TextView t = Ui.text(this, l, "🔒", 72, Color.WHITE, false);
+            t.setPadding(0, Ui.dp(this, 30), 0, 0);
+            lock = t;
+        }
+        final android.view.View lockV = lock;
+        lockV.setOnClickListener(v -> {
             long now = System.currentTimeMillis();
             if (now - lastTap > 3000) tapCount = 0;
             lastTap = now;

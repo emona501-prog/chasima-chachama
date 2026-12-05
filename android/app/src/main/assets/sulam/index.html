@@ -1078,7 +1078,7 @@ function spinWheel(){
   requestAnimationFrame(() => { $("whl").style.transform = `rotate(${final}deg)`; });
   setTimeout(() => {
     const lose = /לא נורא/.test(x.l);
-    $("whRes").innerHTML = (lose ? `😅 <b>לא נורא!</b> קיבלת ${x.p||0} נקודות ניחומים – מחר עוד סיבוב!` : `🎉 זכית: ${x.e||""} <b style="color:#fde68a">${esc(x.l)}</b>${x.g?"<br>אבא יביא לך את זה! 🎁":""}`) +
+    $("whRes").innerHTML = (lose ? `😅 <b>לא נורא!</b> קיבלת ${x.p||0} נקודות ניחומים – מחר עוד סיבוב!` : `<img src="img/wheel.jpg" style="height:200px;border-radius:18px;display:block;margin:0 auto 8px">🎉 זכית: ${x.e||""} <b style="color:#fde68a">${esc(x.l)}</b>${x.g?"<br>אבא יביא לך את זה! 🎁":""}`) +
       `<button class="g" style="width:100%;margin-top:12px" onclick="closeModal();renderToday();renderKupa();renderCoin()">יששש! 🙌</button>`;
     if(!lose){ celebrate(); try{ praise(x.p >= 50 || x.g ? "top" : "big"); if(x.p >= 200){ setTimeout(celebrate, 900); setTimeout(celebrate, 1800); } }catch(e){} }
     tellDad(`🎡 ${KID} סובב את גלגל המזל (יום מושלם!) וזכה: ${x.e||""} ${x.l}${x.g?" – צריך לתת לו 🎁":""}`);
@@ -1119,7 +1119,7 @@ function setVal(id, val, srcEl){
   else if(fixed){ anim = "joy"; SFX.fix(); praise("fix"); sparkle(); }
   else if(st.top && !before.top){ anim = "joy"; vib(200);
     playIntro(6.6, () => { SFX.top(); celebrate(); praise("top"); });
-    setTimeout(()=>showModal('<img src="img/kid_top.png" onerror="this.outerHTML=\'🏆\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
+    setTimeout(()=>showModal('<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
     tellDad(`🏆 ${KID} הגיע היום לראש הסולם! (${st.total} נקודות)`); }
   else if(st.step > before.step){ anim = "climb"; SFX.step(); praise("step"); }
   else if(diff > 0){ SFX.ding(); if(Math.random() < .55) praise(diff >= 15 ? "big" : "small"); }
@@ -1827,20 +1827,20 @@ async function chatSend(){
 const CHAL = [
   // יום שישי
   {id:"smt_fri", d:[5], s:"smt", e:"📜", t:"יום שישי! עוד לא קראת שניים מקרא ואחד תרגום השבוע – קרא היום ותקבל בונוס מיוחד!", p:25},
-  {id:"shabbat_help", d:[5], e:"🕯️", t:"אמא צריכה עזרה בהכנות לשבת – בוא תעזור ותקבל בונוס!", p:15},
-  {id:"bro_tt", d:[5], e:"👦", t:"אחיך חזר מהתלמוד תורה – תשחק איתו קצת, הוא ישמח!", p:10},
+  {id:"shabbat_help", img:"img/help.jpg", d:[5], e:"🕯️", t:"אמא צריכה עזרה בהכנות לשבת – בוא תעזור ותקבל בונוס!", p:15},
+  {id:"bro_tt", img:"img/play.jpg", d:[5], e:"👦", t:"אחיך חזר מהתלמוד תורה – תשחק איתו קצת, הוא ישמח!", p:10},
   {id:"shoes", d:[5], e:"👞", t:"כבוד שבת: צחצח את הנעליים וסדר בגדים לשבת", p:5},
-  {id:"fri_room", d:[5], e:"🛏️", t:"חדר נקי לכבוד שבת – סדר את החדר", p:10},
+  {id:"fri_room", img:"img/help.jpg", d:[5], e:"🛏️", t:"חדר נקי לכבוד שבת – סדר את החדר", p:10},
   // במהלך השבוע
-  {id:"sis_walk", d:[0,1,2,3,4], e:"💛", t:"ואהבת לרעך כמוך: קח את אחותך לסיבוב קטן", p:10},
-  {id:"bro_play", d:[0,1,2,3,4], e:"🤝", t:"שחק עם אחיך 10 דקות – משחק שהוא בוחר", p:10},
+  {id:"sis_walk", img:"img/walk.jpg", d:[0,1,2,3,4], e:"💛", t:"ואהבת לרעך כמוך: קח את אחותך לסיבוב קטן", p:10},
+  {id:"bro_play", img:"img/play.jpg", d:[0,1,2,3,4], e:"🤝", t:"שחק עם אחיך 10 דקות – משחק שהוא בוחר", p:10},
   {id:"bro_learn", img:"img/limud.jpg", d:[0,1,2,3,4], e:"📖", t:"למד עם אחיך כמה דקות תורה – תהיה לו המלמד!", p:15},
-  {id:"bro_story", d:[0,1,2,3,4], e:"📚", t:"קרא לאחיך או לאחותך סיפור", p:10},
+  {id:"bro_story", img:"img/story.jpg", d:[0,1,2,3,4], e:"📚", t:"קרא לאחיך או לאחותך סיפור", p:10},
   {id:"maasiyot", d:[0,1,2,3,4,5], e:"🏰", t:"קרא מעשייה מסיפורי מעשיות של רבנו", p:15},
-  {id:"home_help", d:[0,1,2,3,4], e:"🧹", t:"עזור בבית בלי שיבקשו ממך – תפתיע את אמא!", p:10},
-  {id:"compliment", d:[0,1,2,3,4,5], e:"😊", t:"תגיד מילה טובה לכל אחד מבני הבית", p:5},
-  {id:"dishes", d:[0,1,2,3,4], e:"🍽️", t:"פנה את הכלים מהשולחן אחרי האוכל", p:5},
-  {id:"tehilim_for", d:[0,1,2,3,4,5], e:"🙏", t:"תגיד פרק תהלים לזכות מישהו שצריך ישועה", p:5},
+  {id:"home_help", img:"img/help.jpg", d:[0,1,2,3,4], e:"🧹", t:"עזור בבית בלי שיבקשו ממך – תפתיע את אמא!", p:10},
+  {id:"compliment", img:"img/story.jpg", d:[0,1,2,3,4,5], e:"😊", t:"תגיד מילה טובה לכל אחד מבני הבית", p:5},
+  {id:"dishes", img:"img/help.jpg", d:[0,1,2,3,4], e:"🍽️", t:"פנה את הכלים מהשולחן אחרי האוכל", p:5},
+  {id:"tehilim_for", img:"img/tehilim.jpg", d:[0,1,2,3,4,5], e:"🙏", t:"תגיד פרק תהלים לזכות מישהו שצריך ישועה", p:5},
   {id:"hitbo5", img:"img/hitbo.jpg", d:[0,1,2,3,4], e:"🌳", t:"5 דקות התבודדות – לדבר עם השם כמו עם חבר", p:10},
   {id:"smt_day", d:[0,1,2,3,4], s:"smt", e:"📜", t:"קרא היום את העלייה של שניים מקרא ואחד תרגום", p:5},
 ];
@@ -1956,7 +1956,7 @@ function renderChal(){
     const on = done[c.id] !== undefined, open = hm >= c.at;
     if(!open) return `<div class="cg lock"><div class="ic">🔒</div><div class="nm">אתגר מפתיע נפתח ב־${c.at}<small>${P(c.p)}</small></div></div>`;
     const lk = bpLinkKind(c), link = lk && bpApp() && !on ? `<button class="ghost" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="bpGo('${lk}')">📖 פתח בברסלב PRO</button>` : "";
-    return `<div class="cg ${on?"on":""}"><div class="ic">${c.e}</div><div class="nm">${esc(c.t)}<small>${on?"✓ עשית! ":"בונוס "}${P(c.p)}</small>${link}</div>${on?"":`<button class="y" onclick="chalDone('${c.id}')">✅ עשיתי!</button>`}</div>`;
+    return `<div class="cg ${on?"on":""}"><div class="ic">${c.img ? `<img src="${c.img}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;object-position:top">` : c.e}</div><div class="nm">${esc(c.t)}<small>${on?"✓ עשית! ":"בונוס "}${P(c.p)}</small>${link}</div>${on?"":`<button class="y" onclick="chalDone('${c.id}')">✅ עשיתי!</button>`}</div>`;
   }).join("") + `</div>`;
 }
 // 📖 קישור לברסלב PRO: שניים מקרא / סיפורי מעשיות – פותח את היעד הקיים, ואם אין – תכנון יעד מוכן
