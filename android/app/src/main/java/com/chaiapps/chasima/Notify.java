@@ -34,17 +34,7 @@ final class Notify {
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)
                 .setContentIntent(pi);
-        android.graphics.Bitmap bm = null;
-        if (ic != null && !ic.isEmpty()) {
-            for (String f : new String[]{ic, "img/av_kid.png"}) {
-                try (java.io.InputStream in = c.getAssets().open("sulam/" + f)) { bm = android.graphics.BitmapFactory.decodeStream(in); } catch (Exception ignored) {}
-                if (bm != null) break;
-            }
-        }
-        if (bm != null) {
-            b.setLargeIcon(bm);
-            b.setStyle(new Notification.BigPictureStyle().bigPicture(bm).bigLargeIcon((android.graphics.Bitmap) null).setSummaryText(txt));
-        }
+        pic(c, b, ic, txt);
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         try { nm.notify(id, b.build()); } catch (Exception ignored) {}
     }
@@ -70,8 +60,22 @@ final class Notify {
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)
                 .setContentIntent(pi);
+        pic(c, b, "img/limud.jpg", txt);   // 📖 נחמן לומד
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         try { nm.notify(id, b.build()); } catch (Exception ignored) {}
+    }
+
+    /** תמונה מתוך sulam/ בהתראה – עיגול קטן, וגדולה כשפותחים */
+    static void pic(Context c, Notification.Builder b, String ic, String txt) {
+        if (ic == null || ic.isEmpty()) return;
+        android.graphics.Bitmap bm = null;
+        for (String f : new String[]{ic, "img/av_kid.png"}) {
+            try (java.io.InputStream in = c.getAssets().open("sulam/" + f)) { bm = android.graphics.BitmapFactory.decodeStream(in); } catch (Exception ignored) {}
+            if (bm != null) break;
+        }
+        if (bm == null) return;
+        b.setLargeIcon(bm);
+        b.setStyle(new Notification.BigPictureStyle().bigPicture(bm).bigLargeIcon((android.graphics.Bitmap) null).setSummaryText(txt));
     }
 
     /** יש גרסה חדשה – לחיצה מעדכנת מיד. */

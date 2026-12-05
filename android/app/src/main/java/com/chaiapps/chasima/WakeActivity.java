@@ -59,8 +59,12 @@ public class WakeActivity extends Activity {
         clock.setPadding(0, Ui.dp(this, 40), 0, 0);
         try {
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(getAssets().open("sulam/img/av_dad.png")));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 110), Ui.dp(this, 110));
+            iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(getAssets().open("sulam/img/modeh.jpg")));   // ☀️ נחמן אומר מודה אני
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            android.graphics.drawable.GradientDrawable rg = new android.graphics.drawable.GradientDrawable();
+            rg.setCornerRadius(Ui.dp(this, 22)); iv.setBackground(rg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 200), Ui.dp(this, 200));
             lp.gravity = android.view.Gravity.CENTER_HORIZONTAL; lp.topMargin = Ui.dp(this, 16);
             l.addView(iv, lp);
         } catch (Exception ignored) {}

@@ -1834,14 +1834,14 @@ const CHAL = [
   // במהלך השבוע
   {id:"sis_walk", d:[0,1,2,3,4], e:"💛", t:"ואהבת לרעך כמוך: קח את אחותך לסיבוב קטן", p:10},
   {id:"bro_play", d:[0,1,2,3,4], e:"🤝", t:"שחק עם אחיך 10 דקות – משחק שהוא בוחר", p:10},
-  {id:"bro_learn", d:[0,1,2,3,4], e:"📖", t:"למד עם אחיך כמה דקות תורה – תהיה לו המלמד!", p:15},
+  {id:"bro_learn", img:"img/limud.jpg", d:[0,1,2,3,4], e:"📖", t:"למד עם אחיך כמה דקות תורה – תהיה לו המלמד!", p:15},
   {id:"bro_story", d:[0,1,2,3,4], e:"📚", t:"קרא לאחיך או לאחותך סיפור", p:10},
   {id:"maasiyot", d:[0,1,2,3,4,5], e:"🏰", t:"קרא מעשייה מסיפורי מעשיות של רבנו", p:15},
   {id:"home_help", d:[0,1,2,3,4], e:"🧹", t:"עזור בבית בלי שיבקשו ממך – תפתיע את אמא!", p:10},
   {id:"compliment", d:[0,1,2,3,4,5], e:"😊", t:"תגיד מילה טובה לכל אחד מבני הבית", p:5},
   {id:"dishes", d:[0,1,2,3,4], e:"🍽️", t:"פנה את הכלים מהשולחן אחרי האוכל", p:5},
   {id:"tehilim_for", d:[0,1,2,3,4,5], e:"🙏", t:"תגיד פרק תהלים לזכות מישהו שצריך ישועה", p:5},
-  {id:"hitbo5", d:[0,1,2,3,4], e:"🌳", t:"5 דקות התבודדות – לדבר עם השם כמו עם חבר", p:10},
+  {id:"hitbo5", img:"img/hitbo.jpg", d:[0,1,2,3,4], e:"🌳", t:"5 דקות התבודדות – לדבר עם השם כמו עם חבר", p:10},
   {id:"smt_day", d:[0,1,2,3,4], s:"smt", e:"📜", t:"קרא היום את העלייה של שניים מקרא ואחד תרגום", p:5},
 ];
 const SLOTS = ["08:00","14:00","18:00"];
@@ -1922,9 +1922,9 @@ function dtState(){
 }
 function dtCard(){
   const s = dtState(); if(!s) return "";
-  if(s.got !== undefined) return `<div class="cg on"><div class="ic">📜</div><div class="nm">דברי תורה בשבת<small>✓ קיבלת ${P(s.got)}</small></div></div>`;
-  if(s.ph === "offer") return `<div class="cg"><div class="ic">📜</div><div class="nm"><b>בונוס לשבת – דבר תורה</b><div style="font-size:13px;line-height:1.6;margin-top:3px">${DT_MSG}</div><small>במוצאי שבת מסמנים כאן כמה אמרת</small></div></div>`;
-  return `<div class="cg"><div class="ic">📜</div><div class="nm"><b>כמה דברי תורה אמרת בשבת?</b>
+  if(s.got !== undefined) return `<div class="cg on"><div class="ic"><img src="img/dvar.jpg" style="width:46px;height:46px;border-radius:12px;object-fit:cover"></div><div class="nm">דברי תורה בשבת<small>✓ קיבלת ${P(s.got)}</small></div></div>`;
+  if(s.ph === "offer") return `<div class="cg"><div class="ic"><img src="img/dvar.jpg" style="width:46px;height:46px;border-radius:12px;object-fit:cover"></div><div class="nm"><b>בונוס לשבת – דבר תורה</b><div style="font-size:13px;line-height:1.6;margin-top:3px">${DT_MSG}</div><small>במוצאי שבת מסמנים כאן כמה אמרת</small></div></div>`;
+  return `<div class="cg"><div class="ic"><img src="img/dvar.jpg" style="width:46px;height:46px;border-radius:12px;object-fit:cover"></div><div class="nm"><b>כמה דברי תורה אמרת בשבת?</b>
     <div style="font-size:14px;line-height:2;margin-top:4px">
       <label><input type="radio" name="dt1" value="0" checked> סעודה ראשונה: לא אמרתי</label><br>
       <label><input type="radio" name="dt1" value="10"> סעודה ראשונה: דבר תורה (10)</label><br>
@@ -2005,8 +2005,8 @@ function chalPop(){
     if(s && s.got === undefined && nowHM() >= (s.ph === "offer" ? slotsFor(new Date())[0] : "00:00") && !sn["dt" + s.ph + s.fk]){
       sn["dt" + s.ph + s.fk] = 1; LS.set("chalSeen", JSON.stringify(sn));
       const go = () => scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"});
-      if(s.ph === "offer") showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='📜'">`, "נחמן הצדיק, רוצה בונוס לשבת?", DT_MSG, "💪 אני מכין!", "", go);
-      else showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='📜'">`, "שבוע טוב! 📜", "כמה דברי תורה אמרת בשבת?<br>סמן ותקבל את הבונוס.", "לסימון", "", go);
+      if(s.ph === "offer") showModal(`<img src="img/dvar.jpg" style="height:180px;border-radius:18px">`, "נחמן הצדיק, רוצה בונוס לשבת?", DT_MSG, "💪 אני מכין!", "", go);
+      else showModal(`<img src="img/dvar.jpg" style="height:180px;border-radius:18px">`, "שבוע טוב! 📜", "כמה דברי תורה אמרת בשבת?<br>סמן ותקבל את הבונוס.", "לסימון", "", go);
       return;
     } }
   if(chalClosed(new Date())) return;
@@ -2014,9 +2014,9 @@ function chalPop(){
   const c = chalsFor(new Date()).find(x => hm >= x.at && !seen[t+x.id] && ((D.days[t]||{}).ch||{})[x.id] === undefined);
   if(!c) return;
   seen[t+c.id] = 1; LS.set("chalSeen", JSON.stringify(seen));
-  const lk = bpLinkKind(c);
-  if(lk && bpApp()) showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='🎯'">`, "🎯 אתגר בונוס חדש!", `${c.e} ${esc(c.t)}<br><b style="color:#fde68a">בונוס: ${c.p} נקודות</b>`, "📖 פתח בברסלב PRO", "", () => bpGo(lk));
-  else showModal(`<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='🎯'">`, "🎯 אתגר בונוס חדש!", `${c.e} ${esc(c.t)}<br><b style="color:#fde68a">בונוס: ${c.p} נקודות</b>`, "💪 יאללה!", "", () => { scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"}); });
+  const lk = bpLinkKind(c), pic = c.img ? `<img src="${c.img}" style="height:180px;border-radius:18px">` : `<img src="img/dad.png" style="height:120px" onerror="this.outerHTML='🎯'">`;
+  if(lk && bpApp()) showModal(pic, "🎯 אתגר בונוס חדש!", `${c.e} ${esc(c.t)}<br><b style="color:#fde68a">בונוס: ${c.p} נקודות</b>`, "📖 פתח בברסלב PRO", "", () => bpGo(lk));
+  else showModal(pic, "🎯 אתגר בונוס חדש!", `${c.e} ${esc(c.t)}<br><b style="color:#fde68a">בונוס: ${c.p} נקודות</b>`, "💪 יאללה!", "", () => { scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"}); });
   say(c.t, "");
 }
 // התראות בנגן לשבוע הקרוב (הנגן מקפיץ אותן גם כשהסולם סגור)
@@ -2025,15 +2025,19 @@ function chalNotes(){
   const out = [];
   for(let i=0;i<7;i++){
     const d = new Date(Date.now()+i*864e5), k = dk(d);
-    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, t:"🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.e + " " + c.t});
+    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, ic:c.img||"", t:"🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.e + " " + c.t});
     // 📜 דבר תורה לשבת
     if(!D.set.chalOff && d.getDay() === 5 && !isHoly(d) && ((D.days[k]||{}).ch||{}).dt === undefined)
-      out.push({d:k, at:slotsFor(d)[0], id:"dt", t:"📜 בונוס לשבת – דבר תורה", x:"דבר תורה לסעודה הראשונה: 10 נק׳ · עם סיפור: 15 · כל סעודה נוספת: עוד 15"});
+      out.push({d:k, at:slotsFor(d)[0], id:"dt", ic:"img/dvar.jpg", t:"📜 בונוס לשבת – דבר תורה", x:"דבר תורה לסעודה הראשונה: 10 נק׳ · עם סיפור: 15 · כל סעודה נוספת: עוד 15"});
     if(!D.set.chalOff && d.getDay() === 6){ const f = dtFriday(d);
-      if(f && ((D.days[dk(f)]||{}).ch||{}).dt === undefined) out.push({d:k, at:hm2(sunsetMin(d) + 100), id:"dtc", t:"📜 שבוע טוב!", x:"כמה דברי תורה אמרת בשבת? סמן בסולם וקבל את הבונוס"}); }
+      if(f && ((D.days[dk(f)]||{}).ch||{}).dt === undefined) out.push({d:k, at:hm2(sunsetMin(d) + 100), id:"dtc", ic:"img/dvar.jpg", t:"📜 שבוע טוב!", x:"כמה דברי תורה אמרת בשבת? סמן בסולם וקבל את הבונוס"}); }
     // 🌙 לפני השינה – רק בלילות חול (לא בליל שבת / חג)
     const nx = new Date(d); nx.setDate(nx.getDate()+1);
-    if(!isHoly(nx)) out.push({d:k, at:"23:30", id:"night", ic:"img/hitbo.png", t:"🌙 לפני השינה", x:"🌳 התבודדות · 🕯️ תיקון חצות · 🛏️ קריאת שמע על המיטה"});
+    if(!isHoly(nx)){
+      out.push({d:k, at:"23:20", id:"n_hitbo", ic:"img/hitbo.jpg", t:"🌳 זמן להתבודדות", x:"כמה דקות לבד עם השם – לספר לו הכול, כמו לחבר הכי טוב."});
+      out.push({d:k, at:"23:30", id:"n_chatzot", ic:"img/chatzot.jpg", t:"🕯️ תיקון חצות", x:"רגע של געגוע לבית המקדש ולירושלים – תגיד תיקון חצות."});
+      out.push({d:k, at:"23:40", id:"n_ksm", ic:"img/ksm.jpg", t:"🛏️ קריאת שמע על המיטה", x:"לפני השינה – קריאת שמע, ולילה טוב 💙"});
+    }
   }
   try{ NB.setNotes(JSON.stringify(out)); }catch(e){}
 }
