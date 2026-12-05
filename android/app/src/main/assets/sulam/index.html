@@ -2033,7 +2033,7 @@ function chalNotes(){
       if(f && ((D.days[dk(f)]||{}).ch||{}).dt === undefined) out.push({d:k, at:hm2(sunsetMin(d) + 100), id:"dtc", t:"📜 שבוע טוב!", x:"כמה דברי תורה אמרת בשבת? סמן בסולם וקבל את הבונוס"}); }
     // 🌙 לפני השינה – רק בלילות חול (לא בליל שבת / חג)
     const nx = new Date(d); nx.setDate(nx.getDate()+1);
-    if(!isHoly(nx)) out.push({d:k, at:"23:30", id:"night", t:"🌙 לפני השינה", x:"🌳 התבודדות · 🕯️ תיקון חצות · 🛏️ קריאת שמע על המיטה"});
+    if(!isHoly(nx)) out.push({d:k, at:"23:30", id:"night", ic:"img/hitbo.png", t:"🌙 לפני השינה", x:"🌳 התבודדות · 🕯️ תיקון חצות · 🛏️ קריאת שמע על המיטה"});
   }
   try{ NB.setNotes(JSON.stringify(out)); }catch(e){}
 }

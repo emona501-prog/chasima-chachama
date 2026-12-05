@@ -800,7 +800,7 @@ public class GuardService extends AccessibilityService {
                     noted = noted + "|" + key;
                     if (noted.length() > 3000) noted = noted.substring(noted.length() - 2000);
                     sp.edit().putString("sulNoted", noted).apply();
-                    if (nowMin - atMin <= 120) Notify.sulam(this, 1103 + (key.hashCode() & 0xff), n.optString("t"), n.optString("x"));
+                    if (nowMin - atMin <= 120) Notify.sulam(this, 1103 + (key.hashCode() & 0xff), n.optString("t"), n.optString("x"), n.optString("ic", ""));
                     break;
                 }
             }

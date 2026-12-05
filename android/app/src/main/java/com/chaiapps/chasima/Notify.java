@@ -15,7 +15,10 @@ final class Notify {
     static final String CH = "chat";
 
     /** התראה של "הסולם שלי" – לחיצה פותחת את הסולם. */
-    static void sulam(Context c, int id, String title, String txt) {
+    static void sulam(Context c, int id, String title, String txt) { sulam(c, id, title, txt, ""); }
+
+    /** ic = תמונה מתוך sulam/ (למשל img/hitbo.png) – מוצגת בהתראה, גדולה כשפותחים אותה */
+    static void sulam(Context c, int id, String title, String txt, String ic) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -31,6 +34,17 @@ final class Notify {
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)
                 .setContentIntent(pi);
+        android.graphics.Bitmap bm = null;
+        if (ic != null && !ic.isEmpty()) {
+            for (String f : new String[]{ic, "img/av_kid.png"}) {
+                try (java.io.InputStream in = c.getAssets().open("sulam/" + f)) { bm = android.graphics.BitmapFactory.decodeStream(in); } catch (Exception ignored) {}
+                if (bm != null) break;
+            }
+        }
+        if (bm != null) {
+            b.setLargeIcon(bm);
+            b.setStyle(new Notification.BigPictureStyle().bigPicture(bm).bigLargeIcon((android.graphics.Bitmap) null).setSummaryText(txt));
+        }
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         try { nm.notify(id, b.build()); } catch (Exception ignored) {}
     }
