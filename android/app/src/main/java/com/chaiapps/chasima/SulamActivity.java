@@ -199,6 +199,14 @@ public class SulamActivity extends Activity {
     class Bridge {
         /** 🔄 עדכון האפליקציה (גרסה רשמית מגיטהאב). ההודעות חוזרות לדף. */
         @JavascriptInterface
+        public void installApk(final String k) {
+            if (k == null || !k.matches("[A-Za-z0-9_-]+")) return;
+            DadApk.run(SulamActivity.this, k, msg -> {
+                try { web.evaluateJavascript("window.onApk&&onApk(" + JSONObject.quote(k) + "," + JSONObject.quote(String.valueOf(msg)) + ")", null); } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void update() {
             Updater.run(SulamActivity.this, msg -> runOnUiThread(() -> {
                 try { web.evaluateJavascript("window.onUpd&&onUpd(" + JSONObject.quote(String.valueOf(msg)) + ")", null); } catch (Exception ignored) {}

@@ -1401,11 +1401,12 @@ function chatPick(){
 }
 async function chatAttach(inp){
   const f = inp.files && inp.files[0]; inp.value = ""; if(!f) return;
-  if(f.size > FMAX) return toast("הקובץ גדול מדי (עד 20MB)");
+  const isApk = /\.apk$/i.test(f.name||"");
+  if(f.size > (isApk ? 60*1024*1024 : FMAX)) return toast(isApk ? "קובץ ההתקנה גדול מדי (עד 60MB)" : "הקובץ גדול מדי (עד 20MB)");
   PEND = f;
   const box = $("chatPend"), isImg = (f.type||"").startsWith("image/");
-  const ic = (f.type||"").startsWith("audio/") ? "🎵" : (f.type||"").startsWith("video/") ? "🎬" : (f.type||"").includes("pdf") ? "📄" : "📎";
-  box.innerHTML = `${isImg ? `<img src="${URL.createObjectURL(f)}">` : `<div class="pi">${ic}</div>`}<div class="pn"><b>${esc(f.name||"קובץ")}</b><br><span class="muted">${fsize(f.size)} · אפשר לכתוב הודעה ולשלוח</span></div><button class="ghost" onclick="chatUnpick()">✕</button>`;
+  const ic = isApk ? "📲" : (f.type||"").startsWith("audio/") ? "🎵" : (f.type||"").startsWith("video/") ? "🎬" : (f.type||"").includes("pdf") ? "📄" : "📎";
+  box.innerHTML = `${isImg ? `<img src="${URL.createObjectURL(f)}">` : `<div class="pi">${ic}</div>`}<div class="pn"><b>${esc(f.name||"קובץ")}</b><br><span class="muted">${fsize(f.size)} · ${isApk ? "קובץ התקנה – אצל נחמן יופיע \"📲 התקן\" והאפליקציה תהיה מאושרת מראש" : "אפשר לכתוב הודעה ולשלוח"}</span></div><button class="ghost" onclick="chatUnpick()">✕</button>`;
   box.classList.remove("hide"); $("chatIn").placeholder = "הוסף מילים (לא חובה) ולחץ שלח…"; $("chatIn").focus(); cxSync();
 }
 function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; $("chatIn").placeholder = "כתוב הודעה…"; cxSync(); }
@@ -1413,7 +1414,7 @@ async function chatSendFile(f, ex){
   ex = ex || {};
   try{
     upl(ex.v ? "🎤 שולח…" : "⏳ מכין…");
-    let url = await readUrl(f), mime = (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
+    let url = await readUrl(f), mime = /\.apk$/i.test(f.name||"") ? "application/vnd.android.package-archive" : (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
     if(mime.startsWith("image/") && !mime.includes("gif")){ const big = await shrink(url, 1600, .82); if(big){ url = big; mime = "image/jpeg"; name = name.replace(/\.\w+$/,"")+".jpg"; } th = await shrink(url, 320, .6) || ""; }
     const b64 = url.split(",")[1] || "", n = Math.ceil(b64.length/CHUNK), k = Date.now().toString(36)+Math.random().toString(36).slice(2,6), size = Math.round(b64.length*3/4);
     await fb("PUT", `d/${ID}/files/${k}`, Object.assign({n:name, m:mime, z:size, c:n, t:Date.now(), from:"p"}, ex.v ? {v:1, d:ex.d} : {}));

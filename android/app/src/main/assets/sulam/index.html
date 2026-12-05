@@ -1718,11 +1718,21 @@ function renderChat(scroll){
   const lastP = ks.filter(k => (CHAT[k]||{}).from === "p").at(-1) || "";
   if(CUR === "chat" && lastP && lastP > (SEEN.k || "")){ SEEN.k = lastP; fbD("PUT", "chatSeen/k", lastP).catch(()=>{}); }
 }
+/* 📲 קובץ התקנה מאבא – מוריד ומתקין (מאושר מראש) */
+function apkGo(k, b){
+  if(!NB || !NB.installApk) return toast("צריך לעדכן את האפליקציה");
+  if(b) b.disabled = true;
+  onApk(k, "⏳ מתחיל…"); NB.installApk(k);
+  setTimeout(() => { if(b) b.disabled = false; }, 8000);
+}
+window.onApk = (k, msg) => { const el = document.getElementById("apk_" + k); if(el) el.textContent = msg; if(/^[❌🔑📲]/u.test(msg)) toast(msg); };
 function fileHtml(f){
   const k = esc(f.k), m = f.m || "";
   if(m.startsWith("image/")) return `<img class="th" src="${f.th ? esc(f.th) : ""}" alt="🖼️" onclick="fileView('${k}','img')">`;
   if(m.startsWith("audio/")) return `<div class="fl" id="fl_${k}">🎵 ${esc(f.n)}<button class="y" onclick="fileView('${k}','audio')">▶️ השמע</button></div>`;
   if(m.startsWith("video/")) return `<div class="fl" id="fl_${k}">🎬 ${esc(f.n)}<button class="y" onclick="fileView('${k}','video')">▶️ נגן</button></div>`;
+  if(/\.apk$/i.test(f.n||"") || m.includes("android.package-archive"))
+    return `<div class="fl" style="flex-wrap:wrap">📲 ${esc(f.n)} <span style="opacity:.7;font-size:12px">${fsize(f.z||0)}</span><button class="y" onclick="apkGo('${k}',this)">📲 התקן</button><div id="apk_${k}" style="width:100%;font-size:13px;opacity:.85"></div></div>`;
   return `<div class="fl">📎 ${esc(f.n)} <span style="opacity:.7;font-size:12px">${fsize(f.z||0)}</span><button class="y" onclick="fileSave('${k}')">💾 שמור</button></div>`;
 }
 const FCACHE = {};

@@ -114,6 +114,7 @@ final class Apps {
                 for (String p : pkgs) {
                     if (known.contains(p)) continue;
                     if (rules != null && rules.has(Cfg.key(p))) continue;
+                    if (Cfg.p(c).getStringSet("dadPkgs", new HashSet<>()).contains(p)) continue;   // 📲 אבא שלח – כבר מאושר
                     JSONObject r = new JSONObject();
                     r.put("p", p);
                     r.put("n", label(c, p));

@@ -164,7 +164,7 @@ public class GuardService extends AccessibilityService {
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
                 // 📶 מסך בלוטות'/וויפיי אמיתי (לפי התוכן, בלי שום מילה מסוכנת) – לעולם לא נחסם כ"מסך מוגן"
-                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && guardedScreen()) {
+                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && guardedScreen()) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
                     block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
@@ -216,6 +216,17 @@ public class GuardService extends AccessibilityService {
     }
 
     private JSONObject dnsState() { return Dns.state(this); }
+
+    /** 📲 אחרי שנחמן לחץ "התקן" על קובץ מאבא (15 דק'): רק חלון ההתקנה ומסך "התקנה ממקור זה" */
+    private boolean dadApkOk(String pkg) {
+        if (System.currentTimeMillis() > DadApk.passUntil) return false;
+        if (Rules.isInstaller(pkg)) return !screenHas(UNINST);
+        if (!pkg.equals(Rules.SETTINGS)) return false;
+        String c = currentCls.toLowerCase(java.util.Locale.US);
+        String t = (lastWinText + " " + c).toLowerCase(java.util.Locale.US);
+        boolean unk = c.contains("externalsource") || t.contains("לא מוכרות") || t.contains("unknown") || t.contains("ממקור זה");
+        return unk && !screenHas(UNINST);
+    }
 
     private static final String[] SELF = {"חסימה חכמה", "com.chaiapps.chasima", "חסימה חכמה – שומר"};
     private static final String[] UNINST = {"להסיר", "הסרת ההתקנה", "הסרת התקנה", "למחוק", "uninstall"};
@@ -382,6 +393,7 @@ public class GuardService extends AccessibilityService {
             return;
         }
         if (bpInstallOk(pkg)) return;   // 📖 התקנה/עדכון של ברסלב פרו – חופשי
+        if (dadApkOk(pkg)) return;      // 📲 קובץ התקנה שאבא שלח בצ'אט
         if (Cfg.setupDone(this)) {
             JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
             if (lost != null && lost.optBoolean("on", false)) {
