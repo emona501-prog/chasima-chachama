@@ -298,6 +298,13 @@ public class SulamActivity extends Activity {
             return ok;
         }
 
+        /** 📣 הודעות ומשימות מתוזמנות שאבא קבע */
+        @JavascriptInterface
+        public String dch() {
+            JSONObject o = Cfg.cfg(SulamActivity.this).optJSONObject("dch");
+            return o == null ? "{}" : o.toString();
+        }
+
         /** 👁️ צפייה אחת – חוסם צילום מסך בזמן הצפייה */
         @JavascriptInterface
         public void secure(final boolean on) {

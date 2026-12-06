@@ -1908,6 +1908,66 @@ function chalsFor(date){
   return res;
 }
 function nowHM(){ const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+/* ======================= 📣 הודעות ומשימות מתוזמנות מאבא ======================= */
+// אבא קובע באפליקציית ההורים (cfg/dch). משימה עם נקודות: נחמן מסמן "עמדתי", אבא מאשר – והנקודות נכנסות ליום של המשימה.
+function dchAll(){ try{ return JSON.parse(NB && NB.dch ? NB.dch() || "{}" : "{}") || {}; }catch(e){ return {}; } }
+function dchMarks(){ try{ return JSON.parse(LS.get("dchm") || "{}"); }catch(e){ return {}; } }
+function dchActive(){
+  const d = dchAll(), now = Date.now();
+  return Object.keys(d).filter(k => d[k].at <= now && now - d[k].at < 3*864e5).sort((a,b) => d[b].at - d[a].at).map(k => Object.assign({k}, d[k]));
+}
+function dchGranted(o, m){ return o.ap === "kid" ? Math.min(m, o.n||1) : Math.min(+(o.ok||0), o.n||1); }
+function dchApply(){
+  const d = dchAll(), M = dchMarks(); let ch = false;
+  for(const k in d){
+    const o = d[k]; if(!o.p) continue;
+    const want = dchGranted(o, +(M[k]||0)) * o.p; if(!want) continue;
+    const t = dk(new Date(o.at)), day = D.days[t] = D.days[t] || {v:{}};
+    if(((day.ch||{})["d_" + k]) === want) continue;
+    day.ch = Object.assign({}, day.ch, {["d_" + k]: want}); day.at = Date.now();
+    const st = calc(t); day.sc = st.total; day.pct = st.pct; day.top = st.top;
+    enqueue("PUT", "days/" + t, day); ch = true;
+  }
+  if(ch){ save(); writeSum(); try{ renderToday(); }catch(e){} }
+}
+function dchCards(){
+  const M = dchMarks();
+  return dchActive().map(o => {
+    const m = +(M[o.k]||0), g = dchGranted(o, m), n = o.n||1;
+    let st = "", btn = "";
+    if(o.p){
+      st = `🎯 ${o.p} נקודות${n > 1 ? ` לכל פעם (עד ${n} פעמים)` : ""}`;
+      if(g) st += ` · <b style="color:#86efac">✓ קיבלת ${P(g*o.p)}</b>`;
+      if(o.ap !== "kid" && m > g && m > +(o.dec||0)) st += ` · ⏳ ממתין לאישור אבא`;
+      if(o.ap !== "kid" && +(o.dec||0) >= m && m > g) st += ` · אבא לא אישר הפעם`;
+      if(m < n) btn = `<button class="y" style="margin-top:6px" onclick="dchMark('${o.k}')">✅ עמדתי במשימה${n > 1 ? ` (${m+1}/${n})` : ""}</button>`;
+    }
+    return `<div class="cg ${g >= n && o.p ? "on" : ""}"><div class="ic"><img src="img/av_dad.png" style="width:46px;height:46px;border-radius:50%;object-fit:cover"></div>
+      <div class="nm"><b>${o.p ? "🎯 משימה מאבא" : "📣 הודעה מאבא"}</b><div style="font-size:14px;line-height:1.6;margin-top:3px;white-space:pre-wrap">${esc(o.txt)}</div>${st ? `<small>${st}</small>` : ""}${btn}</div></div>`;
+  }).join("");
+}
+function dchMark(k){
+  const o = dchAll()[k]; if(!o) return;
+  const M = dchMarks(), m = Math.min((+(M[k]||0)) + 1, o.n||1);
+  M[k] = m; LS.set("dchm", JSON.stringify(M)); enqueue("PUT", "dchm/" + k, m);
+  if(o.ap === "kid"){ dchApply(); flyPlus(o.p, $("chalBox")); sparkle(); SFX.fix(); praise("big"); }
+  else { toast("📩 נשלח לאבא לאישור – כשיאשר, הנקודות ייכנסו"); SFX.fix(); }
+  renderChal();
+}
+function dchPop(){
+  if(CUR !== "today" || $("modal").innerHTML || !$("intro").classList.contains("hide")) return false;
+  const seen = JSON.parse(LS.get("dchSeen") || "{}"), o = dchActive().find(x => !seen[x.k]);
+  if(!o) return false;
+  seen[o.k] = 1; LS.set("dchSeen", JSON.stringify(seen));
+  showModal(`<img src="img/av_dad.png" style="height:130px;border-radius:50%">`, o.p ? "🎯 משימה מאבא" : "📣 הודעה מאבא",
+    esc(o.txt).replace(/\n/g, "<br>") + (o.p ? `<br><br><b>🎯 ${o.p} נקודות${(o.n||1) > 1 ? ` לכל פעם (עד ${o.n} פעמים)` : ""}</b><br>כשתעמוד במשימה – סמן בסולם ✅` : ""),
+    "👍 הבנתי, אבא", "", () => scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"}));
+  return true;
+}
+setInterval(() => { try{ dchApply(); if(dchPop()) return; renderChalIfDch(); }catch(e){} }, 15000);
+let DCH_SIG = "";
+function renderChalIfDch(){ const s = JSON.stringify(dchAll()); if(s !== DCH_SIG){ DCH_SIG = s; renderChal(); } }
+
 /* ======================= 📜 בונוס שבת: דבר תורה בסעודות ======================= */
 // ביום שישי – הצעה. במוצאי שבת וביום ראשון – מסמנים כמה אמר, והנקודות נכנסות ליום שישי.
 const DT_MSG = `הכן דבר תורה לסעודה הראשונה – <b>10 נקודות</b>.<br>דבר תורה + סיפור צדיקים – <b>15 נקודות</b>.<br>ובכל סעודה נוספת, חידוש או סיפור – עוד <b>15 נקודות</b>.`;
@@ -1954,9 +2014,9 @@ function renderChal(){
   const box = $("chalBox"); if(!box) return;
   if(VIEW !== dk(new Date())){ box.innerHTML = ""; return; }
   const list = chalsFor(new Date()), day = D.days[VIEW] || {}, done = day.ch || {}, hm = nowHM();
-  const dtH = dtCard();
-  if(!list.length){ box.innerHTML = dtH ? `<div class="card chal"><h2>📜 בונוס שבת</h2>${dtH}</div>` : ""; return; }
-  box.innerHTML = `<div class="card chal"><h2>🎯 אתגרי בונוס להיום</h2>` + dtH + list.map(c => {
+  const dtH = dtCard(), dcH = dchCards();
+  if(!list.length){ box.innerHTML = (dtH || dcH) ? `<div class="card chal"><h2>${dcH ? "📣 מאבא" : "📜 בונוס שבת"}</h2>${dcH}${dtH}</div>` : ""; return; }
+  box.innerHTML = `<div class="card chal"><h2>🎯 אתגרי בונוס להיום</h2>` + dcH + dtH + list.map(c => {
     const on = done[c.id] !== undefined, open = hm >= c.at;
     if(!open) return `<div class="cg lock"><div class="ic">🔒</div><div class="nm">אתגר מפתיע נפתח ב־${c.at}<small>${P(c.p)}</small></div></div>`;
     const lk = bpLinkKind(c), link = lk && bpApp() && !on ? `<button class="ghost" style="margin-top:6px;padding:6px 10px;font-size:12px" onclick="bpGo('${lk}')">📖 פתח בברסלב PRO</button>` : "";
@@ -2004,6 +2064,7 @@ function chalAuto(id){
 // חלון קופץ כשנפתח אתגר חדש
 function chalPop(){
   if(CUR !== "today" || $("modal").innerHTML || !$("intro").classList.contains("hide")) return;
+  try{ if(dchPop()) return; }catch(e){}
   // 📜 דבר תורה לשבת – פעם אחת בשישי (מהאתגר הראשון), ופעם אחת במוצאי שבת
   { const s = dtState(), sn = JSON.parse(LS.get("chalSeen")||"{}");
     if(s && s.got === undefined && nowHM() >= (s.ph === "offer" ? slotsFor(new Date())[0] : "00:00") && !sn["dt" + s.ph + s.fk]){

@@ -269,6 +269,18 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <!-- זמן מסך -->
     <div id="t-time" class="hide">
       <div class="card">
+        <h2>📣 הודעה / משימה מתוזמנת לנחמן</h2>
+        <p class="muted">קופצת לו בנגן בזמן שקבעת – גם בלי אינטרנט (אם הנגן קיבל אותה קודם). עם נקודות זו <b>משימה</b>: הנקודות נכנסות לסולם רק אם עמד בה.</p>
+        <textarea id="dchTxt" rows="3" style="width:100%;box-sizing:border-box" placeholder="למשל: היום נוסעים לסבא, הדרך ארוכה – אם תכבד את דניאל ולא תריבו, תקבל בונוס על כל צד של הנסיעה"></textarea>
+        <div style="display:flex;align-items:center;gap:8px;margin:8px 0">🕓 מתי: <input type="datetime-local" id="dchAt" style="flex:1"></div>
+        <div style="display:flex;align-items:center;gap:8px;margin:8px 0">🎯 נקודות: <input type="number" id="dchP" min="0" max="300" value="0" style="width:80px" oninput="dchUi()">
+          <span id="dchNw" class="hide">× <select id="dchN"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select> פעמים</span></div>
+        <div id="dchApW" class="hide" style="display:flex;align-items:center;gap:8px;margin:8px 0">✅ מי מאשר: <select id="dchAp" style="flex:1"><option value="dad">אבא מאשר (מומלץ)</option><option value="kid">נחמן מסמן לבד</option></select></div>
+        <p class="muted" style="margin:4px 0">0 נקודות = הודעה רגילה. למשל 15 × 2 = עד 30 נקודות (15 לכל צד).</p>
+        <button class="g" style="width:100%" onclick="dchAdd()">📅 תזמן לנחמן</button>
+        <div id="dchList" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
         <h2>⏰ שעון מעורר לנחמן</h2>
         <p class="muted">מצלצל בנגן גם בלי אינטרנט, מסך מלא עם "קמתי!" ונודניק – ואתה מקבל הודעה מתי קם. 🕯️ בשבת ובחגים לא מצלצל אף פעם (לפי הלוח העברי).</p>
         <div id="wakeList"></div>
@@ -689,7 +701,7 @@ async function pollAll(force){
 
 /* ---------- תצוגה ---------- */
 function render(node){
-  if(node==="cfg"||node==="st") renderWake();
+  if(node==="cfg"||node==="st"){ renderWake(); renderDch(); }
   if(node==="st") renderDev(true);
   if(node==="cfg"||node==="st"||node==="apps") renderGame();
   if(node==="cfg"){ renderMode(); renderApps(); renderTime(); renderSettings(); renderReqs(); renderSecure(); renderSites(); renderSiteReqs(); }
@@ -778,6 +790,57 @@ function wakeForm(){
   $("wkD").innerHTML = WK_DAYS.map((d,i) => `<span class="chip ${wkDays.includes(i)?"on":""}" onclick="wkDays=wkDays.includes(${i})?wkDays.filter(x=>x!==${i}):wkDays.concat(${i});wakeForm()">${d}</span>`).join("") + `<span class="chip" style="opacity:.5">ש׳ 🕯️</span>`;
   $("wkS").innerHTML = Object.keys(WK_SND).map(k => `<button class="sm ${wkSnd===k?"y":"ghost"}" onclick="wkSnd='${k}';wakeForm()">${WK_SND[k]}</button>`).join("");
 }
+/* ======================= 📣 הודעות ומשימות מתוזמנות (cfg/dch) ======================= */
+// משימה עם נקודות: נחמן מסמן בסולם (s/dchm/<key> = כמה פעמים), אבא מאשר (ok) – והנקודות נכנסות לסולם ביום של המשימה
+S.dchm = {};
+function dchUi(){
+  const p = +($("dchP").value||0);
+  $("dchNw").classList.toggle("hide", !p); $("dchApW").classList.toggle("hide", !p); $("dchApW").style.display = p ? "flex" : "none";
+}
+function dchInit(){
+  const i = $("dchAt"); if(!i || i.value) return;
+  const d = new Date(Date.now() + 2*60000); i.value = new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  dchUi();
+}
+async function dchAdd(){
+  const txt = $("dchTxt").value.trim(); if(!txt) return toast("כתוב קודם את ההודעה");
+  const at = new Date($("dchAt").value).getTime() || Date.now(), p = Math.max(0, Math.min(300, +($("dchP").value||0)));
+  const o = {txt, at, p, n: p ? +$("dchN").value : 1, ap: p ? $("dchAp").value : "", t: Date.now()};
+  const key = "c" + Date.now().toString(36);
+  S.cfg = Object.assign({}, S.cfg); S.cfg.dch = Object.assign({}, S.cfg.dch, {[key]: o}); renderDch();
+  try{
+    await fb("PATCH", `d/${ID}/cfg/dch`, {[key]: o});
+    $("dchTxt").value = ""; $("dchP").value = 0; $("dchAt").value = ""; dchInit();
+    toast(at <= Date.now() + 60000 ? "📣 נשלח – קופץ לנחמן עכשיו" : "📅 תוזמן ל־" + new Date(at).toLocaleString("he-IL",{weekday:"long",hour:"2-digit",minute:"2-digit"}));
+  }catch(e){ toast("❌ " + e.message); }
+}
+async function dchLoad(){ try{ S.dchm = (await fb("GET", `d/${ID}/s/dchm`)) || {}; }catch(e){} renderDch(); }
+function renderDch(){
+  const L = $("dchList"); if(!L) return; dchInit();
+  const d = (S.cfg||{}).dch || {}, ks = Object.keys(d).sort((a,b) => (d[b].at||0) - (d[a].at||0)).slice(0, 15), now = Date.now();
+  L.innerHTML = ks.map(k => {
+    const o = d[k], m = +(S.dchm[k]||0), ok = +(o.ok||0), dec = +(o.dec||0);
+    const when = new Date(o.at).toLocaleString("he-IL",{weekday:"short", day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"});
+    let st = o.at > now ? `🕓 יקפוץ ב־${when}` : `✓ קפץ ב־${when}`;
+    let act = "";
+    if(o.p){
+      st += ` · 🎯 ${o.p} נק׳${o.n > 1 ? " × " + o.n : ""}`;
+      if(o.ap === "kid") st += ` · נחמן סימן ${m}/${o.n} → <b>${m*o.p} נק׳</b>`;
+      else {
+        if(ok) st += ` · <b style="color:#86efac">אושר ${ok}/${o.n} → ${ok*o.p} נק׳</b>`;
+        if(m > dec) act = `<div class="grid2" style="grid-template-columns:1fr 1fr;margin:6px 0"><button class="g sm" onclick="dchOk('${k}',${m})">✅ עמד בזה (${m}/${o.n}) – אשר</button><button class="r sm" onclick="dchNo('${k}',${m})">✖️ לא עמד</button></div>`;
+        else if(!ok && o.at <= now) st += ` · ממתין שנחמן יסמן`;
+      }
+    }
+    return `<div style="border-top:1px solid #334155;padding:8px 0"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;white-space:pre-wrap">${esc(o.txt)}</div>
+      <button class="ghost sm" style="flex:none" onclick="dchDel('${k}')">🗑️</button></div><div class="muted" style="font-size:13px">${st}</div>${act}</div>`;
+  }).join("") || `<p class="muted">עוד לא תוזמן כלום</p>`;
+}
+async function dchOk(k, m){ try{ await fb("PATCH", `d/${ID}/cfg/dch/${k}`, {ok: m, dec: m}); S.cfg.dch[k].ok = m; S.cfg.dch[k].dec = m; renderDch(); toast("✅ אושר – הנקודות נכנסות לנחמן לסולם"); }catch(e){ toast("❌ "+e.message); } }
+async function dchNo(k, m){ try{ await fb("PATCH", `d/${ID}/cfg/dch/${k}`, {dec: m}); S.cfg.dch[k].dec = m; renderDch(); toast("✖️ לא אושר"); }catch(e){ toast("❌ "+e.message); } }
+async function dchDel(k){ if(!confirm("למחוק?")) return; try{ await fb("DELETE", `d/${ID}/cfg/dch/${k}`); delete S.cfg.dch[k]; renderDch(); }catch(e){ toast("❌ "+e.message); } }
+setInterval(() => { if(ID && $("t-time") && !$("t-time").classList.contains("hide")) dchLoad(); }, 30000);
+
 function renderWake(){
   if(!$("wakeList")) return;
   const w = (S.cfg||{}).wake || [], st = S.st||{};
@@ -1712,6 +1775,7 @@ function tab(t){
   $("chatPend").classList.toggle("hide", t!=="chat" || !PEND);
   if(t==="chat"){ fsPoll(true); markRead(); setTimeout(()=>scrollTo(0, document.body.scrollHeight),50); return; }
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.t===t));
+  if(t==="time") dchLoad();
   if(t==="sulam"){ SUL.editing=false; Promise.resolve(pollSulam(true)).then(()=>setTimeout(sulFocus, 150)); }
   scrollTo(0,0);
 }

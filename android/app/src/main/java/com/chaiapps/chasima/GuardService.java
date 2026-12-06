@@ -805,6 +805,30 @@ public class GuardService extends AccessibilityService {
                 }
             }
         } catch (Exception ignored) {}
+        // 📣 הודעות ומשימות מתוזמנות מאבא (cfg/dch) – קופצות בזמן שנקבע, גם בלי אינטרנט
+        try {
+            JSONObject dch = Cfg.cfg(this).optJSONObject("dch");
+            if (dch != null) {
+                long nowMs = System.currentTimeMillis();
+                String done = sp.getString("dchNoted", "");
+                java.util.Iterator<String> it = dch.keys();
+                while (it.hasNext()) {
+                    String key = it.next();
+                    JSONObject o = dch.optJSONObject(key);
+                    if (o == null) continue;
+                    long at = o.optLong("at", 0);
+                    if (at > nowMs || done.contains("|" + key)) continue;
+                    done = done + "|" + key;
+                    if (done.length() > 2000) done = done.substring(done.length() - 1500);
+                    sp.edit().putString("dchNoted", done).apply();
+                    if (nowMs - at > 3 * 3600000L) continue;             // ישן מדי (הנגן היה כבוי)
+                    int p = o.optInt("p", 0), n = o.optInt("n", 1);
+                    String title = p > 0 ? "🎯 משימה מאבא – " + p + " נקודות" + (n > 1 ? " × " + n : "") : "📣 הודעה מאבא";
+                    Notify.sulam(this, 1200 + (key.hashCode() & 0xff), title, o.optString("txt"), "img/av_dad.png");
+                    break;
+                }
+            }
+        } catch (Exception ignored) {}
         // ⏰ תזכורות ליעדים – לחיצה פותחת ישר את ברסלב PRO במקום של היום
         try {
             String gr = sp.getString("sulGoalRem", "");
