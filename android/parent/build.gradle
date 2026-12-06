@@ -48,4 +48,8 @@ android {
 
 dependencies {
     implementation "androidx.core:core:1.13.1"
+    // 🎥 דחיסת סרטונים ל-H.264 720p (כדי שינוגנו בנגן של נחמן)
+    implementation "androidx.media3:media3-transformer:1.5.1"
+    implementation "androidx.media3:media3-effect:1.5.1"
+    implementation "androidx.media3:media3-common:1.5.1"
 }

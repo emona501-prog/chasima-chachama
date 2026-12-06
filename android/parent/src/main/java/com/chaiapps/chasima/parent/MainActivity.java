@@ -123,21 +123,29 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == 78 && fileCb != null) {
-            Uri[] r = null;
+        if ((req == 78 || req == 77) && fileCb != null) {
+            Uri src = null;
             if (res == RESULT_OK) {
-                if (capFile != null && capFile.exists() && capFile.length() > 0) r = new Uri[]{capUri};
-                else if (data != null && data.getData() != null) r = new Uri[]{data.getData()};
+                if (req == 78 && capFile != null && capFile.exists() && capFile.length() > 0) src = capUri;
+                else if (data != null && data.getData() != null) src = data.getData();
             }
-            fileCb.onReceiveValue(r);
-            fileCb = null;
-            return;
-        }
-        if (req == 77 && fileCb != null) {
-            Uri[] r = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
-            fileCb.onReceiveValue(r);
-            fileCb = null;
+            if (src == null) { fileCb.onReceiveValue(null); fileCb = null; return; }
+            String mt = null;
+            try { mt = getContentResolver().getType(src); } catch (Exception ignored) {}
+            boolean vid = (mt != null && mt.startsWith("video/")) || (req == 78 && capFile != null && capFile.getName().endsWith(".mp4"));
+            if (!vid) { fileCb.onReceiveValue(new Uri[]{src}); fileCb = null; return; }
+            // 🎥 מכינים את הסרטון כך שינוגן בכל מכשיר (H.264 ‏720p)
+            final Uri orig = src;
+            final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
+            pd.setMessage("⏳ מכין את הסרטון לשליחה…");
+            pd.setCancelable(false);
+            try { pd.show(); } catch (Exception ignored) {}
+            VideoShrink.run(this, orig, out -> {
+                try { pd.dismiss(); } catch (Exception ignored) {}
+                Uri u = orig;
+                if (out != null) { try { u = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".fp", out); } catch (Exception ignored) {} }
+                if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{u}); fileCb = null; }
+            });
         }
     }
 
