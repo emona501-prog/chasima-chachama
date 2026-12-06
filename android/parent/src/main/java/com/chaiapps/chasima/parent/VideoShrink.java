@@ -42,7 +42,7 @@ final class VideoShrink {
                     })
                     .build();
             EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(in))
-                    .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(Presentation.createForShortSide(720))))
+                    .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(Presentation.createForWidthAndHeight(1280, 1280, Presentation.LAYOUT_SCALE_TO_FIT))))
                     .build();
             t.start(item, out.getAbsolutePath());
         } catch (Throwable e) {
