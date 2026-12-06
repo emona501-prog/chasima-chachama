@@ -71,7 +71,8 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   const t = m.t ? new Date(m.t).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}) : "";
   const d = m.t ? new Date(m.t).toLocaleDateString("he-IL",{day:"numeric",month:"numeric"}) : "";
   let q = "";
-  if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
+  if(m.re && m.re.k === "req") q = `<span class="cxq" style="border-color:#f59e0b"><b>📩 תגובה לבקשה</b>${esc(m.re.s)}</span>`;   // אבא עונה על בקשת אפליקציה/משחק
+  else if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
   let body = "";
   if(m.ptt) body = `<div class="cxptt">${PTT_SVG(18)} <b>מכשיר קשר</b></div><div class="vc pt" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
   else if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;

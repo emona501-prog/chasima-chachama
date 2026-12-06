@@ -975,6 +975,9 @@ function rule(k){ return ((S.cfg||{}).rules||{})[k] || ""; }
 
 function renderReqs(){
   const r = S.req||{}, ks = Object.keys(r).sort((a,b)=>(r[b].t||0)-(r[a].t||0));
+  // שומרים מה שכבר הוקלד בתיבות "כתוב לנחמן" (הרשימה מתרעננת)
+  const typed = {}, foc = document.activeElement && document.activeElement.id;
+  document.querySelectorAll("#reqs input[id^='rq_']").forEach(i => { if(i.value) typed[i.id] = i.value; });
   $("reqCount").textContent = ks.length; $("navBadge").textContent = ks.length;
   $("reqCount").classList.toggle("hide", !ks.length); $("navBadge").classList.toggle("hide", !ks.length);
   $("reqs").innerHTML = ks.length ? ks.map(k=>`
@@ -1000,7 +1003,22 @@ function renderReqs(){
       <button class="sm" onclick="answer('${k}','allow')">✔️ מותר</button>
       <button class="g sm" onclick="answer('${k}','always')">⭐ תמיד</button>
       <button class="r sm" onclick="answer('${k}','block')">✖️ דחה</button>
-    </div>`}`).join("") : `<p class="muted">אין בקשות חדשות 👍</p>`;
+    </div>`}
+    <div style="display:flex;gap:6px;margin:0 0 14px">
+      <input id="rq_${k}" placeholder="💬 כתוב לנחמן על ${esc(r[k].n||appName(k))}…" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')reqMsg('${k}')">
+      <button class="g sm" style="flex:none;padding:8px 14px" onclick="reqMsg('${k}')">➤ שלח</button>
+    </div>`).join("") : `<p class="muted">אין בקשות חדשות 👍</p>`;
+  for(const id in typed){ const i = $(id); if(i) i.value = typed[id]; }
+  if(foc && foc.startsWith("rq_") && $(foc)) $(foc).focus();
+}
+/* 💬 הודעה לנחמן בצ'אט, מסומנת כתגובה על הבקשה (המשחק/האפליקציה) */
+async function reqMsg(k){
+  const i = $("rq_" + k), t = (i && i.value || "").trim(); if(!t) return toast("כתוב קודם כמה מילים");
+  const q = (S.req||{})[k] || {}, name = q.scr ? "⚙️ " + q.scr : (q.n || appName(k));
+  const msg = {from:"p", txt:t, t:{".sv":"timestamp"}, re:{k:"req", from:"k", s:(q.game ? "🎮 " : q.scr ? "" : "📱 ") + "על הבקשה שלך: " + name}};
+  if(quietOn()) msg.q = 1;
+  try{ await fb("POST", `d/${ID}/chat`, msg); if(i) i.value = ""; toast("💬 נשלח לנחמן בצ'אט"); }
+  catch(e){ toast("❌ " + e.message); }
 }
 /* ⚙️ בקשה לפתוח מסך הגדרות אחד בלבד */
 function scrReqHtml(k, q){
