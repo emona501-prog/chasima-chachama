@@ -876,7 +876,7 @@ public class GuardService extends AccessibilityService {
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
         if (!"p".equals(m.optString("from"))) return;
         final boolean quiet = m.optInt("q", 0) == 1 && !m.has("ptt");   // 🌙 הודעה שקטה מאבא
-        Notify.chat(this, quiet, (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
+        Notify.chat(this, quiet, m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
         // 💬 לא חוטפים אותו מהמשחק! רק בועה צפה עדינה – הילד נכנס רק אם הוא רוצה.
         if (getPackageName().equals(current) && currentCls.contains("SulamActivity")) return;  // כבר בצ'אט
         if (quiet) return;                                                                    // 🌙 בלי בועה – רק ההתראה השקטה

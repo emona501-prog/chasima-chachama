@@ -1324,6 +1324,15 @@ async function delChat(k){
   }catch(e){ toast("❌ לא נמחק – בדוק אינטרנט"); }
 }
 /* 🌙 הודעה שקטה: אצל נחמן רק התראה שקטה (בלי צלצול ובלי בועה) – יראה כשיפתח */
+/* 👁️ ההודעה הבאה לצפייה אחת (טקסט/תמונה/סרטון) – נחמן פותח פעם אחת ואז נמחק */
+let ONCE = false;
+function onceSet(on){
+  ONCE = !!on;
+  const b = document.querySelector('button[onclick="chatPick()"]');
+  if(b){ b.textContent = ONCE ? "👁️" : "📎"; b.style.background = ONCE ? "#4f46e5" : ""; b.style.color = ONCE ? "#fff" : ""; }
+  const i = $("chatIn"); if(i && !PEND) i.placeholder = ONCE ? "👁️ הודעה לצפייה אחת…" : (quietOn() ? "🌙 הודעה שקטה…" : "כתוב הודעה…");
+  if(on) toast("👁️ ההודעה הבאה תהיה לצפייה אחת – כתוב או צרף ושלח");
+}
 function quietOn(){ try{ return localStorage.chatQuiet === "1"; }catch(e){ return false; } }
 function quietUi(){
   const b = $("chatQuietB"), on = quietOn(); if(!b) return;
@@ -1343,6 +1352,7 @@ async function sendChat(){
   const lk = "zzlocal" + Date.now();                 // מופיע מיד למטה עד שהשרת מאשר
   const msg = {from:"p", txt:t, t:{".sv":"timestamp"}}, re = cxTakeRe(); if(re) msg.re = re;
   if(quietOn()) msg.q = 1;
+  if(ONCE){ msg.once = 1; onceSet(false); }
   S.chat = Object.assign({}, S.chat, {[lk]:Object.assign({}, msg, {t:Date.now()})});
   renderChat(); cxSync();
   try{
@@ -1445,6 +1455,7 @@ function chatPick(){
     <button data-a="cam" style="font-size:18px;padding:14px">📷 צילום תמונה</button>
     <button data-a="vid" style="font-size:18px;padding:14px">🎥 הסרטת וידאו</button>
     <button data-a="file" style="font-size:18px;padding:14px">📎 קובץ מהטלפון</button>
+    <button data-a="once" style="font-size:16px;padding:12px;${ONCE ? "background:#4f46e5;color:#fff" : ""}">👁️ ${ONCE ? "בטל צפייה אחת" : "ההודעה הבאה – לצפייה אחת"}</button>
     <button data-a="no">ביטול</button></div></div>`;
   document.body.appendChild(d);
   d.onclick = e => {
@@ -1453,6 +1464,7 @@ function chatPick(){
     if(a.dataset.a === "cam") $("chatCam").click();
     else if(a.dataset.a === "vid") $("chatVid").click();
     else if(a.dataset.a === "file") $("chatFile").click();
+    else if(a.dataset.a === "once") onceSet(!ONCE);
   };
 }
 async function chatAttach(inp){
@@ -1480,6 +1492,7 @@ async function chatSendFile(f, ex){
     const msg = {from:"p", txt:cap, f:Object.assign({k, n:name, m:mime, z:size, th}, ex.v ? {v:1, d:ex.d} : {}), t:{".sv":"timestamp"}};
     const re = cxTakeRe(); if(re) msg.re = re;
     if(quietOn()) msg.q = 1;
+    if(ONCE){ msg.once = 1; delete msg.f.th; onceSet(false); }
     await fb("POST", `d/${ID}/chat`, msg);
     upl(""); toast(ex.v ? "🎤 ההודעה הקולית נשלחה" : "✅ נשלח"); pollAll(true); cxSync();
   }catch(e){ upl(""); toast("❌ השליחה נכשלה: "+e.message); if(!ex.v){ PEND = f; $("chatPend").classList.remove("hide"); } }

@@ -298,6 +298,15 @@ public class SulamActivity extends Activity {
             return ok;
         }
 
+        /** 👁️ צפייה אחת – חוסם צילום מסך בזמן הצפייה */
+        @JavascriptInterface
+        public void secure(final boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            });
+        }
+
         /** 🛡️ חוסם פרסומות: מצב + מתי אבא ביקש להדליק */
         @JavascriptInterface
         public String dnsInfo() {

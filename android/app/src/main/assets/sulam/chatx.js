@@ -42,6 +42,7 @@ const css = `
 .pttb{background:#f59e0b!important;color:#241a00!important;touch-action:none;-webkit-user-select:none;user-select:none}.pttb svg{width:22px;height:22px;vertical-align:middle}
 .pttb.pttOn{background:#ef4444!important;transform:scale(1.15);box-shadow:0 0 0 6px #ef444455}
 .pttb.muted{background:#6b7280!important;opacity:.8}
+.cxonce{display:block;width:100%;background:#0f172a99;border:1px dashed #a5b4fc;color:#e0e7ff;border-radius:12px;padding:10px;margin:2px 0 4px;font-size:15px;text-align:center}.cxonce.go{cursor:pointer;background:#4f46e5;border:0;color:#fff}.cxonce.done{opacity:.7}
 .cxpl{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;background:#1e293b;color:#fff;border:2px solid #f59e0b;border-radius:30px;padding:6px 8px 6px 14px;box-shadow:0 6px 20px #0008;font-size:15px;direction:rtl}.cxpl button{background:#ef4444;color:#fff;border:0;border-radius:20px;padding:8px 14px;font-size:15px;font-weight:bold}
 .cxptt{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:4px;color:#f59e0b}
 .vc.pt button{background:#f59e0b;color:#241a00}.vc.pt .vb i{background:#fff}
@@ -57,6 +58,7 @@ window.cxFmt = fmt;
 
 function snippet(m){
   if(!m) return "";
+  if(m.once) return "👁️ צפייה אחת";
   if(m.ptt) return "📻 מכשיר קשר " + fmt(m.d);
   if(m.f && m.f.v) return "🎤 הודעה קולית " + fmt(m.f.d);
   if(m.f){ const t = m.f.m||""; return (t.startsWith("image/") ? "📷 תמונה" : t.startsWith("audio/") ? "🎵 " + m.f.n : t.startsWith("video/") ? "🎬 סרטון" : "📎 " + m.f.n) + (m.txt ? " · " + m.txt : ""); }
@@ -74,12 +76,18 @@ window.cxRow = function(k, m, prevFrom, seenKey){
   if(m.ptt) body = `<div class="cxptt">${PTT_SVG(18)} <b>מכשיר קשר</b></div><div class="vc pt" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
   else if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;
   else if(m.f) body = fileHtml(m.f);
+  if(m.once){                                       // 👁️ לצפייה אחת – אחרי הפתיחה נמחק
+    const fm = (m.f && m.f.m) || "", kind = !m.f ? "💬 הודעה" : m.f.v ? "🎤 הודעה קולית" : fm.startsWith("image/") ? "📷 תמונה" : fm.startsWith("video/") ? "🎥 סרטון" : "📎 קובץ";
+    body = m.opened ? `<div class="cxonce done">👁️ ${kind} לצפייה אחת · נפתחה ✓</div>`
+      : mine ? `<div class="cxonce">👁️ ${kind} לצפייה אחת · עוד לא נפתחה</div>`
+      : `<button class="cxonce go" onclick="event.stopPropagation();cxOnce('${esc(k)}')">👁️ ${kind} לצפייה אחת<br><b>לחץ לפתיחה</b></button>`;
+  }
   const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${seenKey && seenKey >= k ? "rd" : ""}">✓✓</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
   const del = mine && c.canDel && c.canDel(k, m) ? ` <button class="mdel" onclick="event.stopPropagation();cxDel('${k}')">🗑️</button>` : "";
-  const canEd = mine && m.txt && !m.ptt && c.canEdit && c.canEdit(k, m);
+  const canEd = mine && m.txt && !m.ptt && !m.once && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
   const edl = (m.ed ? ` · <i style="opacity:.75">נערך</i>` : "") + (m.q ? ` · <span title="נשלח בשקט">🌙</span>` : "");
-  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
+  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
   const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
   const r = m.r || {}, rs = Object.keys(r).filter(x => r[x]);
@@ -149,7 +157,7 @@ window.cxMenu = function(k){
   const d = document.createElement("div"); d.className = "cxm";
   d.innerHTML = `<div class="sh"><div class="pv">${esc(snippet(m)).slice(0,80)}</div>
     <div class="em">${EM.map(e => `<button class="${e===my?"on":""}" data-e="${e}">${e}</button>`).join("")}</div>
-    <div class="ac"><button data-a="re">↩️ השב</button>${m.txt ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && m.txt && c.canEdit && c.canEdit(k,m) ? `<button data-a="ed">✏️ ערוך</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
+    <div class="ac"><button data-a="re">↩️ השב</button>${m.txt && !m.once ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && m.txt && c.canEdit && c.canEdit(k,m) ? `<button data-a="ed">✏️ ערוך</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
   d.onclick = e => {
     if(e.target === d) return d.remove();
     const em = e.target.closest("[data-e]"), a = e.target.closest("[data-a]");
@@ -159,6 +167,39 @@ window.cxMenu = function(k){
   document.body.appendChild(d);
 };
 window.cxDel = k => C().del && C().del(k);
+
+/* ---------- 👁️ פתיחת הודעה לצפייה אחת (בלי צילום מסך) – בסגירה נמחקת ---------- */
+window.cxOnce = async function(k){
+  const c = C(), m = (c.msgs()||{})[k]; if(!m || !m.once || m.opened) return;
+  const B = window.Sulam || window.ChasimaApp; const sec = on => { try{ B && B.secure && B.secure(on); }catch(_){} };
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;direction:rtl;color:#fff";
+  d.innerHTML = `<div style="position:absolute;top:12px;right:14px;left:14px;display:flex;align-items:center;gap:8px"><span style="flex:1;opacity:.8">👁️ צפייה אחת – אחרי הסגירה זה נמחק</span><button id="cxOx" style="background:#ef4444;color:#fff;border:0;border-radius:20px;padding:10px 18px;font-size:16px;font-weight:bold">✕ סגור</button></div><div id="cxOb" style="max-width:100%;max-height:82vh;overflow:auto;text-align:center">⏳ טוען…</div>`;
+  document.body.appendChild(d); sec(true);
+  const box = d.querySelector("#cxOb");
+  let url = "";
+  try{
+    let h = m.txt ? `<div style="font-size:22px;line-height:1.6;white-space:pre-wrap;margin-bottom:10px">${esc(m.txt)}</div>` : "";
+    if(m.f){
+      const {meta, b64} = await fileGet(m.f.k); url = URL.createObjectURL(b64Blob(b64, meta.m || m.f.m));
+      const fm = meta.m || m.f.m || "";
+      h += fm.startsWith("image/") ? `<img src="${url}" style="max-width:100%;max-height:72vh;border-radius:12px">`
+        : fm.startsWith("video/") ? `<video src="${url}" controls autoplay playsinline style="max-width:100%;max-height:72vh;border-radius:12px"></video>`
+        : fm.startsWith("audio/") || m.f.v ? `<audio src="${url}" controls autoplay></audio>`
+        : `<div>📎 ${esc(m.f.n||"")}</div>`;
+    }
+    box.innerHTML = h || "—";
+  }catch(e){ box.textContent = "❌ " + (e && e.message || "לא נטען"); }
+  d.querySelector("#cxOx").onclick = async () => {
+    try{ d.querySelectorAll("video,audio").forEach(x => x.pause()); }catch(_){}
+    d.remove(); sec(false); if(url) URL.revokeObjectURL(url);
+    m.opened = Date.now(); delete m.txt; c.rerender(true);
+    try{
+      await c.req("PATCH", `chat/${k}`, {opened: {".sv":"timestamp"}, txt: null});
+      if(m.f){ await c.req("DELETE", `fc/${m.f.k}`); await c.req("DELETE", `files/${m.f.k}`); try{ delete FCACHE[m.f.k]; }catch(_){} }
+    }catch(_){}
+  };
+};
 
 /* ---------- ✏️ עריכת הודעה שכתבתי ---------- */
 window.cxEdit = function(k){
