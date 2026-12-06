@@ -73,6 +73,29 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams fp) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
+                // 📷/🎥 צילום או הסרטה ישר לצ'אט
+                String[] acc = fp.getAcceptTypes();
+                String a0 = acc != null && acc.length > 0 && acc[0] != null ? acc[0] : "";
+                if (fp.isCaptureEnabled() && (a0.startsWith("image") || a0.startsWith("video"))) {
+                    try {
+                        boolean vid = a0.startsWith("video");
+                        java.io.File dir = getExternalCacheDir() != null ? getExternalCacheDir() : getCacheDir();
+                        java.io.File f = new java.io.File(dir, "cap_" + System.currentTimeMillis() + (vid ? ".mp4" : ".jpg"));
+                        capFile = f;
+                        capUri = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fp", f);
+                        Intent i = new Intent(vid ? android.provider.MediaStore.ACTION_VIDEO_CAPTURE : android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, capUri);
+                        i.setClipData(android.content.ClipData.newRawUri("", capUri));
+                        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        if (vid) {
+                            i.putExtra(android.provider.MediaStore.EXTRA_SIZE_LIMIT, 44L * 1024 * 1024);
+                            i.putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 180);
+                            i.putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1);
+                        }
+                        startActivityForResult(i, 78);
+                        return true;
+                    } catch (Exception e) { /* אין מצלמה – נופלים לבחירת קובץ */ }
+                }
                 try {
                     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -94,10 +117,22 @@ public class MainActivity extends Activity {
     }
 
     private android.webkit.ValueCallback<Uri[]> fileCb;
+    private Uri capUri;
+    private java.io.File capFile;
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 78 && fileCb != null) {
+            Uri[] r = null;
+            if (res == RESULT_OK) {
+                if (capFile != null && capFile.exists() && capFile.length() > 0) r = new Uri[]{capUri};
+                else if (data != null && data.getData() != null) r = new Uri[]{data.getData()};
+            }
+            fileCb.onReceiveValue(r);
+            fileCb = null;
+            return;
+        }
         if (req == 77 && fileCb != null) {
             Uri[] r = null;
             if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
