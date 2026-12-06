@@ -1901,7 +1901,11 @@ function chalsFor(date){
   } else pool = pool.filter(c => c.id !== "smt_day" || !(D.days[dk(date)]||{}).v?.smt);
   while(out.length < 3 && pool.length){ const i = Math.floor(rnd2()*pool.length); out.push(pool.splice(i,1)[0]); }
   const sl = slotsFor(date);
-  return out.map((c,i) => Object.assign({at: sl[i]}, c));
+  const res = out.map((c,i) => Object.assign({at: sl[i]}, c));
+  // 📖 בונוס קבוע: לימוד בין מנחה לערבית (נפתח בסוף מנחה = שקיעה). לא בערב שבת/חג.
+  if(!erevHoly(date)) res.push({id:"bein", img:"img/limud.jpg", e:"📖", at:hm2(sunsetMin(date)), p:15,
+    t:"צדיק!! עוד 15 נקודות על לימוד בין מנחה לערבית – לחבר יום ולילה בתורה! אשריך!!!"});
+  return res;
 }
 function nowHM(){ const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
 /* ======================= 📜 בונוס שבת: דבר תורה בסעודות ======================= */
@@ -2025,12 +2029,21 @@ function chalNotes(){
   const out = [];
   for(let i=0;i<7;i++){
     const d = new Date(Date.now()+i*864e5), k = dk(d);
-    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, ic:c.img||"", t:"🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.e + " " + c.t});
+    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, ic:c.img||"", t:c.id === "bein" ? "📖 צדיק!! עוד 15 נקודות" : "🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.id === "bein" ? "לימוד בין מנחה לערבית – לחבר יום ולילה בתורה! אשריך!!!" : c.e + " " + c.t});
     // 📜 דבר תורה לשבת
     if(!D.set.chalOff && d.getDay() === 5 && !isHoly(d) && ((D.days[k]||{}).ch||{}).dt === undefined)
       out.push({d:k, at:slotsFor(d)[0], id:"dt", ic:"img/dvar.jpg", t:"📜 בונוס לשבת – דבר תורה", x:"דבר תורה לסעודה הראשונה: 10 נק׳ · עם סיפור: 15 · כל סעודה נוספת: עוד 15"});
     if(!D.set.chalOff && d.getDay() === 6){ const f = dtFriday(d);
       if(f && ((D.days[dk(f)]||{}).ch||{}).dt === undefined) out.push({d:k, at:hm2(sunsetMin(d) + 100), id:"dtc", ic:"img/dvar.jpg", t:"📜 שבוע טוב!", x:"כמה דברי תורה אמרת בשבת? סמן בסולם וקבל את הבונוס"}); }
+    // 🙏 תפילות – גם בלי אינטרנט (הנגן מקפיץ לבד). לא בשבת וחג; מנחה וערבית גם לא בערב שבת/חג.
+    if(!isHoly(d)){
+      out.push({d:k, at:"08:45", id:"p_shach", ic:"img/tfila.jpg", t:"🙏 שחרית", x:"אל תשכח להתפלל בכוונה, בלי לדבר בתפילה. השם איתך!"});
+      if(!erevHoly(d)){
+        const ss = sunsetMin(d);
+        out.push({d:k, at:hm2(ss - 20), id:"p_mincha", ic:"img/tfila.jpg", t:"☀️ מנחה – עוד 20 דקות שקיעה", x:"להתפלל בכוונה, בלי לדבר בתפילה. השם איתך!"});
+        out.push({d:k, at:hm2(ss + 10), id:"p_arvit", ic:"img/tfila.jpg", t:"🌙 ערבית", x:"אחרי שהיית אריה בשחרית ובמנחה – קטן עליך בערבית! אוהב אותך 💙"});
+      }
+    }
     // 🌙 לפני השינה – רק בלילות חול (לא בליל שבת / חג)
     const nx = new Date(d); nx.setDate(nx.getDate()+1);
     if(!isHoly(nx)){
