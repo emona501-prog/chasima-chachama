@@ -140,6 +140,7 @@ public class GuardService extends AccessibilityService {
         account();
         current = pkg;
         if (pkg.startsWith(BP_PREFIX)) bpAt = System.currentTimeMillis();
+        if (launchable.contains(pkg) && !pkg.equals(getPackageName()) && !pkg.equals(Rules.SETTINGS) && !Rules.isInstaller(pkg) && !isHome(pkg)) updSrcAt = System.currentTimeMillis();
         currentCls = e.getClassName() == null ? "" : e.getClassName().toString();
         try { StringBuilder wt = new StringBuilder(); for (CharSequence cs : e.getText()) wt.append(' ').append(cs); lastWinText = wt.toString(); } catch (Exception ignored) { lastWinText = ""; }
         // מסכי בלוטות' בהגדרות – מותרים (מזהים לפי שם המסך או הכותרת)
@@ -164,7 +165,7 @@ public class GuardService extends AccessibilityService {
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
                 // 📶 מסך בלוטות'/וויפיי אמיתי (לפי התוכן, בלי שום מילה מסוכנת) – לעולם לא נחסם כ"מסך מוגן"
-                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && guardedScreen()
+                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && !updOk(Rules.SETTINGS) && guardedScreen()
                         && !scrPassOk(lastGuardTitle)) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
@@ -215,6 +216,30 @@ public class GuardService extends AccessibilityService {
         }
         if (!screenHas(BP_WORDS) || screenHas(SELF) || screenHas(UNINST)) return false;
         return true;
+    }
+
+    // ---------- 🔄 עדכונים של אפליקציות שכבר מותקנות: תמיד מותרים ----------
+    // כל אפליקציה בנגן כבר עברה את האישור של אבא, לכן עדכון שלה מותר. התקנה של אפליקציה חדשה נשארת חסומה.
+    private static final String[] UPD_WORDS = {"לעדכן", "עדכון", "מעדכן", "עודכנה", "update", "Update", "UPDATE"};
+    private static final String[] NEW_WORDS = {"להתקין את האפליקציה", "להתקין אפליקציה", "install this app", "Install this app"};
+    private long updSrcAt = 0, updPass = 0;
+
+    private boolean updOk(String pkg) {
+        long now = System.currentTimeMillis();
+        if (screenHas(SELF) || screenHas(UNINST)) return false;
+        if (Rules.isInstaller(pkg)) {
+            if (screenHas(UPD_WORDS)) { updPass = now + 3 * 60000L; return true; }
+            // אחרי אישור העדכון: מסכי ההתקדמות והסיום של אותו עדכון (לא שאלה על התקנה חדשה)
+            return now < updPass && !screenHas(NEW_WORDS);
+        }
+        if (pkg.equals(Rules.SETTINGS)) {
+            // "התקנה ממקור זה" – רק כשהגיעו אליו ישר מאפליקציה מותקנת (תוך 3 דק'). זה לבד לא מאפשר התקנה חדשה.
+            if (now - updSrcAt > 3 * 60000L) return false;
+            String c = currentCls.toLowerCase(java.util.Locale.US);
+            String t = (lastWinText + " " + c).toLowerCase(java.util.Locale.US);
+            return c.contains("externalsource") || t.contains("לא מוכרות") || t.contains("ממקור זה") || t.contains("unknown");
+        }
+        return false;
     }
 
     private JSONObject dnsState() { return Dns.state(this); }
@@ -421,6 +446,7 @@ public class GuardService extends AccessibilityService {
         }
         if (bpInstallOk(pkg)) return;   // 📖 התקנה/עדכון של ברסלב פרו – חופשי
         if (dadApkOk(pkg)) return;      // 📲 קובץ התקנה שאבא שלח בצ'אט
+        if (updOk(pkg)) return;         // 🔄 עדכון של אפליקציה שכבר מותקנת
         if (Cfg.setupDone(this)) {
             JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
             if (lost != null && lost.optBoolean("on", false)) {
