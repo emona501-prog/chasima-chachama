@@ -1951,7 +1951,10 @@ function dchMark(k){
   const M = dchMarks(), m = Math.min((+(M[k]||0)) + 1, o.n||1);
   M[k] = m; LS.set("dchm", JSON.stringify(M)); enqueue("PUT", "dchm/" + k, m);
   if(o.ap === "kid"){ dchApply(); flyPlus(o.p, $("chalBox")); sparkle(); SFX.fix(); praise("big"); }
-  else { toast("📩 נשלח לאבא לאישור – כשיאשר, הנקודות ייכנסו"); SFX.fix(); }
+  else {
+    toast("📩 נשלח לאבא לאישור – כשיאשר, הנקודות ייכנסו"); SFX.fix();
+    try{ fbD("PUT", "st/alert", "🎯 נחמן סימן שעמד במשימה (" + m + "/" + (o.n||1) + ") – מחכה לאישור שלך: " + String(o.txt||"").slice(0, 50)); }catch(e){}
+  }
   renderChal();
 }
 function dchPop(){
