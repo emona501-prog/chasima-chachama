@@ -717,6 +717,7 @@ function render(node){
   if(node==="st"||node==="info") renderStatus();
   if(node==="st"||node==="apps") renderLive();
   if(node==="req") renderReqs();
+  if(node==="req"||node==="sitereq"||node==="cfg") setTimeout(focusPending, 200);
   if(node==="apps"){ renderApps(); renderReqs(); }
 }
 function ago(t){
@@ -828,7 +829,7 @@ function renderDchPend(){
   }).join("");
 }
 function renderDch(){
-  renderDchPend();
+  renderDchPend(); setTimeout(focusPending, 200);
   const L = $("dchList"); if(!L) return; dchInit();
   const d = (S.cfg||{}).dch || {}, ks = Object.keys(d).sort((a,b) => (d[b].at||0) - (d[a].at||0)).slice(0, 15), now = Date.now();
   L.innerHTML = ks.map(k => {
@@ -1711,6 +1712,30 @@ function renderPhoto(){
     ? `<img src="data:image/jpeg;base64,${ph.img}" style="width:100%;border-radius:12px"><div class="muted" style="margin-top:4px">${phLbl(ph.r)} · צולם ${ago(ph.t)}${ph.late?" (נשלח כשהנגן התחבר לאינטרנט)":""}</div>`
     : `<p class="muted">אין עדיין תמונה</p>`;
 }
+
+/* ---------- 📍 כשנכנסים לאפליקציה – גלילה ישר למה שמחכה לאישור ---------- */
+// "דרוך" רק בפתיחה / חזרה לאפליקציה (8 שנ'), כדי שבקשה חדשה לא תקפיץ אותך באמצע משהו אחר
+let FOCUS_ARM = true, FOCUS_T = setTimeout(() => FOCUS_ARM = false, 9000);
+function pendingEl(){
+  return ($("dchPend") && $("dchPend").firstElementChild) || ($("reqs") && $("reqs").querySelector(".app")) || ($("sreqs") && $("sreqs").querySelector(".app"));
+}
+function focusPending(){
+  if(!FOCUS_ARM) return;
+  if($("t-chat") && !$("t-chat").classList.contains("hide")) return;   // נכנסת לצ'אט – לא מזיזים
+  const el = pendingEl(); if(!el) return;
+  FOCUS_ARM = false; clearTimeout(FOCUS_T);
+  if($("t-home") && $("t-home").classList.contains("hide")) tab("home");
+  setTimeout(() => {
+    scrollTo({top: el.getBoundingClientRect().top + scrollY - 90, behavior: "smooth"});
+    el.style.transition = "box-shadow .4s"; el.style.boxShadow = "0 0 0 3px #f59e0b"; el.style.borderRadius = "14px";
+    setTimeout(() => el.style.boxShadow = "", 2200);
+  }, 300);
+}
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden) return;
+  FOCUS_ARM = true; clearTimeout(FOCUS_T); FOCUS_T = setTimeout(() => FOCUS_ARM = false, 8000);
+  setTimeout(focusPending, 700);
+});
 
 /* ---------- בקשות אתרים ---------- */
 function renderSiteReqs(){
