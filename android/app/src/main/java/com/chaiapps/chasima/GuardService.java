@@ -129,6 +129,7 @@ public class GuardService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { onClick(e); return; }
         if (e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (e.getPackageName() == null) return;
         String pkg = e.getPackageName().toString();
@@ -158,6 +159,13 @@ public class GuardService extends AccessibilityService {
             else if (home) btUntil = 0;
         }
         if (pkg.equals(Rules.SETTINGS)) {
+            // 🧱 מסך של חסימה חכמה בהגדרות – חוסמים מיד (לפני שאפשר ללחוץ "הסרת התקנה"), ואז שוב אחרי הטעינה
+            if (!uninstAllowed() && Cfg.localSettingsUntil(this) <= System.currentTimeMillis() && screenHas(SELF) && guardedScreen() && !scrPassOk(lastGuardTitle)) {
+                guardAlert(lastGuardTitle); blockScr = lastGuardTitle;
+                block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
+                return;
+            }
+            main.removeCallbacks(setWatch); main.postDelayed(setWatch, 800);
             // בהגדרות: מחכים רגע שהמסך יטען, ובודקים לפי מה שכתוב בו אם זה מסך בלוטות'
             final String cls0 = currentCls;
             main.postDelayed(() -> {
@@ -192,6 +200,49 @@ public class GuardService extends AccessibilityService {
             }
         }
         if (changed && System.currentTimeMillis() - lastBeat > 5000) beat();
+    }
+
+    // ---------- 🧱 שומר צמוד בזמן שההגדרות פתוחות ----------
+    // מעבר בין מסכים בתוך ההגדרות (או חזרה דרך "אפליקציות אחרונות") לא תמיד מודיע – בודקים כל 0.8 שנ'
+    private final Runnable setWatch = new Runnable() {
+        @Override public void run() {
+            if (!Rules.SETTINGS.equals(current) || stop.get()) return;
+            try {
+                if (!uninstAllowed() && Cfg.localSettingsUntil(GuardService.this) <= System.currentTimeMillis()
+                        && screenHas(SELF) && guardedScreen() && !scrPassOk(lastGuardTitle)) {
+                    guardAlert(lastGuardTitle); blockScr = lastGuardTitle;
+                    block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
+                    return;
+                }
+            } catch (Exception ignored) {}
+            main.postDelayed(this, 800);
+        }
+    };
+
+    // ---------- 🧱 לחיצה על "הסרת התקנה" / "עצירה בכפייה" / "ניקוי נתונים" כשמדובר בחסימה חכמה ----------
+    private static final String[] DANGER_BTN = {"הסרת התקנה", "הסר התקנה", "הסרת ההתקנה", "uninstall", "עצירה בכפייה", "עצור בכפייה",
+            "force stop", "השבתה", "השבת", "disable", "ניקוי נתונים", "ניקוי אחסון", "מחיקת נתונים", "נקה נתונים", "clear storage", "clear data",
+            "ביטול הפעלה", "deactivate"};
+
+    private void onClick(AccessibilityEvent e) {
+        try {
+            if (e.getPackageName() == null) return;
+            String pkg = e.getPackageName().toString();
+            if (!pkg.equals(Rules.SETTINGS) && !Rules.isInstaller(pkg) && !cleanerApp(pkg)) return;
+            StringBuilder t = new StringBuilder();
+            for (CharSequence cs : e.getText()) t.append(' ').append(cs);
+            if (e.getContentDescription() != null) t.append(' ').append(e.getContentDescription());
+            String s = t.toString().toLowerCase(java.util.Locale.US);
+            boolean danger = false;
+            for (String w : DANGER_BTN) if (s.contains(w.toLowerCase(java.util.Locale.US))) { danger = true; break; }
+            if (!danger || uninstAllowed()) return;
+            if (!screenHas(SELF)) return;
+            Trail.start(this, "uninstall");
+            uninstAlert(pkg);
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            block(pkg, "🧱 אי אפשר למחוק או לעצור את חסימה חכמה. אבא קיבל הודעה.");
+        } catch (Exception ignored) {}
     }
 
     // ---------- 🧱 חומת אש נגד מחיקה של חסימה חכמה ----------
@@ -527,7 +578,9 @@ public class GuardService extends AccessibilityService {
 
     private void block(String pkg, String reason) {
         long now = System.currentTimeMillis();
-        if (pkg.equals(lastBlockPkg) && now - lastBlockAt < 1200) return;
+        // מניעת כפילות רק כשמסך החסימה עדיין למעלה – אם חזרו לאפליקציה (למשל דרך "אחרונות") חוסמים שוב מיד
+        if (pkg.equals(lastBlockPkg) && now - lastBlockAt < 1200 && !pkg.equals(current)) return;
+        if (pkg.equals(lastBlockPkg) && now - lastBlockAt < 300) return;
         lastBlockPkg = pkg;
         lastBlockAt = now;
         final String bn = Apps.label(this, pkg), br = reason;
@@ -538,6 +591,11 @@ public class GuardService extends AccessibilityService {
                 Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("blk", bl).toString());
             } catch (Exception ignored) {}
         });
+        if (pkg.equals(Rules.SETTINGS)) {
+            // סוגרים את המסכים הפנימיים של ההגדרות, כדי שחזרה דרך "אחרונות" לא תחזיר למסך המוגן
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            performGlobalAction(GLOBAL_ACTION_BACK);
+        }
         performGlobalAction(GLOBAL_ACTION_HOME);
         final String scr = pkg.equals(Rules.SETTINGS) ? blockScr : "";
         blockScr = "";
