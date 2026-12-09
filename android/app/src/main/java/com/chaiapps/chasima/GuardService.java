@@ -68,6 +68,7 @@ public class GuardService extends AccessibilityService {
         public void run() {
             if (stop.get()) return;
             account();
+            if (cleanerGuard(current)) { main.postDelayed(this, 6000); return; }
             check(current);
             // גיבוי: מושכים את ההגדרות וההודעות מההורה כל 6 שניות, גם אם ההאזנה החיה נקטעה
             io.execute(() -> pullCfg("d/" + Cfg.deviceId(GuardService.this) + "/cfg"));
@@ -179,18 +180,67 @@ public class GuardService extends AccessibilityService {
             guardAlert("חיפוש בהגדרות");
             block(pkg, "🔒 החיפוש בהגדרות נעול. אבא קיבל הודעה.");
         } else if (Rules.isInstaller(pkg)) {
-            // מחיקה דרך מנהל קבצים / חלון הסרה – אם זו חסימה חכמה, חוסמים מיד
-            main.postDelayed(() -> {
-                if (!Rules.isInstaller(current)) return;
-                if (Cfg.localSettingsUntil(this) <= System.currentTimeMillis() && Cfg.setupDone(this) && screenHas(SELF)
-                        && (currentCls.toLowerCase(java.util.Locale.US).contains("uninstall") || screenHas(UNINST)))
-                    { Trail.start(this, "uninstall"); block(pkg, "אי אפשר למחוק את חסימה חכמה"); return; }
-                check(pkg);
-            }, 250);
+            // 🧱 מחיקה של חסימה חכמה – בודקים מיד, ושוב כמה פעמים (החלון נטען בהדרגה)
+            if (selfUninstallGuard(pkg)) return;
+            main.postDelayed(() -> { if (Rules.isInstaller(current) && !selfUninstallGuard(current)) check(current); }, 250);
+            main.postDelayed(() -> { if (Rules.isInstaller(current)) selfUninstallGuard(current); }, 900);
         } else {
             check(pkg);
+            if (cleanerApp(pkg)) {
+                main.postDelayed(() -> { if (pkg.equals(current)) cleanerGuard(pkg); }, 400);
+                main.postDelayed(() -> { if (pkg.equals(current)) cleanerGuard(pkg); }, 1500);
+            }
         }
         if (changed && System.currentTimeMillis() - lastBeat > 5000) beat();
+    }
+
+    // ---------- 🧱 חומת אש נגד מחיקה של חסימה חכמה ----------
+    // מחיקה מותרת רק כשאבא לחץ בנגן (עם הקוד) "🗑️ הסרת ההגנה מהנגן" – לא סתם כי ההגדרות פתוחות.
+    private static final String[] CLEAN_WORDS = {"להסיר", "הסרת", "למחוק", "מחיקת", "uninstall", "delete", "remove",
+            "לא בשימוש", "unused", "פינוי מקום", "פנה מקום", "free up"};
+
+    private boolean uninstAllowed() {
+        return Cfg.p(this).getLong("uninstOk", 0) > System.currentTimeMillis() || !Cfg.paired(this);
+    }
+
+    /** חלון ההסרה של אנדרואיד מציג את חסימה חכמה → חוסמים. true = נחסם */
+    private boolean selfUninstallGuard(String pkg) {
+        if (uninstAllowed()) return false;
+        if (!screenHas(SELF)) return false;
+        if (!(currentCls.toLowerCase(java.util.Locale.US).contains("uninstall") || screenHas(UNINST))) return false;
+        Trail.start(this, "uninstall");
+        uninstAlert(pkg);
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        block(pkg, "🧱 אי אפשר למחוק את חסימה חכמה. אבא קיבל הודעה.");
+        return true;
+    }
+
+    /** מנהלי קבצים / "פינוי מקום" / חנות – מוחקים אפליקציות בלי חלון ההסרה הרגיל. אם מופיעה שם חסימה חכמה ליד מחיקה → חוסמים */
+    private boolean cleanerApp(String pkg) {
+        String p = pkg.toLowerCase(java.util.Locale.US);
+        return p.contains("files") || p.contains("clean") || p.contains("storage") || p.contains("booster") || p.contains("filemanager")
+                || p.contains("file.manager") || p.contains("explorer") || p.equals("com.android.vending") || p.contains("nbu")
+                || p.contains("deviceoptim") || p.contains("smartmanager") || p.contains("phonemanager") || p.contains("securitycenter");
+    }
+
+    private boolean cleanerGuard(String pkg) {
+        if (pkg == null || pkg.equals(getPackageName()) || uninstAllowed()) return false;
+        if (!cleanerApp(pkg) && !pkg.equals(Rules.SETTINGS)) return false;
+        if (!screenHas(SELF) || !screenHas(CLEAN_WORDS)) return false;
+        Trail.start(this, "uninstall");
+        uninstAlert(pkg);
+        block(pkg, "🧱 אי אפשר למחוק או לנקות את חסימה חכמה. אבא קיבל הודעה.");
+        return true;
+    }
+
+    private long uninstAlertAt = 0;
+    private void uninstAlert(String pkg) {
+        long now = System.currentTimeMillis();
+        if (now - uninstAlertAt < 60000) return;
+        uninstAlertAt = now;
+        final String w = Apps.label(this, pkg);
+        io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("alert", "🧱 ניסיון למחוק את חסימה חכמה נחסם (" + w + ") · "
+                + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now))).toString()); } catch (Exception ignored) {} });
     }
 
     // ---------- 📖 ברסלב פרו: התקנה ועדכון תמיד מותרים ----------

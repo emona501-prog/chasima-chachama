@@ -49,6 +49,23 @@ final class Cfg {
 
     static void saveCfg(Context c, String json) {
         if (json == null || json.equals("null")) json = "{}";
+        // 🔄 נגן שהותקן מחדש: אבא ביקש להחזיר אותו לזהות הקודמת – כל ההגדרות, הנקודות והצ'אט חוזרים
+        try {
+            final String ad = new JSONObject(json).optString("adopt", "");
+            final String old = deviceId(c);
+            if (ad.matches("[a-z0-9]{12,40}") && !ad.equals(old)) {
+                final Context ac = c.getApplicationContext();
+                p(c).edit().putString("id", ad).putString("cfg", "{}").apply();
+                new Thread(() -> {
+                    try { Fb.put("pair/" + pairCode(ac), JSONObject.quote(ad)); } catch (Exception ignored) {}
+                    try { Fb.delete("d/" + old); } catch (Exception ignored) {}
+                    try { Fb.patch("d/" + ad + "/st", new JSONObject().put("alert", "🔄 הנגן חובר מחדש – כל הנתונים חזרו").toString()); } catch (Exception ignored) {}
+                    // השומר רץ עם הזהות הישנה – מפעילים מחדש
+                    if (GuardService.instance != null) { try { Thread.sleep(1500); } catch (InterruptedException ignored) {} android.os.Process.killProcess(android.os.Process.myPid()); }
+                }).start();
+                return;
+            }
+        } catch (Exception ignored) {}
         // שינויים שאבא עשה בנגן עצמו ועוד לא הגיעו לשרת – נשארים בתוקף
         try {
             org.json.JSONArray pend = pending(c);

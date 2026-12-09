@@ -487,6 +487,14 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <div id="t-set" class="hide">
       <div class="card" id="devCard"></div>
       <div class="card">
+        <h2>🧱 הגנה מפני מחיקה</h2>
+        <div id="ownerSt" class="muted" style="margin-bottom:12px"></div>
+        <h2>🔄 הנגן הותקן מחדש?</h2>
+        <p class="muted">אם חסימה חכמה נמחקה מהנגן והתקנת אותה שוב – מקישים כאן את הקוד החדש שמופיע בנגן, וכל מה שהיה חוזר: ההגדרות, האפליקציות המאושרות, הנקודות והקופה בסולם, והצ'אט.</p>
+        <div style="display:flex;gap:6px"><input id="reCode" inputmode="numeric" maxlength="6" placeholder="הקוד החדש מהנגן (6 ספרות)" style="flex:1;min-width:0;text-align:center;font-size:18px">
+          <button class="g" style="flex:none" onclick="reattach()">🔄 חבר בחזרה</button></div>
+      </div>
+      <div class="card">
         <h2>📲 עדכון הנגן מרחוק</h2>
         <p class="muted">הנגן יוריד לבד את הגרסה החדשה. בסוף צריך לחיצה אחת על "התקן" בנגן (דרישת אנדרואיד).</p>
         <button class="p" style="width:100%" onclick="updateDevice()">📲 עדכן את הנגן עכשיו</button>
@@ -640,6 +648,21 @@ async function setFirstPin(){
   await patchCfg({pin, mode:"normal", until:0, sched:{on:false, days}, name: $("kidName").value.trim()});
   start(); toast("✅ הנגן מחובר! עכשיו סיים את השלבים בנגן");
 }
+/* 🔄 נגן שהותקן מחדש מקבל בחזרה את הזהות הקודמת (cfg/adopt) – כל הנתונים נשמרים בשרת */
+async function reattach(){
+  const c = ($("reCode").value||"").trim();
+  if(!/^\d{6}$/.test(c)) return toast("צריך את 6 הספרות שמופיעות בנגן");
+  if(!ID) return toast("קודם צריך להיות מחובר לנגן הקודם");
+  try{
+    const nid = await fb("GET", `pair/${c}`);
+    if(!nid) return toast("הקוד לא נמצא – בדוק שהנגן מחובר לאינטרנט ושהאפליקציה פתוחה בו");
+    if(nid === ID) return toast("✅ הנגן הזה כבר מחובר אליך");
+    if(!confirm("להחזיר לנגן הזה את כל מה שהיה לנחמן (הגדרות, נקודות, קופה וצ'אט)?")) return;
+    await fb("PATCH", `d/${nid}/cfg`, {adopt: ID});
+    $("reCode").value = "";
+    toast("🔄 נשלח! תוך כמה שניות הנגן יחזור עם כל הנתונים. אחר כך צריך לסיים בו את שלבי ההגדרה (הרשאות)");
+  }catch(e){ toast("❌ " + e.message); }
+}
 function disconnect(){
   if(!confirm("לנתק את הטלפון הזה מהנגן? (ההגנה בנגן ממשיכה לעבוד)")) return;
   if(window.ChasimaApp) try{ ChasimaApp.clearDevice(); }catch(e){}
@@ -704,6 +727,9 @@ async function pollAll(force){
 function render(node){
   if(node==="cfg"||node==="st"){ renderWake(); renderDch(); }
   if(node==="st") renderDev(true);
+  if(node==="st" && $("ownerSt")){ const o = (S.st||{}).owner;
+    $("ownerSt").innerHTML = o === true ? `<b style="color:#86efac">🛡️ מיגון מלא פעיל</b> – אנדרואיד עצמו חוסם מחיקה של חסימה חכמה מכל מקום, וגם איפוס ומצב בטוח.`
+      : `<b style="color:#fca5a5">⚠️ מיגון מלא כבוי</b> – חסימה חכמה חוסמת ניסיונות מחיקה שהיא מזהה, אבל לא מכל מקום. להגנה מלאה צריך מחשב, פעם אחת (ההוראות אצל Claude).`; }
   if(node==="cfg"||node==="st"||node==="apps") renderGame();
   if(node==="cfg"){ renderMode(); renderApps(); renderTime(); renderSettings(); renderReqs(); renderSecure(); renderSites(); renderSiteReqs(); }
   if(node==="sitereq") renderSiteReqs();

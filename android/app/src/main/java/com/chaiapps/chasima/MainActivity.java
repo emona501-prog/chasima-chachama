@@ -323,6 +323,7 @@ public class MainActivity extends Activity {
             build();
         });
         Ui.button(this, l, "🗑️ הסרת ההגנה מהנגן", Ui.RED, v -> {
+            Cfg.p(this).edit().putLong("uninstOk", System.currentTimeMillis() + 60 * 60000L).apply();   // 🧱 רק מכאן מותר למחוק
             Owner.release(this);
             try {
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
