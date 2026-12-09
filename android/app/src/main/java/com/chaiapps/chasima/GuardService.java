@@ -226,6 +226,12 @@ public class GuardService extends AccessibilityService {
     private boolean cleanerGuard(String pkg) {
         if (pkg == null || pkg.equals(getPackageName()) || uninstAllowed()) return false;
         if (!cleanerApp(pkg) && !pkg.equals(Rules.SETTINGS)) return false;
+        if (pkg.equals(Rules.SETTINGS)) {
+            // בזמן ההגדרה הראשונה, ובמסך הפעלת "מנהל מכשיר" (שכתוב בו "מחיקת נתונים") – לא חוסמים
+            if (!Cfg.setupDone(this)) return false;
+            String c = currentCls.toLowerCase(java.util.Locale.US);
+            if (c.contains("deviceadminadd") || c.contains("deviceadmin")) return false;
+        }
         if (!screenHas(SELF) || !screenHas(CLEAN_WORDS)) return false;
         Trail.start(this, "uninstall");
         uninstAlert(pkg);
