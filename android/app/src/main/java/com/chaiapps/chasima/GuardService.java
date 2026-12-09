@@ -138,6 +138,8 @@ public class GuardService extends AccessibilityService {
             if (!isHome(pkg)) return;
         }
         boolean changed = !pkg.equals(current);
+        // 📖 מאיפה הגיע חלון ההתקנה (ברסלב פרו פותח אותו בעצמו כשהוא מתעדכן)
+        if (changed && Rules.isInstaller(pkg) && !Rules.isInstaller(current)) { instFrom = current; instAt = System.currentTimeMillis(); }
         if (changed) sessSwitch(pkg);
         account();
         current = pkg;
@@ -190,7 +192,12 @@ public class GuardService extends AccessibilityService {
         } else if (Rules.isInstaller(pkg)) {
             // 🧱 מחיקה של חסימה חכמה – בודקים מיד, ושוב כמה פעמים (החלון נטען בהדרגה)
             if (selfUninstallGuard(pkg)) return;
-            main.postDelayed(() -> { if (Rules.isInstaller(current) && !selfUninstallGuard(current)) check(current); }, 250);
+            main.postDelayed(() -> {
+                if (!Rules.isInstaller(current) || selfUninstallGuard(current)) return;
+                // החלון עוד לא טען את שם האפליקציה? מחכים עוד רגע לפני שמחליטים (עדכונים של ברסלב פרו ושל אפליקציות מותקנות)
+                if (bpInstallOk(current) || updOk(current) || dadApkOk(current)) return;
+                main.postDelayed(() -> { if (Rules.isInstaller(current) && !selfUninstallGuard(current)) check(current); }, 700);
+            }, 250);
             main.postDelayed(() -> { if (Rules.isInstaller(current)) selfUninstallGuard(current); }, 900);
         } else {
             check(pkg);
@@ -309,11 +316,17 @@ public class GuardService extends AccessibilityService {
      * מותר: חלון ההתקנה/העדכון של ברסלב פרו (שמו כתוב בחלון), ומסך "התקנת אפליקציות לא מוכרות"
      * של ברסלב פרו כשהגיעו אליו ישר מברסלב פרו (תוך 3 דקות). אף פעם לא כשמדובר בחסימה חכמה.
      */
+    private String instFrom = "";
+    private long instAt = 0;
+
     private boolean bpInstallOk(String pkg) {
         // חלון ההתקנה, או דף ברסלב פרו בחנות Play (רק הדף שלו – לא כל החנות)
         boolean inst = Rules.isInstaller(pkg) || pkg.equals("com.android.vending");
         boolean set = pkg.equals(Rules.SETTINGS);
         if (!inst && !set) return false;
+        // 📖 חלון ההתקנה נפתח ישר מתוך ברסלב פרו (העדכון שלו) – מותר, גם לפני שהשם שלו נטען בחלון
+        if (inst && Rules.isInstaller(pkg) && instFrom.startsWith(BP_PREFIX) && System.currentTimeMillis() - instAt < 10 * 60000L)
+            return !screenHas(SELF) && !screenHas(UNINST);
         if (set && System.currentTimeMillis() - bpAt > 3 * 60000L) return false;
         if (set) {
             String c = currentCls.toLowerCase(java.util.Locale.US);
