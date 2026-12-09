@@ -65,9 +65,11 @@ final class Updater {
         }).start();
     }
 
+    static volatile long selfPassUntil = 0;
+
     static void run(final android.content.Context a, final Progress p) {
-        // פותחים את ההתקנה לכמה דקות כדי שהשומר לא יחסום את המתקין
-        Cfg.setLocalSettingsUntil(a, System.currentTimeMillis() + 5 * 60000L);
+        // 🧱 לא פותחים את ההגדרות! רק "מעבר" צר ל-10 דק': חלון ההתקנה של חסימה חכמה עצמה + אישור "ממקור זה" שלה
+        selfPassUntil = System.currentTimeMillis() + 10 * 60000L;
         new Thread(() -> {
             final Handler main = new Handler(Looper.getMainLooper());
             try {

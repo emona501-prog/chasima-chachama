@@ -162,7 +162,7 @@ public class GuardService extends AccessibilityService {
         }
         if (pkg.equals(Rules.SETTINGS)) {
             // 🧱 מסך של חסימה חכמה בהגדרות – חוסמים מיד (לפני שאפשר ללחוץ "הסרת התקנה"), ואז שוב אחרי הטעינה
-            if (!uninstAllowed() && Cfg.localSettingsUntil(this) <= System.currentTimeMillis() && screenHas(SELF) && guardedScreen() && !scrPassOk(lastGuardTitle)) {
+            if (!uninstAllowed() && Cfg.localSettingsUntil(this) <= System.currentTimeMillis() && !narrowPass(pkg) && screenHas(SELF) && guardedScreen() && !scrPassOk(lastGuardTitle)) {
                 guardAlert(lastGuardTitle); blockScr = lastGuardTitle;
                 block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
                 return;
@@ -176,7 +176,7 @@ public class GuardService extends AccessibilityService {
                 if (v > 0 && !currentCls.endsWith("|bt")) { btUntil = System.currentTimeMillis() + 4 * 60000L; currentCls = cls0 + "|bt"; }
                 else if (v < 0 && currentCls.endsWith("|bt")) currentCls = cls0;
                 // 📶 מסך בלוטות'/וויפיי אמיתי (לפי התוכן, בלי שום מילה מסוכנת) – לעולם לא נחסם כ"מסך מוגן"
-                if (v <= 0 && !bpInstallOk(Rules.SETTINGS) && !dadApkOk(Rules.SETTINGS) && !updOk(Rules.SETTINGS) && guardedScreen()
+                if (v <= 0 && !narrowPass(Rules.SETTINGS) && guardedScreen()
                         && !scrPassOk(lastGuardTitle)) {
                     if (lastGuardTitle.startsWith("חסימה חכמה") || lastGuardTitle.contains("נגישות") || lastGuardTitle.contains("מנהל")) Trail.start(this, "guard");
                     guardAlert(lastGuardTitle);
@@ -195,7 +195,7 @@ public class GuardService extends AccessibilityService {
             main.postDelayed(() -> {
                 if (!Rules.isInstaller(current) || selfUninstallGuard(current)) return;
                 // החלון עוד לא טען את שם האפליקציה? מחכים עוד רגע לפני שמחליטים (עדכונים של ברסלב פרו ושל אפליקציות מותקנות)
-                if (bpInstallOk(current) || updOk(current) || dadApkOk(current)) return;
+                if (narrowPass(current)) return;
                 main.postDelayed(() -> { if (Rules.isInstaller(current) && !selfUninstallGuard(current)) check(current); }, 700);
             }, 250);
             main.postDelayed(() -> { if (Rules.isInstaller(current)) selfUninstallGuard(current); }, 900);
@@ -215,7 +215,7 @@ public class GuardService extends AccessibilityService {
         @Override public void run() {
             if (!Rules.SETTINGS.equals(current) || stop.get()) return;
             try {
-                if (!uninstAllowed() && Cfg.localSettingsUntil(GuardService.this) <= System.currentTimeMillis()
+                if (!uninstAllowed() && Cfg.localSettingsUntil(GuardService.this) <= System.currentTimeMillis() && !narrowPass(Rules.SETTINGS)
                         && screenHas(SELF) && guardedScreen() && !scrPassOk(lastGuardTitle)) {
                     guardAlert(lastGuardTitle); blockScr = lastGuardTitle;
                     block(Rules.SETTINGS, "🔒 המסך הזה מוגן – רק אבא יכול לפתוח אותו. אבא קיבל הודעה.");
@@ -365,6 +365,22 @@ public class GuardService extends AccessibilityService {
     private JSONObject dnsState() { return Dns.state(this); }
 
     /** 📲 אחרי שנחמן לחץ "התקן" על קובץ מאבא (15 דק'): רק חלון ההתקנה ומסך "התקנה ממקור זה" */
+    /** 🔄 עדכון של חסימה חכמה עצמה: רק חלון ההתקנה שלה ומסך "התקנה ממקור זה" – לא שאר ההגדרות */
+    private boolean selfUpdOk(String pkg) {
+        if (System.currentTimeMillis() > Updater.selfPassUntil) return false;
+        if (Rules.isInstaller(pkg)) return screenHas(SELF) && !screenHas(UNINST);
+        if (!pkg.equals(Rules.SETTINGS)) return false;
+        String c = currentCls.toLowerCase(java.util.Locale.US);
+        String t = (lastWinText + " " + c).toLowerCase(java.util.Locale.US);
+        boolean unk = c.contains("externalsource") || t.contains("לא מוכרות") || t.contains("unknown") || t.contains("ממקור זה");
+        return unk && !screenHas(UNINST);
+    }
+
+    /** מעברים צרים שמותרים (עדכון ברסלב פרו / קובץ מאבא / עדכון אפליקציה / עדכון חסימה חכמה) */
+    private boolean narrowPass(String pkg) {
+        return bpInstallOk(pkg) || dadApkOk(pkg) || updOk(pkg) || selfUpdOk(pkg);
+    }
+
     private boolean dadApkOk(String pkg) {
         if (System.currentTimeMillis() > DadApk.passUntil) return false;
         if (Rules.isInstaller(pkg)) return !screenHas(UNINST);
@@ -566,6 +582,7 @@ public class GuardService extends AccessibilityService {
         }
         if (bpInstallOk(pkg)) return;   // 📖 התקנה/עדכון של ברסלב פרו – חופשי
         if (dadApkOk(pkg)) return;      // 📲 קובץ התקנה שאבא שלח בצ'אט
+        if (selfUpdOk(pkg)) return;     // 🔄 עדכון של חסימה חכמה עצמה
         if (updOk(pkg)) return;         // 🔄 עדכון של אפליקציה שכבר מותקנת
         if (Cfg.setupDone(this)) {
             JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
