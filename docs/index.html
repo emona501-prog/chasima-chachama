@@ -492,6 +492,8 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       <div class="card">
         <h2>🧱 הגנה מפני מחיקה</h2>
         <div id="ownerSt" class="muted" style="margin-bottom:12px"></div>
+        <div class="row" style="margin-bottom:12px"><span style="flex:1"><b>😤 עונש על ניסיון מחיקה</b><div class="muted" style="font-size:13px">ברגע שנחמן מנסה למחוק את חסימה חכמה – קופץ לו "שובב!! מה אתה מנסה לעשות?!" והנגן נחסם לשעה (גם בלי אינטרנט)</div></span>
+          <label class="sw"><input type="checkbox" id="punishSw" onchange="patchCfg({punish:this.checked}, this.checked?'😤 העונש פעיל':'העונש כבוי')"><i></i></label></div>
         <h2>🔄 הנגן הותקן מחדש?</h2>
         <p class="muted">אם חסימה חכמה נמחקה מהנגן והתקנת אותה שוב – מקישים כאן את הקוד החדש שמופיע בנגן, וכל מה שהיה חוזר: ההגדרות, האפליקציות המאושרות, הנקודות והקופה בסולם, והצ'אט.</p>
         <div style="display:flex;gap:6px"><input id="reCode" inputmode="numeric" maxlength="6" placeholder="הקוד החדש מהנגן (6 ספרות)" style="flex:1;min-width:0;text-align:center;font-size:18px">
@@ -791,9 +793,11 @@ function renderLive(){
   else body = `<div class="app" style="border:0;padding:0">${appIcon(k)}<div class="n"><b style="font-size:18px">${st.game?"🎮 ":""}${esc(st.an)}</b>
       <span class="muted">${st.since ? "כבר " + durTxt(Date.now() - st.since) : "עכשיו"}${st.game ? " · משחק" : ""}</span></div>
       ${mine ? "" : `<button class="r sm" style="flex:none" onclick="liveBlock('${k}', '${esc(st.an).replace(/'/g,"")}')">🚫 חסום</button>`}</div>`;
+  if(st.punUntil && Date.now() < st.punUntil) body += `<div class="alert" style="margin-top:8px">😤 הנגן חסום עד ${new Date(st.punUntil).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})} – על ניסיון למחוק את חסימה חכמה<button class="g sm" style="width:100%;margin-top:6px" onclick="punOff()">🔓 לבטל את העונש עכשיו</button></div>`;
   if(st.pinLock && Date.now() < st.pinLock + 20*60000) body += `<div class="alert" style="margin-top:8px">🔐 הנגן נעול אחרי 3 קודים שגויים<button class="g sm" style="width:100%;margin-top:6px" onclick="pinUnlock()">🔓 לשחרר את הנעילה עכשיו</button></div>`;
   el.innerHTML = `<h2 style="margin-bottom:8px">👀 ${esc(name)} עכשיו ${on ? '<span class="pill on" style="font-size:11px">חי</span>' : ""}</h2>${body}`;
 }
+async function punOff(){ S.st = Object.assign({}, S.st, {punUntil: 0}); renderLive(); await patchCfg({punOff: Date.now()}, "🔓 העונש מתבטל בנגן…"); }
 async function pinUnlock(){ S.st = Object.assign({}, S.st, {pinLock: 0}); renderLive(); await patchCfg({pinUnlock: Date.now()}, "🔓 הנעילה משתחררת בנגן…"); }
 async function liveBlock(k, n){
   if(!confirm(`לחסום את "${n}"?\nהמשחק/האפליקציה ייסגרו מיד בנגן.`)) return;
@@ -1213,6 +1217,7 @@ function renderApps(){
   if($("noGames")) $("noGames").checked = (S.cfg||{}).noGames !== false;
   if($("smartSet")) $("smartSet").checked = !!(S.cfg||{}).smartSettings;
   if($("locAlways")) $("locAlways").checked = !!(S.cfg||{}).locAlways;
+  if($("punishSw")) $("punishSw").checked = (S.cfg||{}).punish !== false;
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");
   list = list.filter(a=>(filter==="all"||a.r===filter) && (!q || a.n.toLowerCase().includes(q)))

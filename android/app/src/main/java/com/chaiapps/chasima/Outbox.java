@@ -102,9 +102,17 @@ final class Outbox {
                     synchronized (lock) { if (cur[0] == null) lock.wait(70000); }
                     JSONObject send = cur[0] != null ? cur[0] : then;
                     if (send != null) Fb.patch(base + "/loc", send.toString());
-                    String msg = "🔐 3 ניסיונות שגויים של קוד הורה" + (late ? " (קרה כשהנגן היה בלי אינטרנט, " + new java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(new java.util.Date(t)) + ")" : "")
+                    String w = e.optString("w", "pin");
+                    String head = "🔐 3 ניסיונות שגויים של קוד הורה";
+                    if (w.startsWith("uninstall")) {
+                        String[] pp = w.split("\\|");
+                        head = "🧱 נחמן ניסה למחוק את חסימה חכמה – נחסם" + (pp.length > 1 && !pp[1].isEmpty() ? " (" + pp[1] + ")" : "")
+                                + (pp.length > 2 ? " · 😤 הנגן נחסם לשעה" : "");
+                    }
+                    String msg = head + " · " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(t)) + (late ? " (קרה כשהנגן היה בלי אינטרנט, " + new java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(new java.util.Date(t)) + ")" : "")
                             + (cur[0] != null ? " – נשלח המיקום הנוכחי" : "");
-                    JSONObject st = new JSONObject().put("alert", msg).put("pinLock", t);
+                    JSONObject st = new JSONObject().put("alert", msg);
+                    if (!w.startsWith("uninstall")) st.put("pinLock", t);
                     if (then != null) st.put("locThen", then);
                     Fb.patch(base + "/st", st.toString());
                 }

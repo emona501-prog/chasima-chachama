@@ -303,8 +303,19 @@ public class GuardService extends AccessibilityService {
         if (now - uninstAlertAt < 60000) return;
         uninstAlertAt = now;
         final String w = Apps.label(this, pkg);
-        io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("alert", "🧱 ניסיון למחוק את חסימה חכמה נחסם (" + w + ") · "
-                + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now))).toString()); } catch (Exception ignored) {} });
+        // 😤 עונש: הנגן נחסם לשעה (נשמר בנגן – עובד גם בלי אינטרנט)
+        boolean pun = Cfg.cfg(this).optBoolean("punish", true);
+        if (pun) {
+            Cfg.p(this).edit().putLong("punishUntil", now + 60 * 60000L).apply();
+            main.postDelayed(this::showLost, 900);
+        }
+        // 📮 ההודעה לאבא נשמרת בתיבת היציאה – נשלחת מיד, או ברגע שהנגן מתחבר לאינטרנט
+        Outbox.event(this, "uninstall|" + w + (pun ? "|p" : ""));
+        if (pun) io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":" + (now + 60 * 60000L) + "}"); } catch (Exception ignored) {} });
+    }
+
+    static boolean punished(android.content.Context c) {
+        return Cfg.p(c).getLong("punishUntil", 0) > System.currentTimeMillis();
     }
 
     // ---------- 📖 ברסלב פרו: התקנה ועדכון תמיד מותרים ----------
@@ -592,6 +603,11 @@ public class GuardService extends AccessibilityService {
                 showLost();
                 return;
             }
+            if (punished(this)) {   // 😤 עונש על ניסיון מחיקה
+                if (chat) return;
+                showLost();
+                return;
+            }
         }
         String reason = Rules.check(this, pkg, pkg.equals(current) ? currentCls : "", launchable, exempt);
         if (reason == null) return;
@@ -684,6 +700,10 @@ public class GuardService extends AccessibilityService {
         if (fresh("pinUnlock", cfg.optLong("pinUnlock", 0))) {
             Pin.unlock(this);
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"pinLock\":0,\"alert\":\"\"}"); } catch (Exception ignored) {}
+        }
+        if (fresh("punOff", cfg.optLong("punOff", 0))) {
+            Cfg.p(this).edit().putLong("punishUntil", 0).apply();
+            try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":0}"); } catch (Exception ignored) {}
         }
         if (fresh("trailGo", cfg.optLong("trailReq", 0))) Trail.start(this, "dad");
         if (fresh("trailStop", cfg.optLong("trailStop", 0))) { Trail.stop(this); Trail.upload(this, true); }
