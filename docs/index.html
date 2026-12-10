@@ -458,6 +458,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <div class="row"><input id="giftAmt" type="number" inputmode="numeric" placeholder="כמה" style="flex:1"><select id="giftUnit" style="width:120px"><option value="p">נקודות</option><option value="s">₪</option></select></div>
         <div style="height:8px"></div>
         <input id="giftTxt" placeholder="הסבר (למשל: על שהיית אלוף השבוע)">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="giftDay" checked style="width:auto"> 🪜 לחשב גם בנקודות של היום (מעלה אותו בסולם)</label>
         <div style="height:8px"></div>
         <div class="grid2"><button class="g" onclick="sulGift(1)">➕ הוספה</button><button class="r" onclick="sulGift(-1)">➖ הורדה</button></div>
         <div id="sulHist" style="margin-top:10px"></div>
@@ -1947,7 +1948,7 @@ function renderSulam(force){
   $("sulBal").innerHTML = `${bal.toLocaleString("he-IL")} ⭐ <span class="muted" style="font-size:15px">≈ ${(bal/rate).toLocaleString("he-IL",{maximumFractionDigits:1})} ₪</span>`;
   const hk = Object.keys(SUL.kupa).sort().reverse().slice(0,8);
   $("sulHist").innerHTML = hk.map(k=>{ const x=SUL.kupa[k]; const st = x.k==="gift" ? "" : (x.st==="ok"?"✅":x.st==="no"?"✖️":"⏳");
-    return `<div class="muted" style="padding:3px 0">${x.k==="gift"?"🎁 "+(x.pts>=0?"+":"")+x.pts+(x.txt?" – "+esc(x.txt):""):`${st} ${esc(x.n)} (−${x.pts})`} · ${new Date(x.t||0).toLocaleDateString("he-IL")}</div>`; }).join("");
+    return `<div class="muted" style="padding:3px 0">${x.k==="gift"?"🎁 "+(x.pts>=0?"+":"")+x.pts+(x.txt?" – "+esc(x.txt):"")+(x.day?" · 🪜 בנקודות היום":""):`${st} ${esc(x.n)} (−${x.pts})`} · ${new Date(x.t||0).toLocaleDateString("he-IL")}</div>`; }).join("");
   // גרף
   const days = (sum||{}).days||{}; let bars = `<div style="display:flex;align-items:flex-end;gap:4px;height:110px">`;
   for(let i=13;i>=0;i--){ const d=new Date(Date.now()-i*864e5), k=todayStrOf(d), x=days[k]||{};
@@ -2042,7 +2043,7 @@ async function sulGift(sign){
   const rate = Math.max(1, +((SUL.set||{}).rate)||100);
   const pts = Math.round(($("giftUnit").value==="s" ? n*rate : n) * sign);
   const k = Date.now().toString(36)+"g";
-  try{ await fb("PUT", `d/${ID}/s/kupa/${k}`, {k:"gift", pts, txt:$("giftTxt").value.trim(), t:Date.now()}); $("giftAmt").value=""; $("giftTxt").value=""; toast(sign>0?"🎁 נוסף לקופה!":"➖ הורד מהקופה"); pollSulam(); }
+  try{ await fb("PUT", `d/${ID}/s/kupa/${k}`, Object.assign({k:"gift", pts, txt:$("giftTxt").value.trim(), t:Date.now()}, $("giftDay").checked ? {day: (d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"))(new Date())} : {})); $("giftAmt").value=""; $("giftTxt").value=""; toast(sign>0?"🎁 נוסף לקופה!":"➖ הורד מהקופה"); pollSulam(); }
   catch(e){ toast("❌ "+e.message); }
 }
 

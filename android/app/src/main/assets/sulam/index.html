@@ -702,7 +702,7 @@ async function pull(first){
     const before = JSON.stringify(D.kupa);
     for(const k in kupa) D.kupa[k] = kupa[k];
     for(const k in D.kupa) if(!kupa[k] && !Q.some(q=>q[1]==="kupa/"+k)) delete D.kupa[k];
-    if(JSON.stringify(D.kupa)!==before){ notifyKupa(before); renderKupa(); renderCoin(); }
+    if(JSON.stringify(D.kupa)!==before){ notifyKupa(before); renderKupa(); renderCoin(); try{ if(!$("v-today").classList.contains("hide")) renderToday(); }catch(e){} }
     try{ const lc = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=10") || {}; for(const k in lc) CHAT[k] = lc[k]; chatBadge(); }catch(e){}
     // 🙋 סיבות שאבא לא אישר
     try{ const no = await fb("GET","exNo") || {}; let ch = false;
@@ -728,7 +728,7 @@ function notifyKupa(beforeJson){
   let b = {}; try{ b = JSON.parse(beforeJson); }catch(e){}
   for(const k in D.kupa){
     const n = D.kupa[k], o = b[k];
-    if(n.k==="gift" && !o){ celebrate(); showModal("🎁", "מתנה מאבא!", `${n.pts>0?"+":""}${n.pts} נקודות נכנסו לקופה${n.txt? "<br><b>"+esc(n.txt)+"</b>":""}`, "יששש! תודה אבא ❤️"); say(`${FIRST}, אבא שלח לך מתנה לקופה! ${n.txt||""}`); }
+    if(n.k==="gift" && !o){ celebrate(); showModal("🎁", "מתנה מאבא!", `${n.pts>0?"+":""}${n.pts} נקודות ${n.day?"נכנסו לנקודות של היום":"נכנסו לקופה"}${n.txt? "<br><b>"+esc(n.txt)+"</b>":""}`, "יששש! תודה אבא ❤️"); say(`${FIRST}, אבא שלח לך מתנה לקופה! ${n.txt||""}`); }
     if(n.k==="redeem" && o && o.st!=="ok" && n.st==="ok"){ celebrate(); showModal("✅", "אבא אישר!", `הפרס <b>${esc(n.n)}</b> אושר 🎉`, "מעולה!"); say(`אבא אישר לך את הפרס, ${n.n}. מגיע לך!`); }
   }
 }
@@ -766,6 +766,8 @@ function calc(key){
   for(const it of items()){ const p = itemPts(it, v[it.id]); if(p>0) earn+=p; else pen-=p; }
   earn += Object.keys(day.bp||{}).length * bpPts();
   for(const k in (day.ch||{})) earn += (+day.ch[k]||0);
+  // 🎁 מתנה מאבא שסומנה "לנקודות של היום" – נכנסת לסולם של אותו יום
+  for(const g in (D.kupa||{})){ const x = D.kupa[g]; if(x && x.k==="gift" && x.day===key) earn += (+x.pts||0); }
   const net = earn - pen, raw = Math.max(0, net);
   const target = Math.max(10, +D.set.target||150);
   const top = raw >= target;
@@ -787,7 +789,7 @@ function gradeOf(p){
 function balance(){
   let b = 0; const today = dk(new Date());
   for(const k in D.days) if(k <= today){ b += calc(k).total; try{ b += lvlBonus(k); }catch(e){} }
-  for(const k in D.kupa){ const x = D.kupa[k]; if(x.k==="gift") b += (+x.pts||0); else if(x.k==="redeem" && x.st!=="no") b -= (+x.pts||0); }
+  for(const k in D.kupa){ const x = D.kupa[k]; if(x.k==="gift"){ if(!(x.day && D.days[x.day] && x.day <= today)) b += (+x.pts||0); } else if(x.k==="redeem" && x.st!=="no") b -= (+x.pts||0); }
   return Math.round(b);
 }
 
