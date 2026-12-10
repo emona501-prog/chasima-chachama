@@ -1719,7 +1719,7 @@ const trailGo = () => patchCfg({trailReq: Date.now()}, "🛰️ המעקב מת�
 const trailStop = () => patchCfg({trailStop: Date.now()}, "⏹️ המעקב הופסק");
 async function trailClear(){ if(!confirm("למחוק את כל המסלול?")) return; await fb("DELETE", `d/${ID}/trail`); S.trail = {}; renderTrail(); }
 const TR_WHY = {pin:"🔐 3 קודים שגויים", lost:"🔒 נעילה מרחוק", uninstall:"🗑️ ניסיון למחוק את חסימה חכמה", guard:"⚙️ ניסיון להיכנס להגדרות מוגנות", admin:"⚠️ ניסיון לבטל את מנהל המכשיר", dad:"🛰️ אבא התחיל מעקב"};
-let trMap = null, trLayer = null, trSig = "";
+let trMap = null, trLayer = null, trSig = "", trBounds = null;
 function loadLeaflet(){ return new Promise(ok => { if(window.L) return ok();
   const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(c);
   const j = document.createElement("script"); j.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; j.onload = ok; document.head.appendChild(j); }); }
@@ -1744,7 +1744,8 @@ async function renderTrail(){
     L.circleMarker(ll[0], {radius:7, color:"#22c55e", fillOpacity:1}).bindPopup("התחלה · " + hmTime(pts[0].t)),
     L.circleMarker(ll[ll.length-1], {radius:9, color:"#ef4444", fillOpacity:1}).bindPopup("📍 עכשיו · " + hmTime(pts[pts.length-1].t))
   ]).addTo(trMap);
-  setTimeout(() => { trMap.invalidateSize(); trMap.fitBounds(L.latLngBounds(ll).pad(0.2), {maxZoom:17}); }, 50);
+  trBounds = L.latLngBounds(ll).pad(0.2);
+  setTimeout(() => { trMap.invalidateSize(); trMap.fitBounds(trBounds, {maxZoom:17}); }, 50);
 }
 const takePhoto = (cam) => patchCfg({photoReq: Date.now(), photoCam: cam||"front"}, cam==="back" ? "📷 מצלם מהמצלמה האחורית… (עד דקה)" : cam==="both" ? "📸 מצלם משתי המצלמות… (עד דקה)" : "🤳 מצלם מהמצלמה הקדמית… (עד דקה)");
 const phLbl = r => (/theft/.test(r||"") ? "⚠️ אחרי 3 קודים שגויים" : "צולם לבקשתך") + (/-back$/.test(r||"") ? " · 📷 אחורית" : " · 🤳 קדמית");
@@ -1862,7 +1863,7 @@ function tab(t){
   $("chatBar").classList.toggle("hide", t!=="chat");
   if(t!=="chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   $("chatPend").classList.toggle("hide", t!=="chat" || !PEND);
-  if(t==="secure") setTimeout(() => { try{ lcMap && lcMap.invalidateSize(); trMap && trMap.invalidateSize(); }catch(e){} }, 80);
+  if(t==="secure") setTimeout(() => { try{ if(lcMap){ lcMap.invalidateSize(); lcSig=""; locMapShow(S.loc||{}); } if(trMap){ trMap.invalidateSize(); if(trBounds) trMap.fitBounds(trBounds, {maxZoom:17}); } }catch(e){} }, 120);
   if(t==="chat"){ fsPoll(true); markRead(); setTimeout(()=>scrollTo(0, document.body.scrollHeight),50); return; }
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.t===t));
   if(t==="time") dchLoad();
