@@ -125,12 +125,43 @@ final class Loc {
         } catch (Exception e) { return null; }
     }
 
+    /** 📍 קודם המיקום המדויק של גוגל (משלב GPS + WiFi + אנטנות); אם אין שירותי גוגל – השיטה הרגילה */
     static void fresh(Context c, Cb cb0) {
+        if (!allowed(c)) { cb0.done(null, "הרשאת מיקום כבויה בנגן"); return; }
+        boolean gms = false;
+        try { gms = com.google.android.gms.common.GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(c) == com.google.android.gms.common.ConnectionResult.SUCCESS; } catch (Throwable ignored) {}
+        if (!gms) { freshLm(c, cb0); return; }
+        final boolean[] done = {false};
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(() -> {
+            try {
+                com.google.android.gms.location.FusedLocationProviderClient f = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(c);
+                com.google.android.gms.location.CurrentLocationRequest rq = new com.google.android.gms.location.CurrentLocationRequest.Builder()
+                        .setPriority(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY)
+                        .setDurationMillis(40000).setMaxUpdateAgeMillis(15000).build();
+                f.getCurrentLocation(rq, null)
+                        .addOnSuccessListener(loc -> {
+                            if (done[0]) return; done[0] = true;
+                            if (loc != null && loc.getAccuracy() <= 150) cb0.done(toJson(loc), "");
+                            else freshLm(c, (l2, e2) -> {
+                                // מה שיותר מדויק מבין השניים
+                                if (loc != null && (l2 == null || l2.optDouble("acc", 99999) > loc.getAccuracy())) cb0.done(toJson(loc), "");
+                                else cb0.done(l2, e2);
+                            });
+                        })
+                        .addOnFailureListener(e -> { if (done[0]) return; done[0] = true; freshLm(c, cb0); });
+                h.postDelayed(() -> { if (done[0]) return; done[0] = true; freshLm(c, cb0); }, 45000);
+            } catch (Throwable t) { if (!done[0]) { done[0] = true; freshLm(c, cb0); } }
+        });
+    }
+
+    /** השיטה הרגילה (בלי שירותי גוגל): אוספים עד 25 שנ' ובוחרים את המיקום הכי מדויק – לא את הראשון שמגיע */
+    static void freshLm(Context c, Cb cb0) {
         final Cb cb = (loc, err) -> {
             if (loc != null) { cb0.done(loc, err); return; }
             new Thread(() -> {
                 JSONObject wf = byWifi(c);
-                if (wf != null) { cb0.done(wf, "📡 מיקום לפי רשתות WiFi באזור (דיוק ~" + wf.optLong("acc") + " מ׳)"); return; }
+                if (wf != null && wf.optLong("acc", 99999) <= 500) { cb0.done(wf, "📡 מיקום לפי רשתות WiFi באזור (דיוק ~" + wf.optLong("acc") + " מ׳)"); return; }
                 JSONObject ip = byIp();
                 if (ip != null) cb0.done(ip, "📶 מיקום משוער לפי האינטרנט" + (ip.optString("city").isEmpty() ? "" : " (" + ip.optString("city") + ")") + " · " + err);
                 else cb0.done(loc, err);
@@ -146,16 +177,23 @@ final class Loc {
                 return;
             }
             final boolean[] fin = {false};
+            final Location[] best = {null};
             final java.util.List<android.location.LocationListener> ls = new java.util.ArrayList<>();
             Runnable stopAll = () -> { for (android.location.LocationListener x : ls) try { lm.removeUpdates(x); } catch (Exception ignored) {} };
+            // אחרי 25 שנ' – מוסרים את הכי טוב שנאסף (אם יש)
+            h.postDelayed(() -> {
+                if (fin[0] || best[0] == null) return;
+                fin[0] = true; stopAll.run();
+                cb.done(toJson(best[0]), "");
+            }, 25000);
             int used = 0;
             for (String p : lm.getProviders(true)) {
                 if (p.equals(LocationManager.PASSIVE_PROVIDER)) continue;
                 android.location.LocationListener l = new android.location.LocationListener() {
                     @Override public void onLocationChanged(Location loc) {
-                        if (fin[0]) return;
-                        fin[0] = true; stopAll.run();
-                        cb.done(toJson(loc), "");
+                        if (fin[0] || loc == null) return;
+                        if (best[0] == null || loc.getAccuracy() < best[0].getAccuracy()) best[0] = loc;
+                        if (best[0].getAccuracy() <= 25) { fin[0] = true; stopAll.run(); cb.done(toJson(best[0]), ""); }   // GPS מדויק – מספיק
                     }
                     @Override public void onStatusChanged(String a, int b, android.os.Bundle e) {}
                     @Override public void onProviderEnabled(String a) {}

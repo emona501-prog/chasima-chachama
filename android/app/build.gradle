@@ -48,4 +48,6 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    // 📍 מיקום מדויק של גוגל (GPS + WiFi + אנטנות) – הרבה יותר מדויק בתוך הבית
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
 }
