@@ -51,10 +51,11 @@ final class Trail {
             Cfg.p(a).edit().putLong("trailLast", now).apply();
             Loc.fresh(a, (lc, err) -> {
                 try {
-                    if (lc != null && !lc.optBoolean("approx", false)) {
+                    if (lc != null && !lc.optBoolean("approx", false) && !lc.optBoolean("stale", false)) {
                         JSONObject p = new JSONObject().put("t", System.currentTimeMillis())
                                 .put("lat", lc.optDouble("lat")).put("lng", lc.optDouble("lng")).put("acc", lc.optLong("acc"));
                         if (lc.optBoolean("wifi", false)) p.put("w", 1);
+                        if (lc.optBoolean("mock", false)) p.put("m", 1);
                         append(a, p);
                     }
                 } catch (Exception ignored) {}

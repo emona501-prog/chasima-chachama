@@ -49,6 +49,8 @@ final class Loc {
             o.put("lng", best.getLongitude());
             o.put("acc", Math.round(best.getAccuracy()));
             o.put("t", best.getTime());
+            o.put("stale", true); o.put("pr", String.valueOf(best.getProvider()));
+            if (isMock(best)) o.put("mock", true);
             return o;
         } catch (Exception e) {
             return null;
@@ -57,6 +59,11 @@ final class Loc {
 
     interface Cb { void done(JSONObject loc, String err); }
 
+    /** 🕵️ מיקום מזויף (אפליקציית Fake GPS) */
+    static boolean isMock(Location l) {
+        try { return android.os.Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider(); } catch (Throwable t) { return false; }
+    }
+
     private static JSONObject toJson(Location l) {
         try {
             JSONObject o = new JSONObject();
@@ -64,6 +71,11 @@ final class Loc {
             o.put("lng", l.getLongitude());
             o.put("acc", Math.round(l.getAccuracy()));
             o.put("t", System.currentTimeMillis());
+            o.put("pr", String.valueOf(l.getProvider()));
+            if (isMock(l)) o.put("mock", true);
+            // מיקום ששמור בזיכרון של הנגן מלפני יותר מ-10 דק' – לא "עכשיו"
+            long age = System.currentTimeMillis() - l.getTime();
+            if (l.getTime() > 0 && age > 10 * 60000L) { o.put("t", l.getTime()); o.put("stale", true); }
             return o;
         } catch (Exception e) { return null; }
     }
