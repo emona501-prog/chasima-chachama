@@ -1863,7 +1863,7 @@ function tab(t){
   $("chatBar").classList.toggle("hide", t!=="chat");
   if(t!=="chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   $("chatPend").classList.toggle("hide", t!=="chat" || !PEND);
-  if(t==="secure") setTimeout(() => { try{ if(lcMap){ lcMap.invalidateSize(); lcSig=""; locMapShow(S.loc||{}); } if(trMap){ trMap.invalidateSize(); if(trBounds) trMap.fitBounds(trBounds, {maxZoom:17}); } }catch(e){} }, 120);
+  if(t==="secure") setTimeout(() => { try{ if(lcMap){ lcMap.invalidateSize(); lcSig=""; if(S.loc && S.loc.lat!=null) locMapShow(S.loc); } if(trMap){ trMap.invalidateSize(); if(trBounds) trMap.fitBounds(trBounds, {maxZoom:17}); } }catch(e){} }, 120);
   if(t==="chat"){ fsPoll(true); markRead(); setTimeout(()=>scrollTo(0, document.body.scrollHeight),50); return; }
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.t===t));
   if(t==="time") dchLoad();
