@@ -496,6 +496,12 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <div id="ownerSt" class="muted" style="margin-bottom:12px"></div>
         <div class="row" style="margin-bottom:12px"><span style="flex:1"><b>😤 עונש על ניסיון מחיקה</b><div class="muted" style="font-size:13px">ברגע שנחמן מנסה למחוק את חסימה חכמה – קופץ לו "שובב!! מה אתה מנסה לעשות?!" והנגן נחסם לשעה (גם בלי אינטרנט)</div></span>
           <label class="sw"><input type="checkbox" id="punishSw" onchange="patchCfg({punish:this.checked}, this.checked?'😤 העונש פעיל':'העונש כבוי')"><i></i></label></div>
+        <div style="border-top:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1);margin:4px 0 14px;padding:12px 0">
+          <b>😱 מתיחה: "הנגן נמחק!"</b>
+          <div class="muted" style="font-size:13px;margin:4px 0 8px">פעם אחת, ברגע שנחמן נכנס לנגן: מסך שחור "הנגן וכל מערכת האנדרואיד יימחקו לחלוטין" עם ספירה לאחור של 10 שניות, ובסוף – "רוץ מהר לבקש סליחה מאבא!!". לא נמחק כלום – רק מתיחה 😉</div>
+          <button class="ghost" style="width:100%" onclick="if(confirm('לשלוח את המתיחה לנגן?')) patchCfg({prank: Date.now()}, '😱 המתיחה תקפוץ ברגע שנחמן ייכנס לנגן')">😱 שלח מתיחה</button>
+          <div id="prankSt" class="muted" style="font-size:13px;margin-top:6px"></div>
+        </div>
         <h2>🔄 הנגן הותקן מחדש?</h2>
         <p class="muted">אם חסימה חכמה נמחקה מהנגן והתקנת אותה שוב – מקישים כאן את הקוד החדש שמופיע בנגן, וכל מה שהיה חוזר: ההגדרות, האפליקציות המאושרות, הנקודות והקופה בסולם, והצ'אט.</p>
         <div style="display:flex;gap:6px"><input id="reCode" inputmode="numeric" maxlength="6" placeholder="הקוד החדש מהנגן (6 ספרות)" style="flex:1;min-width:0;text-align:center;font-size:18px">
@@ -1222,6 +1228,7 @@ function renderApps(){
   if($("smartSet")) $("smartSet").checked = !!(S.cfg||{}).smartSettings;
   if($("locAlways")) $("locAlways").checked = !!(S.cfg||{}).locAlways;
   if($("punishSw")) $("punishSw").checked = (S.cfg||{}).punish !== false;
+  if($("prankSt")){ const c=S.cfg||{}, st=S.st||{}; $("prankSt").textContent = c.prank ? ((st.prankAt||0) >= c.prank ? "✅ המתיחה הוצגה ב-"+hmTime(st.prankAt) : "⏳ ממתינה – תקפוץ כשנחמן ייכנס לנגן") : ""; }
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");
   list = list.filter(a=>(filter==="all"||a.r===filter) && (!q || a.n.toLowerCase().includes(q)))

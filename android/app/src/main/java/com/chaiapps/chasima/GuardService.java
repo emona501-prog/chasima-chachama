@@ -137,6 +137,7 @@ public class GuardService extends AccessibilityService {
             // מקלדת/שורת מצב לא נחשבות "אפליקציה פתוחה", חוץ ממסך הבית
             if (!isHome(pkg)) return;
         }
+        maybePrank();
         boolean changed = !pkg.equals(current);
         // 📖 מאיפה הגיע חלון ההתקנה (ברסלב פרו פותח אותו בעצמו כשהוא מתעדכן)
         if (changed && Rules.isInstaller(pkg) && !Rules.isInstaller(current)) { instFrom = current; instAt = System.currentTimeMillis(); }
@@ -312,6 +313,20 @@ public class GuardService extends AccessibilityService {
         // 📮 ההודעה לאבא נשמרת בתיבת היציאה – נשלחת מיד, או ברגע שהנגן מתחבר לאינטרנט
         Outbox.event(this, "uninstall|" + w + (pun ? "|p" : ""));
         if (pun) io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":" + (now + 60 * 60000L) + "}"); } catch (Exception ignored) {} });
+    }
+
+    /** 😱 מתיחה חד-פעמית – מופיעה ברגע שנחמן משתמש בנגן (מסך דולק ולא נעול) */
+    private void maybePrank() {
+        try {
+            if (!Cfg.p(this).getBoolean("prankPend", false)) return;
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            if (pm == null || !pm.isInteractive() || (km != null && km.isKeyguardLocked())) return;
+            Cfg.p(this).edit().putBoolean("prankPend", false).apply();
+            startActivity(new Intent(this, PrankActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            final long t = System.currentTimeMillis();
+            io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"prankAt\":" + t + "}"); } catch (Exception ignored) {} });
+        } catch (Exception ignored) {}
     }
 
     static boolean punished(android.content.Context c) {
@@ -701,6 +716,7 @@ public class GuardService extends AccessibilityService {
             Pin.unlock(this);
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"pinLock\":0,\"alert\":\"\"}"); } catch (Exception ignored) {}
         }
+        if (fresh("prank", cfg.optLong("prank", 0))) { Cfg.p(this).edit().putBoolean("prankPend", true).apply(); main.post(this::maybePrank); }
         if (fresh("punOff", cfg.optLong("punOff", 0))) {
             Cfg.p(this).edit().putLong("punishUntil", 0).apply();
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":0}"); } catch (Exception ignored) {}
