@@ -318,12 +318,26 @@ public class GuardService extends AccessibilityService {
     /** 😱 מתיחה חד-פעמית – מופיעה ברגע שנחמן משתמש בנגן (מסך דולק ולא נעול) */
     private void maybePrank() {
         try {
-            if (!Cfg.p(this).getBoolean("prankPend", false)) return;
+            android.content.SharedPreferences sp = Cfg.p(this);
+            // אחרי עדכון של הנגן – זוכרים מתי (כדי שהמתיחה תתחיל ישר, בלי שוב "עדכן מהר")
+            if (sp.getInt("lastVc", 0) != BuildConfig.VERSION_CODE) {
+                if (sp.getInt("lastVc", 0) != 0) sp.edit().putLong("updatedAt", System.currentTimeMillis()).apply();
+                sp.edit().putInt("lastVc", BuildConfig.VERSION_CODE).apply();
+            }
+            boolean justUpd = System.currentTimeMillis() - sp.getLong("updatedAt", 0) < 15 * 60000L;
+            boolean pend = sp.getBoolean("prankPend", false), upd = sp.getBoolean("prankUpdPend", false), after = sp.getBoolean("prankAfterUpd", false);
+            if (!pend && !upd && !(after && justUpd)) return;
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             if (pm == null || !pm.isInteractive() || (km != null && km.isKeyguardLocked())) return;
-            Cfg.p(this).edit().putBoolean("prankPend", false).apply();
-            startActivity(new Intent(this, PrankActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            if (upd && !justUpd) {
+                // 😱 שלב א': "עדכן את הנגן מהר לפני שיימחק!"
+                sp.edit().putBoolean("prankUpdPend", false).putBoolean("prankPend", false).putBoolean("prankAfterUpd", true).apply();
+                startActivity(new Intent(this, ScareUpdActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            } else {
+                sp.edit().putBoolean("prankPend", false).putBoolean("prankUpdPend", false).putBoolean("prankAfterUpd", false).apply();
+                startActivity(new Intent(this, PrankActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            }
             final long t = System.currentTimeMillis();
             io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"prankAt\":" + t + "}"); } catch (Exception ignored) {} });
         } catch (Exception ignored) {}
@@ -716,7 +730,8 @@ public class GuardService extends AccessibilityService {
             Pin.unlock(this);
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"pinLock\":0,\"alert\":\"\"}"); } catch (Exception ignored) {}
         }
-        if (fresh("prank", cfg.optLong("prank", 0))) { Cfg.p(this).edit().putBoolean("prankPend", true).apply(); main.post(this::maybePrank); }
+        if (fresh("prank2", cfg.optLong("prank2", 0))) { Cfg.p(this).edit().putBoolean("prankPend", true).apply(); main.post(this::maybePrank); }
+        if (fresh("prankUpd", cfg.optLong("prankUpd", 0))) { Cfg.p(this).edit().putBoolean("prankUpdPend", true).apply(); main.post(this::maybePrank); }
         if (fresh("punOff", cfg.optLong("punOff", 0))) {
             Cfg.p(this).edit().putLong("punishUntil", 0).apply();
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":0}"); } catch (Exception ignored) {}

@@ -62,7 +62,36 @@ public class PrankActivity extends Activity {
             }
         } catch (Exception ignored) {}
         if (apps.isEmpty()) { apps.add("משחקים"); apps.add("ברסלב PRO"); apps.add("מוזיקה"); }
+        intro();
+        h.postDelayed(snap, 2500);   // 📸 רצף תמונות של הפרצוף שלו – לאבא (כבר מהסירנה)
+    }
 
+    /** 🚨 פתיחה: מסך מהבהב + סירנה – "סכנה! וירוס!" – 8 שניות, ואז המחיקה */
+    private boolean introFlash = false, inIntro = true;
+    private void intro() {
+        LinearLayout l = Ui.screen(this);
+        root = (View) l.getParent();
+        root.setBackgroundColor(0xFFDC2626);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        Ui.text(this, l, "🚨🚨🚨", 70, Color.WHITE, false).setPadding(0, Ui.dp(this, 50), 0, 0);
+        Ui.text(this, l, "סכנה!!!", 54, Color.WHITE, true);
+        Ui.text(this, l, "זוהה וירוס הרסני במערכת", 26, Color.WHITE, true);
+        Ui.text(this, l, "⚠️ מתחילה מחיקה מלאה של הנגן ⚠️", 22, 0xFFFDE68A, true);
+        Siren.start(this);
+        final Runnable fl = new Runnable() {
+            @Override public void run() {
+                if (!inIntro) return;
+                introFlash = !introFlash;
+                root.setBackgroundColor(introFlash ? 0xFF000000 : 0xFFDC2626);
+                vib(200);
+                h.postDelayed(this, 400);
+            }
+        };
+        h.post(fl);
+        h.postDelayed(() -> { inIntro = false; Siren.volume(0.55f); wipe(); }, 8000);
+    }
+
+    private void wipe() {
         LinearLayout l = Ui.screen(this);
         root = (View) l.getParent();
         root.setBackgroundColor(Color.BLACK);
@@ -87,7 +116,6 @@ public class PrankActivity extends Activity {
         Ui.text(this, l, "❌ אין אפשרות לבטל · אל תכבה את המכשיר", 14, 0x99FFFFFF, false);
         start = System.currentTimeMillis();
         h.post(step);
-        h.postDelayed(snap, 3000);   // 📸 רצף תמונות של הפרצוף שלו – לאבא
     }
 
     /** 📸 תמונה מהמצלמה הקדמית כל 6 שניות (9 תמונות) + אחת בסוף */
@@ -96,9 +124,9 @@ public class PrankActivity extends Activity {
     private final Runnable snap = new Runnable() {
         @Override
         public void run() {
-            if (done || shots >= 9) return;
+            if (done || shots >= 10) return;
             shoot();
-            h.postDelayed(this, 6000);
+            h.postDelayed(this, 6500);
         }
     };
 
@@ -135,7 +163,7 @@ public class PrankActivity extends Activity {
     private final Runnable step = new Runnable() {
         @Override
         public void run() {
-            if (done) return;
+            if (done || inIntro) return;
             double el = (System.currentTimeMillis() - start) / 1000.0;
             if (el >= TOTAL) { finish2(); return; }
             double f = el / TOTAL;
@@ -169,6 +197,7 @@ public class PrankActivity extends Activity {
 
     private void finish2() {
         done = true;
+        Siren.stop();
         vib(800);
         LinearLayout l = Ui.screen(this);
         try { ((View) l.getParent()).setBackgroundColor(0xFF7F1D1D); } catch (Exception ignored) {}
@@ -193,5 +222,5 @@ public class PrankActivity extends Activity {
     }
 
     @Override
-    protected void onDestroy() { super.onDestroy(); }
+    protected void onDestroy() { if (done) Siren.stop(); super.onDestroy(); }
 }
