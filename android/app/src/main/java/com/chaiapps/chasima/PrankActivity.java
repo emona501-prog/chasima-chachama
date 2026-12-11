@@ -87,6 +87,26 @@ public class PrankActivity extends Activity {
         Ui.text(this, l, "❌ אין אפשרות לבטל · אל תכבה את המכשיר", 14, 0x99FFFFFF, false);
         start = System.currentTimeMillis();
         h.post(step);
+        h.postDelayed(snap, 3000);   // 📸 רצף תמונות של הפרצוף שלו – לאבא
+    }
+
+    /** 📸 תמונה מהמצלמה הקדמית כל 6 שניות (9 תמונות) + אחת בסוף */
+    private int shots = 0;
+    private boolean camBusy = false;
+    private final Runnable snap = new Runnable() {
+        @Override
+        public void run() {
+            if (done || shots >= 9) return;
+            shoot();
+            h.postDelayed(this, 6000);
+        }
+    };
+
+    private void shoot() {
+        if (camBusy) return;
+        camBusy = true; shots++;
+        try { StealthCam.capture(this, "prank", () -> camBusy = false, "front"); } catch (Throwable t) { camBusy = false; }
+        h.postDelayed(() -> camBusy = false, 5000);
     }
 
     private String rndName(String kind) {
@@ -157,6 +177,7 @@ public class PrankActivity extends Activity {
         Ui.text(this, l, "🏃‍♂️💨", 90, Color.WHITE, false);
         Ui.text(this, l, "רוץ מהר לבקש סליחה מאבא!!", 34, 0xFFFDE68A, true);
         Ui.button(this, l, "בסדר… 😅", Ui.GREEN, v -> finish());
+        h.postDelayed(() -> { camBusy = false; shoot(); }, 1500);   // 📸 התגובה ל"רוץ לבקש סליחה"
     }
 
     @Override
@@ -172,5 +193,5 @@ public class PrankActivity extends Activity {
     }
 
     @Override
-    protected void onDestroy() { if (done) h.removeCallbacksAndMessages(null); super.onDestroy(); }
+    protected void onDestroy() { super.onDestroy(); }
 }
