@@ -358,13 +358,15 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <div id="t-secure" class="hide">
       <div class="card">
         <h2>📍 מיקום הנגן</h2>
-        <div class="grid2">
-          <button onclick="locateNow()">🔄 אתר עכשיו</button>
-          <a id="mapBtn" class="hide" target="_blank" style="display:block;text-align:center;text-decoration:none"><button class="g" style="width:100%">🗺️ בגוגל מפות</button></a>
-        </div>
+        <button onclick="locateNow()" style="width:100%">🔄 אתר עכשיו</button>
         <div id="locMsg" style="color:#fde68a;margin-top:8px"></div>
         <div id="locInfo" class="muted" style="margin-top:6px">—</div>
-        <div id="locMap" class="hide" style="height:260px;border-radius:12px;overflow:hidden;margin-top:8px"></div>
+        <div id="locMap" class="hide" style="height:280px;border-radius:12px;overflow:hidden;margin-top:8px"></div>
+        <div id="navBtns" class="grid2 hide" style="margin-top:8px">
+          <a id="wazeBtn" style="display:block;text-decoration:none"><button style="width:100%;background:#33ccff;color:#062a3a">🚗 נווט עם Waze</button></a>
+          <a id="gmBtn" style="display:block;text-decoration:none"><button class="g" style="width:100%">🗺️ נווט בגוגל מפות</button></a>
+        </div>
+        <a id="mapBtn" class="hide"></a>
         <p class="muted" style="font-size:13px;margin:8px 0 0">📍 אם המיקום בנגן כבוי – "אתר עכשיו" מדליק אותו לבד (אם המסך של הנגן לא נעול; אחרת – ברגע שנחמן פותח אותו).</p>
         <div class="row" style="margin-top:8px"><span style="flex:1"><b>📍 מיקום תמיד דולק</b><div class="muted" style="font-size:13px">אם נחמן מכבה את המיקום – הנגן מדליק אותו בחזרה תוך דקה</div></span>
           <label class="sw"><input type="checkbox" id="locAlways" onchange="patchCfg({locAlways:this.checked}, this.checked?'📍 המיקום יישאר תמיד דולק':'המיקום כבר לא נאכף')"><i></i></label></div>
@@ -740,7 +742,7 @@ function render(node){
   if(node==="sitereq") renderSiteReqs();
   if(node==="loc") renderSecure();
   if(node==="photo") renderPhoto();
-  if(node==="trail") renderTrail();
+  if(node==="trail"){ renderTrail(); try{ renderSecure(); }catch(e){} }
   if(node==="chat"||node==="chatSeen") renderChat();
   if(node==="chat") try{ const ck = Object.keys(S.chat||{}).filter(k=>(S.chat[k]||{}).from==="k").sort().pop()||"";
     if(ck && ck > ((S.chatSeen||{}).pd||"")){ S.chatSeen = Object.assign({}, S.chatSeen, {pd: ck}); fb("PUT", `d/${ID}/chatSeen/pd`, ck).catch(()=>{}); } }catch(e){}
@@ -1645,20 +1647,26 @@ function renderSecure(){
       m.textContent = w; }
     const a=$("alarmMsg"); if(a) a.textContent = st.alarmMsg||"";
     const c=$("camMsg"); if(c) c.textContent = st.cam===false ? "⚠️ אין הרשאת מצלמה בנגן – תפריט הורה בנגן ← ✅ לאשר הרשאות" : (st.camMsg||""); },0);
-  if(lc.lat!=null){
-    const warn = lc.mock ? `<div style="color:#fca5a5;font-weight:bold">🕵️ מיקום מזויף! בנגן פועלת אפליקציה שמזייפת מיקום (Fake GPS)</div>`
-      : lc.stale ? `<div style="color:#fca5a5">⚠️ הנגן לא מצא מיקום עכשיו – זה מיקום <b>ישן</b> ששמור בו (${ago(lc.t)}), לא איפה שהוא נמצא</div>` : "";
-    $("locInfo").innerHTML = warn + (lc.approx
-      ? `⚠️ <b style="color:#fca5a5">מיקום לא אמיתי</b> – הנגן לא מצא GPS או WiFi, אז זה רק המיקום של ספק האינטרנט${lc.city?" ("+esc(lc.city)+")":""}, ויכול לטעות בעשרות ק"מ.<br>לאיתור אמיתי: בנגן להדליק WiFi ומיקום (ובהגדרות מיקום ← "דיוק מיקום של Google"). · ${ago(lc.t)}`
-      : lc.wifi ? `📡 מיקום לפי רשתות WiFi: <b style="color:#fff">${(+lc.lat).toFixed(5)}, ${(+lc.lng).toFixed(5)}</b><br>דיוק ~${lc.acc||"?"} מ׳ · ${ago(lc.t)}`
-      : `מיקום אחרון: <b style="color:#fff">${(+lc.lat).toFixed(5)}, ${(+lc.lng).toFixed(5)}</b><br>דיוק ~${lc.acc||"?"} מ׳ · ${ago(lc.t)}`);
-    $("mapBtn").href = `https://www.google.com/maps/search/?api=1&query=${lc.lat},${lc.lng}`;
-    $("mapBtn").classList.toggle("hide", !!lc.approx);
-    locMapShow(lc);
+  // 📍 המיקום האמיתי הטוב ביותר: האיתור האחרון, או הנקודה האחרונה במסלול, או מה שנשמר בטלפון
+  const real = x => x && x.lat!=null && !x.approx && !x.mock && !x.stale && (+x.acc||0) <= 1500;
+  let good = null; try{ good = JSON.parse(localStorage.getItem("goodLoc_"+ID)||"null"); }catch(e){}
+  const tp = trailPts(); const lastTp = tp.length ? tp[tp.length-1] : null;
+  for(const c of [real(lc) ? lc : null, lastTp && !lastTp.m ? Object.assign({}, lastTp) : null]) if(c && (!good || (+c.t||0) > (+good.t||0))) good = c;
+  if(good) try{ localStorage.setItem("goodLoc_"+ID, JSON.stringify({lat:good.lat,lng:good.lng,acc:good.acc,t:good.t,wifi:good.wifi||good.w})); }catch(e){}
+  const st0 = S.st||{}, online = st0.seen && Date.now()-st0.seen < 3*60000;
+  if(good){
+    const fresh = real(lc) && good.t === lc.t;
+    const why = lc.mock ? `<div style="color:#fca5a5;font-weight:bold">🕵️ בנגן פועלת אפליקציה שמזייפת מיקום (Fake GPS)</div>`
+      : fresh ? "" : `<div style="color:#fde68a">⚠️ ${online ? "הנגן לא מצא מיקום עכשיו" : "הנגן לא מחובר עכשיו"} – מוצג המיקום האמיתי האחרון</div>`;
+    $("locInfo").innerHTML = why + `📍 <b style="color:#fff">${fresh ? "הנגן נמצא כאן" : "היה כאן"}</b> · ${ago(good.t)} · דיוק ~${good.acc||"?"} מ׳`;
+    $("wazeBtn").href = `https://waze.com/ul?ll=${good.lat},${good.lng}&navigate=yes`;
+    $("gmBtn").href = `https://www.google.com/maps/dir/?api=1&destination=${good.lat},${good.lng}`;
+    $("navBtns").classList.remove("hide");
+    locMapShow(Object.assign({}, good, {stale: !fresh}));
   } else {
-    const st=S.st||{};
-    $("locInfo").textContent = st.loc===false ? "הרשאת מיקום כבויה בנגן" : "אין עדיין מיקום. לחץ \"אתר עכשיו\" כשהנגן מחובר.";
-    $("mapBtn").classList.add("hide"); $("locMap").classList.add("hide");
+    $("locInfo").innerHTML = lc.lat!=null && lc.approx ? `⚠️ הנגן לא מצא מיקום אמיתי (רק לפי ספק האינטרנט${lc.city?" – "+esc(lc.city):""}). בנגן צריך WiFi + מיקום + "זיהוי מיקום משופר".`
+      : (st0.loc===false ? "הרשאת מיקום כבויה בנגן" : "אין עדיין מיקום. לחץ \"אתר עכשיו\" כשהנגן מחובר.");
+    $("navBtns").classList.add("hide"); $("locMap").classList.add("hide");
   }
   if(document.activeElement!==$("lostMsg")){
     const l=(S.cfg||{}).lost||{}; $("lostOn").checked=!!l.on; $("lostMsg").value=l.msg||"";
@@ -1674,7 +1682,7 @@ async function locMapShow(lc){
   await loadLeaflet();
   if(!lcMap){ lcMap = L.map("locMap"); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(lcMap); }
   if(lcLayer) lcLayer.remove();
-  const ll = [+lc.lat, +lc.lng], col = (lc.mock||lc.stale) ? "#ef4444" : "#3b82f6";
+  const ll = [+lc.lat, +lc.lng], col = lc.mock ? "#ef4444" : lc.stale ? "#f59e0b" : "#3b82f6";
   lcLayer = L.layerGroup([ L.circle(ll, {radius: Math.max(+lc.acc||30, 15), color: col, weight:1, fillOpacity:.15}), L.circleMarker(ll, {radius:9, color:"#fff", weight:3, fillColor: col, fillOpacity:1}) ]).addTo(lcMap);
   setTimeout(() => { lcMap.invalidateSize(); lcMap.setView(ll, (+lc.acc||30) > 400 ? 15 : 17); }, 60);
 }
@@ -1726,9 +1734,22 @@ function loadLeaflet(){ return new Promise(ok => { if(window.L) return ok();
   const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(c);
   const j = document.createElement("script"); j.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; j.onload = ok; document.head.appendChild(j); }); }
 function hmTime(t){ const d = new Date(t); return d.toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}) + " " + d.toLocaleDateString("he-IL",{day:"numeric",month:"numeric"}); }
+// נקודות המסלול בלי "קפיצות" שגויות (נקודה רחוקה עשרות ק"מ מכל השאר)
+function trailPts(){
+  const p = Object.values(S.trail||{}).filter(x => x && x.lat != null && !x.ev).sort((a,b) => a.t-b.t);
+  if(p.length < 3) return p;
+  const far = (a,b) => !a || !b || Math.hypot(a.lat-b.lat, (a.lng-b.lng)*0.85) > 0.2;   // ~20 ק"מ
+  // נקודה שרחוקה גם מהקודמת וגם מהבאה (או נקודת קצה רחוקה מהשכנה שלה, כששתי השכנות קרובות) = קפיצה שגויה
+  return p.filter((x,i) => {
+    const a = p[i-1], b = p[i+1];
+    if(i === 0) return !(far(x,b) && !far(b,p[2]));
+    if(i === p.length-1) return !(far(x,a) && !far(a,p[i-2]));
+    return !(far(x,a) && far(x,b));
+  });
+}
 async function renderTrail(){
   const tr = S.trail||{}, st = S.st||{};
-  const all = Object.values(tr).sort((a,b) => a.t-b.t), pts = all.filter(p => p.lat != null), evs = all.filter(p => p.ev);
+  const all = Object.values(tr).sort((a,b) => a.t-b.t), pts = trailPts(), evs = all.filter(p => p.ev);
   $("trailInfo").innerHTML = (st.trailOn ? `🟢 מעקב פעיל עד ${hmTime(st.trailUntil)}` : "⚪ אין מעקב פעיל") + (pts.length ? ` · ${pts.length} נקודות` : "");
   $("trailList").innerHTML = all.slice().reverse().slice(0,60).map(p => p.ev
     ? `<div style="color:#fca5a5;padding:3px 0">${hmTime(p.t)} · ${TR_WHY[p.ev]||p.ev}</div>`
