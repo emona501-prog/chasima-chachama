@@ -1630,8 +1630,8 @@ async function chatLoad(scroll){
     const r = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=80") || {};
     const sn = await fbD("GET", "chatSeen").catch(()=>null) || {};
     const isNew = JSON.stringify(Object.keys(r)) !== JSON.stringify(Object.keys(CHAT));
-    const changed = isNew || JSON.stringify(r) !== JSON.stringify(CHAT) || sn.p !== SEEN.p;
-    SEEN = Object.assign(SEEN, {p: sn.p || ""}); if(!SEEN.k) SEEN.k = sn.k || "";
+    const changed = isNew || JSON.stringify(r) !== JSON.stringify(CHAT) || sn.p !== SEEN.p || (sn.pd||"") !== (SEEN.pd||"");
+    SEEN = Object.assign(SEEN, {p: sn.p || "", pd: sn.pd || ""}); if(!SEEN.k) SEEN.k = sn.k || "";
     CHAT = r; LS.set("chatCache", JSON.stringify(r));
     if(changed || scroll) renderChat(scroll || isNew);
   }catch(e){ if(!Object.keys(CHAT).length){ try{ CHAT = JSON.parse(LS.get("chatCache")||"{}"); }catch(x){} renderChat(true); } }
@@ -1713,7 +1713,7 @@ setInterval(() => { if(!document.hidden) pttMuteRefresh(); }, 20000);
 function renderChat(scroll){
   const ks = Object.keys(CHAT).sort(), seenP = SEEN.p || "";
   const y = scrollY;
-  $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP)).join("")
+  $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP, SEEN.pd||"")).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
   if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60); else scrollTo(0, y);
   // ✓✓ – מסמנים לאבא שקראתי

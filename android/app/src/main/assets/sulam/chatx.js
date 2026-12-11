@@ -16,7 +16,7 @@ const css = `
 .cxre span{background:#1f2937;border:1px solid #ffffff33;border-radius:99px;padding:1px 6px;font-size:14px;box-shadow:0 2px 6px #0005}
 .cxw{display:flex;flex-direction:column;position:relative}.cxswi{position:absolute;top:50%;left:6px;transform:translateY(-50%) scale(.5);width:36px;height:36px;border-radius:50%;background:#0006;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;pointer-events:none}
 .cxw{display:flex;flex-direction:column}.cxw.st{align-self:flex-start;max-width:88%}.cxw.en{align-self:flex-end;max-width:88%}
-.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxtk.rd{color:#38bdf8}
+.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxtk.rd{color:#22c55e;font-weight:bold}
 .vc{display:flex;align-items:center;gap:8px;min-width:190px;padding:2px 0}
 .vc button{width:38px;height:38px;border-radius:50%;border:0;padding:0;font-size:16px;flex:none;background:#22c55e;color:#fff}
 .vc .vb{flex:1;height:6px;border-radius:9px;background:#00000033;overflow:hidden}.vc .vb i{display:block;height:100%;width:0;background:#fbbf24;transition:width .2s linear}
@@ -66,7 +66,7 @@ function snippet(m){
 }
 
 /* ---------- בועה ---------- */
-window.cxRow = function(k, m, prevFrom, seenKey){
+window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const c = C(), mine = m.from === c.me, side = (mine === c.mineStart) ? "st" : "en";
   const t = m.t ? new Date(m.t).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}) : "";
   const d = m.t ? new Date(m.t).toLocaleDateString("he-IL",{day:"numeric",month:"numeric"}) : "";
@@ -83,7 +83,9 @@ window.cxRow = function(k, m, prevFrom, seenKey){
       : mine ? `<div class="cxonce">👁️ ${kind} לצפייה אחת · עוד לא נפתחה</div>`
       : `<button class="cxonce go" onclick="event.stopPropagation();cxOnce('${esc(k)}')">👁️ ${kind} לצפייה אחת<br><b>לחץ לפתיחה</b></button>`;
   }
-  const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${seenKey && seenKey >= k ? "rd" : ""}">✓✓</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
+  // ✓ נשלח (המכשיר השני לא מחובר) · ✓✓ אפור – הגיע למכשיר · ✓✓ ירוק – נקרא
+  const rd = seenKey && seenKey >= k, dl = rd || (dlvKey && dlvKey >= k);
+  const tick = mine && !String(k).startsWith("zzlocal") ? `<span class="cxtk ${rd ? "rd" : ""}">${dl ? "✓✓" : "✓"}</span>` : (mine ? `<span class="cxtk">🕓</span>` : "");
   const del = mine && c.canDel && c.canDel(k, m) ? ` <button class="mdel" onclick="event.stopPropagation();cxDel('${k}')">🗑️</button>` : "";
   const canEd = mine && m.txt && !m.ptt && !m.once && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";

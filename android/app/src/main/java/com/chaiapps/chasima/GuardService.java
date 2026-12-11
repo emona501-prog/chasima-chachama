@@ -1087,6 +1087,8 @@ public class GuardService extends AccessibilityService {
         String last = Cfg.p(this).getString("chatSeen", "");
         if (key.compareTo(last) <= 0) return;
         Cfg.p(this).edit().putString("chatSeen", key).apply();
+        // ✓✓ "נמסר" – ההודעה של אבא הגיעה לנגן (גם אם עוד לא נקראה)
+        if ("p".equals(m.optString("from"))) io.execute(() -> { try { Fb.put("d/" + Cfg.deviceId(this) + "/chatSeen/kd", JSONObject.quote(key)); } catch (Exception ignored) {} });
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
         if (!"p".equals(m.optString("from"))) return;
         final boolean quiet = m.optInt("q", 0) == 1 && !m.has("ptt");   // 🌙 הודעה שקטה מאבא

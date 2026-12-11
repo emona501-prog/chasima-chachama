@@ -206,6 +206,8 @@ public class AlertService extends Service {
         String last = p().getString("chatSeen", "");
         if (k.compareTo(last) <= 0) return;
         p().edit().putString("chatSeen", k).apply();
+        // ✓✓ "נמסר" – ההודעה של הילד הגיעה לטלפון של אבא
+        if ("k".equals(m.optString("from"))) { final String dk = k, did = id; new Thread(() -> { try { Fb.put("d/" + did + "/chatSeen/pd", org.json.JSONObject.quote(dk)); } catch (Exception ignored) {} }).start(); }
         if (last.isEmpty()) return;
         if (!"k".equals(m.optString("from"))) return;
         show("💬 הודעה מ" + kid(), (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")), "chat");

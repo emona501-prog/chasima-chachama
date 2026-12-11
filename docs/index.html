@@ -742,6 +742,8 @@ function render(node){
   if(node==="photo") renderPhoto();
   if(node==="trail") renderTrail();
   if(node==="chat"||node==="chatSeen") renderChat();
+  if(node==="chat") try{ const ck = Object.keys(S.chat||{}).filter(k=>(S.chat[k]||{}).from==="k").sort().pop()||"";
+    if(ck && ck > ((S.chatSeen||{}).pd||"")){ S.chatSeen = Object.assign({}, S.chatSeen, {pd: ck}); fb("PUT", `d/${ID}/chatSeen/pd`, ck).catch(()=>{}); } }catch(e){}
   if(node==="cfg"||node==="pttReq") renderPtt();
   if(node==="st"){ renderUsage(); renderSecure(); renderAlarmSnd(); }
   if(node==="cfg") renderAlarmSnd();
@@ -1414,7 +1416,7 @@ setTimeout(() => { try{ pttBind(); }catch(e){} }, 800);
 function renderChat(){
   try{ pttBind(); }catch(e){}   // חיבור כפתור מכשיר הקשר (פעם אחת)
   const c=S.chat||{}, ks=chatKeys(), name=(S.cfg||{}).name||"הילד", seenK=(S.chatSeen||{}).k||"";
-  const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", seenK)).join("")
+  const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", seenK, (S.chatSeen||{}).kd||"")).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">אין עדיין הודעות 💬<br>אפשר לכתוב ל${esc(name)} כאן, או ללחוץ 🎤 ולהקליט</p>`;
   const onChat = !$("t-chat").classList.contains("hide");
   updateChatBadge();
