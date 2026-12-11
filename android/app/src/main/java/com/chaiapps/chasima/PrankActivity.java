@@ -1,7 +1,11 @@
 package com.chaiapps.chasima;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,60 +14,147 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** 😱 מתיחה מאבא: "הנגן וכל מערכת האנדרואיד יימחקו" – ספירה לאחור של 10 שניות. לא מוחק כלום! */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+/** 😱 מתיחה מאבא: 60 שניות של "מחיקת הנגן" – יומן מחיקה רץ, שלבים, אחוזים. לא מוחק כלום! */
 public class PrankActivity extends Activity {
+    static final int TOTAL = 60;                    // שניות
     private final Handler h = new Handler(Looper.getMainLooper());
-    private int left = 10;
+    private final Random rnd = new Random();
+    private long start;
     private boolean done = false;
-    private TextView num, status;
+    private View root;
+    private TextView stageTv, pctTv, logTv, warnTv;
+    private ScrollView logSv;
     private ProgressBar bar;
-    private static final String[] STEPS = {"מוחק אפליקציות…", "מוחק תמונות וסרטונים…", "מוחק את הסולם והנקודות…", "מוחק משחקים…",
-            "מוחק אנשי קשר…", "מוחק הגדרות מערכת…", "מוחק את אנדרואיד…", "מאפס זיכרון…", "מוחק קבצי מערכת…", "כמעט סיימתי…"};
+    private final StringBuilder log = new StringBuilder();
+    private int lines = 0;
+    private final List<String> apps = new ArrayList<>();
+
+    private static final String[][] STAGES = {
+            {"🎮 מוחק את כל המשחקים", "game"},
+            {"🖼️ מוחק את כל התמונות", "img"},
+            {"🎬 מוחק את כל הסרטונים", "vid"},
+            {"🎤 מוחק את כל ההקלטות", "rec"},
+            {"🪜 מוחק את הסולם, הנקודות והקופה", "sul"},
+            {"💬 מוחק את כל ההודעות והצ'אט", "chat"},
+            {"📱 מוחק את כל האפליקציות", "app"},
+            {"☠️ מוחק את מערכת האנדרואיד", "sys"},
+            {"💀 מפרמט את הזיכרון", "fmt"},
+    };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        try {
+            PackageManager pm = getPackageManager();
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
+                String n = String.valueOf(r.loadLabel(pm));
+                if (!n.isEmpty() && !apps.contains(n) && !r.activityInfo.packageName.equals(getPackageName())) apps.add(n);
+            }
+        } catch (Exception ignored) {}
+        if (apps.isEmpty()) { apps.add("משחקים"); apps.add("ברסלב PRO"); apps.add("מוזיקה"); }
+
         LinearLayout l = Ui.screen(this);
-        try { ((View) l.getParent()).setBackgroundColor(Color.BLACK); } catch (Exception ignored) {}
+        root = (View) l.getParent();
+        root.setBackgroundColor(Color.BLACK);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
-        Ui.text(this, l, "⚠️", 80, Color.WHITE, false).setPadding(0, Ui.dp(this, 30), 0, 0);
-        Ui.text(this, l, "אזהרת מערכת!", 34, 0xFFEF4444, true);
-        Ui.text(this, l, "הנגן וכל מערכת האנדרואיד\nיימחקו לחלוטין בעוד", 24, Color.WHITE, true);
-        num = Ui.text(this, l, "10", 110, 0xFFEF4444, true);
+        warnTv = Ui.text(this, l, "⚠️ אזהרת מערכת – מחיקה מלאה של הנגן", 22, 0xFFEF4444, true);
+        stageTv = Ui.text(this, l, "מתחיל מחיקה…", 20, Color.WHITE, true);
+        pctTv = Ui.text(this, l, "0%", 64, 0xFFEF4444, true);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(10); bar.setProgress(0);
-        l.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 18)));
-        status = Ui.text(this, l, "מתחיל מחיקה…", 18, 0xFFFCA5A5, false);
-        Ui.text(this, l, "אין אפשרות לבטל ❌", 16, 0x99FFFFFF, false).setPadding(0, Ui.dp(this, 20), 0, 0);
-        h.postDelayed(tick, 1000);
+        bar.setMax(1000);
+        l.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 16)));
+        logSv = new ScrollView(this);
+        logTv = new TextView(this);
+        logTv.setTypeface(Typeface.MONOSPACE);
+        logTv.setTextSize(11);
+        logTv.setTextColor(0xFF22C55E);
+        logTv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        logTv.setGravity(Gravity.LEFT);
+        logSv.addView(logTv);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 330));
+        lp.topMargin = Ui.dp(this, 10);
+        l.addView(logSv, lp);
+        Ui.text(this, l, "❌ אין אפשרות לבטל · אל תכבה את המכשיר", 14, 0x99FFFFFF, false);
+        start = System.currentTimeMillis();
+        h.post(step);
     }
 
-    private final Runnable tick = new Runnable() {
+    private String rndName(String kind) {
+        int n = 1000 + rnd.nextInt(8999);
+        switch (kind) {
+            case "game": return "/data/app/" + apps.get(rnd.nextInt(apps.size())) + "/save_" + rnd.nextInt(40) + ".dat";
+            case "img": return "/DCIM/Camera/IMG_2026" + (1000 + rnd.nextInt(8999)) + "_" + n + ".jpg";
+            case "vid": return "/DCIM/Camera/VID_2026" + (1000 + rnd.nextInt(8999)) + "_" + n + ".mp4";
+            case "rec": return "/Recordings/הקלטה_" + n + ".m4a";
+            case "sul": return "/sulam/" + (rnd.nextBoolean() ? "points" : "kupa") + "/day_" + (1 + rnd.nextInt(30)) + ".json";
+            case "chat": return "/chat/msg_" + Long.toHexString(rnd.nextLong()).substring(0, 8) + ".dat";
+            case "app": return "/data/app/" + apps.get(rnd.nextInt(apps.size())) + "/base.apk";
+            case "sys": return "/system/" + new String[]{"framework", "lib64", "bin", "priv-app", "etc"}[rnd.nextInt(5)] + "/" + Long.toHexString(rnd.nextLong()).substring(0, 6) + ".so";
+            default: return "SECTOR 0x" + Integer.toHexString(rnd.nextInt()).toUpperCase(Locale.US) + " ……… WIPED";
+        }
+    }
+
+    private void add(String s) {
+        log.append(s).append('\n');
+        if (++lines > 60) { int i = log.indexOf("\n"); if (i >= 0) log.delete(0, i + 1); }
+        logTv.setText(log);
+        logSv.post(() -> logSv.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private int lastStage = -1;
+    private final Runnable step = new Runnable() {
         @Override
         public void run() {
-            left--;
-            try {
-                android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
-                if (v != null) v.vibrate(left > 0 ? 120 : 600);
-            } catch (Throwable ignored) {}
-            if (left > 0) {
-                num.setText(String.valueOf(left));
-                bar.setProgress(10 - left);
-                status.setText(STEPS[Math.min(STEPS.length - 1, 10 - left)]);
-                h.postDelayed(this, 1000);
-            } else finish2();
+            if (done) return;
+            double el = (System.currentTimeMillis() - start) / 1000.0;
+            if (el >= TOTAL) { finish2(); return; }
+            double f = el / TOTAL;
+            int st = Math.min(STAGES.length - 1, (int) (f * STAGES.length));
+            if (st != lastStage) {
+                lastStage = st;
+                stageTv.setText(STAGES[st][0] + "…");
+                add("");
+                add(">>> " + STAGES[st][0] + " <<<");
+                vib(250);
+                root.setBackgroundColor(0xFF7F1D1D);
+                h.postDelayed(() -> { if (!done) root.setBackgroundColor(Color.BLACK); }, 150);
+            }
+            int pct = (int) Math.min(99, f * 100);
+            pctTv.setText(pct + "%");
+            bar.setProgress((int) (f * 1000));
+            String kind = STAGES[st][1];
+            for (int k = 0; k < 1 + rnd.nextInt(3); k++) add("DEL " + rndName(kind) + "  …  OK");
+            if (rnd.nextInt(25) == 0) add("!! ERROR 0x" + Integer.toHexString(rnd.nextInt(65535)).toUpperCase(Locale.US) + " – FORCING DELETE");
+            if (rnd.nextInt(14) == 0) {    // 💥 הבהוב
+                warnTv.setTextColor(rnd.nextBoolean() ? Color.WHITE : 0xFFEF4444);
+                pctTv.setTranslationX(rnd.nextInt(21) - 10);
+            } else pctTv.setTranslationX(0);
+            h.postDelayed(this, 90 + rnd.nextInt(90));
         }
     };
 
+    private void vib(long ms) {
+        try { android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE); if (v != null) v.vibrate(ms); } catch (Throwable ignored) {}
+    }
+
     private void finish2() {
         done = true;
+        vib(800);
         LinearLayout l = Ui.screen(this);
         try { ((View) l.getParent()).setBackgroundColor(0xFF7F1D1D); } catch (Exception ignored) {}
         l.setGravity(Gravity.CENTER_HORIZONTAL);
-        Ui.text(this, l, "🏃‍♂️💨", 90, Color.WHITE, false).setPadding(0, Ui.dp(this, 60), 0, 0);
+        Ui.text(this, l, "100%", 40, Color.WHITE, true).setPadding(0, Ui.dp(this, 40), 0, 0);
+        Ui.text(this, l, "🏃‍♂️💨", 90, Color.WHITE, false);
         Ui.text(this, l, "רוץ מהר לבקש סליחה מאבא!!", 34, 0xFFFDE68A, true);
         Ui.button(this, l, "בסדר… 😅", Ui.GREEN, v -> finish());
     }
@@ -72,5 +163,14 @@ public class PrankActivity extends Activity {
     public void onBackPressed() { if (done) super.onBackPressed(); }
 
     @Override
-    protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
+    protected void onPause() {
+        super.onPause();
+        // אי אפשר לברוח באמצע – חוזרים למסך המחיקה
+        if (!done && !isFinishing()) h.postDelayed(() -> {
+            try { startActivity(new Intent(this, PrankActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); } catch (Exception ignored) {}
+        }, 250);
+    }
+
+    @Override
+    protected void onDestroy() { if (done) h.removeCallbacksAndMessages(null); super.onDestroy(); }
 }
