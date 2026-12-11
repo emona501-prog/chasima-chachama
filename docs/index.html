@@ -496,6 +496,8 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <div id="ownerSt" class="muted" style="margin-bottom:12px"></div>
         <div class="row" style="margin-bottom:12px"><span style="flex:1"><b>😤 עונש על ניסיון מחיקה</b><div class="muted" style="font-size:13px">ברגע שנחמן מנסה למחוק את חסימה חכמה – קופץ לו "שובב!! מה אתה מנסה לעשות?!" והנגן נחסם לשעה (גם בלי אינטרנט)</div></span>
           <label class="sw"><input type="checkbox" id="punishSw" onchange="patchCfg({punish:this.checked}, this.checked?'😤 העונש פעיל':'העונש כבוי')"><i></i></label></div>
+        <div class="row" style="margin-bottom:12px"><span style="flex:1"><b>😱 מתיחת "הנגן נמחק" על ניסיון מחיקה</b><div class="muted" style="font-size:13px">ניסה למחוק? מיד: סירנה + "סכנה! וירוס!" + 60 שניות של מחיקה מזויפת + צילום הפרצוף שלו. אם כיבה את הנגן באמצע – זה מתחיל מההתחלה כשהוא נכנס שוב</div></span>
+          <label class="sw"><input type="checkbox" id="punishPrankSw" onchange="patchCfg({punishPrank:this.checked}, this.checked?'😱 המתיחה תופעל בכל ניסיון מחיקה':'המתיחה לא תופעל בניסיון מחיקה')"><i></i></label></div>
         <div style="border-top:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1);margin:4px 0 14px;padding:12px 0">
           <b>😱 מתיחה: "הנגן נמחק!"</b>
           <div class="muted" style="font-size:13px;margin:4px 0 8px">פעם אחת, ברגע שנחמן נכנס לנגן:<br>① 🚨 מסך מהבהב + סירנה: "התראת אבטחה! עדכן את הנגן מהר לפני שיימחק!" – 30 שניות, עם כפתור "עדכן עכשיו"<br>② 🚨 "סכנה!!! זוהה וירוס" – מסך מהבהב וסירנה<br>③ 60 שניות של "מחיקה" – יומן קבצים רץ, משחקים, תמונות, הקלטות, אחוזים<br>④ "🏃‍♂️ רוץ מהר לבקש סליחה מאבא!!"<br>📸 במשך כל הזמן המצלמה הקדמית מצלמת רצף של 10 תמונות של הפרצוף שלו – הן יופיעו אצלך ב🔍 איתור ← 📸 צילום מהנגן. לא נמחק כלום – רק מתיחה 😉</div>
@@ -1238,6 +1240,7 @@ function renderApps(){
   if($("smartSet")) $("smartSet").checked = !!(S.cfg||{}).smartSettings;
   if($("locAlways")) $("locAlways").checked = !!(S.cfg||{}).locAlways;
   if($("punishSw")) $("punishSw").checked = (S.cfg||{}).punish !== false;
+  if($("punishPrankSw")) $("punishPrankSw").checked = (S.cfg||{}).punishPrank !== false;
   if($("prankSt")){ const c=S.cfg||{}, st=S.st||{}; $("prankSt").textContent = c.prank2 ? ((st.prankAt||0) >= c.prank2 ? "✅ המתיחה הוצגה ב-"+hmTime(st.prankAt) : "⏳ ממתינה – תקפוץ כשנחמן ייכנס לנגן") : ""; }
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");

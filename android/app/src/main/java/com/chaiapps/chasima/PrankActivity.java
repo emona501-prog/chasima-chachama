@@ -25,6 +25,7 @@ import java.util.Random;
 /** 😱 מתיחה מאבא: 60 שניות של "מחיקת הנגן" – יומן מחיקה רץ, שלבים, אחוזים. לא מוחק כלום! */
 public class PrankActivity extends Activity {
     static final int TOTAL = 60;                    // שניות
+    static volatile boolean running = false;       // המתיחה על המסך עכשיו
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
     private long start;
@@ -52,6 +53,9 @@ public class PrankActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        running = true;
+        // 🔁 עד שהמתיחה לא נגמרה – היא תחזור (גם אם כיבה את הנגן באמצע)
+        Cfg.p(this).edit().putBoolean("prankActive", true).apply();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         try {
             PackageManager pm = getPackageManager();
@@ -197,6 +201,8 @@ public class PrankActivity extends Activity {
 
     private void finish2() {
         done = true;
+        running = false;
+        Cfg.p(this).edit().putBoolean("prankActive", false).apply();
         Siren.stop();
         vib(800);
         LinearLayout l = Ui.screen(this);
@@ -206,6 +212,7 @@ public class PrankActivity extends Activity {
         Ui.text(this, l, "🏃‍♂️💨", 90, Color.WHITE, false);
         Ui.text(this, l, "רוץ מהר לבקש סליחה מאבא!!", 34, 0xFFFDE68A, true);
         Ui.button(this, l, "בסדר… 😅", Ui.GREEN, v -> finish());
+        if (GuardService.punished(this)) Ui.text(this, l, "🔒 והנגן נחסם לשעה – על ניסיון למחוק את חסימה חכמה 😤", 18, Color.WHITE, true);
         h.postDelayed(() -> { camBusy = false; shoot(); }, 1500);   // 📸 התגובה ל"רוץ לבקש סליחה"
     }
 
@@ -222,5 +229,5 @@ public class PrankActivity extends Activity {
     }
 
     @Override
-    protected void onDestroy() { if (done) Siren.stop(); super.onDestroy(); }
+    protected void onDestroy() { if (done) Siren.stop(); else { running = false; Siren.stop(); } super.onDestroy(); }
 }

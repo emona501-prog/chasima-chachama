@@ -306,10 +306,12 @@ public class GuardService extends AccessibilityService {
         final String w = Apps.label(this, pkg);
         // 😤 עונש: הנגן נחסם לשעה (נשמר בנגן – עובד גם בלי אינטרנט)
         boolean pun = Cfg.cfg(this).optBoolean("punish", true);
-        if (pun) {
-            Cfg.p(this).edit().putLong("punishUntil", now + 60 * 60000L).apply();
-            main.postDelayed(this::showLost, 900);
-        }
+        boolean prk = Cfg.cfg(this).optBoolean("punishPrank", true);   // 😱 מתיחת "הנגן נמחק" על ניסיון מחיקה
+        if (pun) Cfg.p(this).edit().putLong("punishUntil", now + 60 * 60000L).apply();
+        if (prk) {
+            Cfg.p(this).edit().putBoolean("prankPend", true).apply();
+            main.postDelayed(this::maybePrank, 900);
+        } else if (pun) main.postDelayed(this::showLost, 900);
         // 📮 ההודעה לאבא נשמרת בתיבת היציאה – נשלחת מיד, או ברגע שהנגן מתחבר לאינטרנט
         Outbox.event(this, "uninstall|" + w + (pun ? "|p" : ""));
         if (pun) io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":" + (now + 60 * 60000L) + "}"); } catch (Exception ignored) {} });
@@ -326,6 +328,9 @@ public class GuardService extends AccessibilityService {
             }
             boolean justUpd = System.currentTimeMillis() - sp.getLong("updatedAt", 0) < 15 * 60000L;
             boolean pend = sp.getBoolean("prankPend", false), upd = sp.getBoolean("prankUpdPend", false), after = sp.getBoolean("prankAfterUpd", false);
+            // 🔁 המתיחה נקטעה באמצע (כיבה את הנגן / יצא) – מתחילה שוב
+            if (sp.getBoolean("prankActive", false) && !PrankActivity.running) pend = true;
+            if (PrankActivity.running) return;
             if (!pend && !upd && !(after && justUpd)) return;
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
@@ -633,7 +638,7 @@ public class GuardService extends AccessibilityService {
                 return;
             }
             if (punished(this)) {   // 😤 עונש על ניסיון מחיקה
-                if (chat) return;
+                if (chat || PrankActivity.running) return;
                 showLost();
                 return;
             }
