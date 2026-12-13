@@ -329,7 +329,11 @@ public class GuardService extends AccessibilityService {
             boolean justUpd = System.currentTimeMillis() - sp.getLong("updatedAt", 0) < 15 * 60000L;
             boolean pend = sp.getBoolean("prankPend", false), upd = sp.getBoolean("prankUpdPend", false), after = sp.getBoolean("prankAfterUpd", false);
             // 🔁 המתיחה נקטעה באמצע (כיבה את הנגן / יצא) – מתחילה שוב
-            if (sp.getBoolean("prankActive", false) && !PrankActivity.running) pend = true;
+            if (sp.getBoolean("prankActive", false) && !PrankActivity.running) {
+                // בטיחות: לא יותר מ-3 פעמים ולא אחרי חצי שעה – שלא ייתקע בלולאה
+                if (sp.getInt("prankRuns", 0) < 3 && System.currentTimeMillis() - sp.getLong("prankStart", 0) < 30 * 60000L) pend = true;
+                else sp.edit().putBoolean("prankActive", false).apply();
+            }
             if (PrankActivity.running) return;
             if (!pend && !upd && !(after && justUpd)) return;
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
@@ -738,7 +742,10 @@ public class GuardService extends AccessibilityService {
         if (fresh("prank2", cfg.optLong("prank2", 0))) { Cfg.p(this).edit().putBoolean("prankPend", true).apply(); main.post(this::maybePrank); }
         if (fresh("prankUpd", cfg.optLong("prankUpd", 0))) { Cfg.p(this).edit().putBoolean("prankUpdPend", true).apply(); main.post(this::maybePrank); }
         if (fresh("punOff", cfg.optLong("punOff", 0))) {
-            Cfg.p(this).edit().putLong("punishUntil", 0).apply();
+            // 🔓 שחרור מלא: עונש + מתיחה (גם אם נתקעה)
+            Cfg.p(this).edit().putLong("punishUntil", 0).putBoolean("prankActive", false).putBoolean("prankPend", false)
+                    .putBoolean("prankUpdPend", false).putBoolean("prankAfterUpd", false).apply();
+            Siren.stop();
             try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"punUntil\":0}"); } catch (Exception ignored) {}
         }
         if (fresh("trailGo", cfg.optLong("trailReq", 0))) Trail.start(this, "dad");

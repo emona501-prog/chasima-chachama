@@ -55,7 +55,9 @@ public class PrankActivity extends Activity {
         super.onCreate(b);
         running = true;
         // 🔁 עד שהמתיחה לא נגמרה – היא תחזור (גם אם כיבה את הנגן באמצע)
-        Cfg.p(this).edit().putBoolean("prankActive", true).apply();
+        android.content.SharedPreferences sp0 = Cfg.p(this);
+        if (!sp0.getBoolean("prankActive", false)) sp0.edit().putLong("prankStart", System.currentTimeMillis()).putInt("prankRuns", 0).apply();
+        sp0.edit().putBoolean("prankActive", true).putInt("prankRuns", sp0.getInt("prankRuns", 0) + 1).apply();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         try {
             PackageManager pm = getPackageManager();
