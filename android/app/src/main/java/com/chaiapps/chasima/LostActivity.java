@@ -78,6 +78,20 @@ public class LostActivity extends Activity {
             LinearLayout c = Ui.card(this, l);
             Ui.text(this, c, msg, 20, 0xFFFDE68A, true);
         }
+        Ui.button(this, l, "📖 ברסלב PRO", 0xFF2563EB, v -> {
+            try {
+                android.content.pm.PackageManager pm = getPackageManager();
+                for (android.content.pm.ApplicationInfo ai : pm.getInstalledApplications(0))
+                    if (ai.packageName.startsWith(GuardService.BP_PREFIX)) {
+                        Intent li = pm.getLaunchIntentForPackage(ai.packageName);
+                        if (li != null) { toChat = true; startActivity(li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
+                    }
+            } catch (Exception ignored) {}
+        });
+        Ui.button(this, l, "🪜 הסולם שלי", 0xFF7C3AED, v -> {
+            toChat = true;
+            try { startActivity(new Intent(this, SulamActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+        });
         Ui.button(this, l, "💬 לכתוב לאבא", Ui.GREEN, v -> {
             toChat = true;
             try { startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chatonly")
@@ -99,7 +113,8 @@ public class LostActivity extends Activity {
         // אם עדיין נעול – חוזרים למסך הנעילה
         JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
         if (toChat) { toChat = false; return; }
-        if ((lost != null && lost.optBoolean("on", false)) || GuardService.punished(this)) {
+        // בעונש לא חוזרים לבד – השומר מחזיר את המסך רק כשנפתחת אפליקציה אסורה (ברסלב PRO והסולם פתוחים)
+        if (lost != null && lost.optBoolean("on", false)) {
             startActivity(new Intent(this, LostActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }

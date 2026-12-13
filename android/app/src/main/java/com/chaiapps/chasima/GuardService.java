@@ -357,7 +357,7 @@ public class GuardService extends AccessibilityService {
     }
 
     // ---------- 📖 ברסלב פרו: התקנה ועדכון תמיד מותרים ----------
-    private static final String BP_PREFIX = "com.chaiproductions.breslovpro";
+    static final String BP_PREFIX = "com.chaiproductions.breslovpro";
     private static final String[] BP_WORDS = {"ברסלב", "breslov", "Breslov", "BRESLOV"};
     private long bpAt = 0;
 
@@ -642,7 +642,7 @@ public class GuardService extends AccessibilityService {
                 return;
             }
             if (punished(this)) {   // 😤 עונש על ניסיון מחיקה
-                if (chat || PrankActivity.running) return;
+                if (chat || PrankActivity.running || pkg.startsWith(BP_PREFIX)) return;   // 📖 ברסלב PRO והסולם תמיד פתוחים
                 showLost();
                 return;
             }
