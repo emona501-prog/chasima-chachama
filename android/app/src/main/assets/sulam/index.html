@@ -919,7 +919,19 @@ const stepFor = pts => Math.min(STEPS, Math.max(1, Math.floor(pts / (Math.max(10
 
 /* ======================= מסך היום ======================= */
 let VIEW = dk(new Date());
-function editable(key){ const t = dk(new Date()), y = dk(new Date(Date.now()-864e5)); return key===t || key===y; }
+// ✏️ מה אפשר לשנות: יום שכבר סומן – עד 3 ימים אחורה. יום ריק לגמרי (שכח למלא) – עד שבוע אחורה.
+const dayAge = key => Math.round((fromDk(dk(new Date())) - fromDk(key)) / 864e5);
+function dayEmpty(key){
+  const d = D.days[key]; if(!d) return true;
+  return !Object.values(d.v||{}).some(x => x) && !Object.keys(d.ch||{}).length && !Object.keys(d.bp||{}).length;
+}
+function lateOpen(key){ const d = D.days[key]; return !!(d && d.lateAt && Date.now() - d.lateAt < 3*3600e3); }   // התחיל להשלים יום ריק – ממשיך לערוך
+function editable(key){
+  const a = dayAge(key);
+  if(a < 0) return false;
+  if(a <= 3) return true;
+  return a <= 7 && (dayEmpty(key) || lateOpen(key));
+}
 
 function renderHeader(){
   const d = fromDk(VIEW), h = heb(d);
@@ -934,7 +946,10 @@ function renderHeader(){
   const v = $("viewing");
   if(VIEW !== dk(new Date())){
     v.classList.remove("hide");
-    v.innerHTML = `👀 ${editable(VIEW)?"עורך את":"צופה ב"}יום ${GDAY[d.getDay()]} ${esc(h.s)} <button class="sm ghost" onclick="VIEW=dk(new Date());renderToday()">חזרה להיום</button>`;
+    const a = dayAge(VIEW), ed = editable(VIEW);
+    const why = ed ? (a > 3 ? " · ✏️ יום שלא מילאת – אפשר להשלים" : "")
+      : (a < 0 ? "" : a > 7 ? " · 🔒 אפשר להשלים רק ימים ריקים עד שבוע אחורה" : " · 🔒 יום שכבר סימנת אפשר לשנות רק עד 3 ימים אחורה");
+    v.innerHTML = `${ed?"✏️ עורך את ":"👀 צופה ב"}יום ${GDAY[d.getDay()]} ${esc(h.s)}<small style="display:block;opacity:.85">${why.replace(/^ · /,"")}</small> <button class="sm ghost" onclick="VIEW=dk(new Date());renderToday()">חזרה להיום</button>`;
   } else v.classList.add("hide");
 }
 function renderScore(anim){
@@ -1094,6 +1109,7 @@ function setVal(id, val, srcEl){
   if(!editable(VIEW)) return;
   const before = calc(VIEW);
   const day = D.days[VIEW] = D.days[VIEW] || {v:{}};
+  if(dayAge(VIEW) > 3 && !day.lateAt) day.lateAt = Date.now();   // מתחיל להשלים יום ישן שלא מולא
   day.v = day.v || {};
   const it = items().find(x=>x.id===id);
   const oldP = itemPts(it, day.v[id]);
