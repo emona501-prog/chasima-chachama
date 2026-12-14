@@ -1390,6 +1390,8 @@ public class GuardService extends AccessibilityService {
                 st.put("scr", screenOn());
                 st.put("game", !pkg.isEmpty() && Apps.isGame(this, pkg));
                 st.put("guard", true);
+                st.put("punUntil", punished(this) ? Cfg.p(this).getLong("punishUntil", 0) : 0);   // 😤 עונש פעיל – שאבא יראה ויוכל לשחרר
+                st.put("prankOn", Cfg.p(this).getBoolean("prankActive", false));
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
                 st.put("admin", dpm.isAdminActive(AdminReceiver.name(this)));
                 st.put("owner", Owner.is(this));
