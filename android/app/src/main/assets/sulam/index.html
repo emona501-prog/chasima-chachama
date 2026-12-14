@@ -1138,7 +1138,9 @@ function setVal(id, val, srcEl){
   else if(st.top && !before.top){ anim = "joy"; vib(200);
     playIntro(6.6, () => { SFX.top(); celebrate(); praise("top"); });
     setTimeout(()=>showModal('<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
-    tellDad(`🏆 ${KID} הגיע היום לראש הסולם! (${st.total} נקודות)`); }
+    // לאבא – פעם אחת בלבד לכל יום (גם אם ביטל סימון וסימן שוב)
+    if(!day.topTold){ day.topTold = 1; save();
+      tellDad(VIEW === dk(new Date()) ? `🏆 ${KID} הגיע היום לראש הסולם! (${st.total} נקודות)` : `🏆 ${KID} השלים את יום ${GDAY[fromDk(VIEW).getDay()]} והגיע לראש הסולם! (${st.total} נקודות)`); } }
   else if(st.step > before.step){ anim = "climb"; SFX.step(); praise("step"); }
   else if(diff > 0){ SFX.ding(); if(Math.random() < .55) praise(diff >= 15 ? "big" : "small"); }
   else if(diff < 0){ SFX.bad(); }
