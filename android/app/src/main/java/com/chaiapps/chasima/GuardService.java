@@ -246,7 +246,7 @@ public class GuardService extends AccessibilityService {
             if (!danger || uninstAllowed()) return;
             if (!screenHas(SELF)) return;
             Trail.start(this, "uninstall");
-            uninstAlert(pkg);
+            uninstAlert(pkg, true);
             performGlobalAction(GLOBAL_ACTION_BACK);
             performGlobalAction(GLOBAL_ACTION_BACK);
             block(pkg, "🧱 אי אפשר למחוק או לעצור את חסימה חכמה. אבא קיבל הודעה.");
@@ -266,9 +266,10 @@ public class GuardService extends AccessibilityService {
     private boolean selfUninstallGuard(String pkg) {
         if (uninstAllowed()) return false;
         if (!screenHas(SELF)) return false;
-        if (!(currentCls.toLowerCase(java.util.Locale.US).contains("uninstall") || screenHas(UNINST))) return false;
+        boolean strong = currentCls.toLowerCase(java.util.Locale.US).contains("uninstall");
+        if (!(strong || screenHas(UNINST))) return false;
         Trail.start(this, "uninstall");
-        uninstAlert(pkg);
+        uninstAlert(pkg, strong);
         performGlobalAction(GLOBAL_ACTION_BACK);
         block(pkg, "🧱 אי אפשר למחוק את חסימה חכמה. אבא קיבל הודעה.");
         return true;
@@ -292,18 +293,20 @@ public class GuardService extends AccessibilityService {
             if (c.contains("deviceadminadd") || c.contains("deviceadmin")) return false;
         }
         if (!screenHas(SELF) || !screenHas(CLEAN_WORDS)) return false;
-        Trail.start(this, "uninstall");
-        uninstAlert(pkg);
+        uninstAlert(pkg, false);   // רק "היה במסך מסוכן" – חוסמים את המסך, בלי עונש ובלי מתיחה
         block(pkg, "🧱 אי אפשר למחוק או לנקות את חסימה חכמה. אבא קיבל הודעה.");
         return true;
     }
 
     private long uninstAlertAt = 0;
-    private void uninstAlert(String pkg) {
+    /** strong = ניסיון מחיקה ודאי (חלון ההסרה של אנדרואיד / לחיצה על "הסרת התקנה" בדף של חסימה חכמה).
+     *  לא ודאי (רק היה במסך שמופיעים בו חסימה חכמה ומילים של מחיקה) = חוסמים את המסך בלבד, בלי עונש ובלי מתיחה. */
+    private void uninstAlert(String pkg, boolean strong) {
         long now = System.currentTimeMillis();
         if (now - uninstAlertAt < 60000) return;
         uninstAlertAt = now;
-        final String w = Apps.label(this, pkg);
+        final String w = Apps.label(this, pkg) + " · " + currentCls.replaceAll(".*\\.", "");
+        if (!strong) { Outbox.event(this, "uninstall|" + w + "|soft"); return; }
         // 😤 עונש: הנגן נחסם לשעה (נשמר בנגן – עובד גם בלי אינטרנט)
         boolean pun = Cfg.cfg(this).optBoolean("punish", true);
         boolean prk = Cfg.cfg(this).optBoolean("punishPrank", true);   // 😱 מתיחת "הנגן נמחק" על ניסיון מחיקה
