@@ -112,6 +112,14 @@ final class Rules {
             return "עכשיו שעות מנוחה – הנגן נעול 🌙";
         }
 
+        // 📅 "הסכם שעות": נחמן לא קבע שעות עד המועד – ננעל לפי השעות של אבא
+        JSONObject deal = cfg.optJSONObject("deal");
+        if (deal != null && deal.optBoolean("on", false) && !deal.optBoolean("done", false)
+                && now >= deal.optLong("due", Long.MAX_VALUE)) {
+            JSONObject def = deal.optJSONObject("def");
+            if (def != null && inWindow(def, now)) return "⏰ לא קבעת שעות עד שישי – הנגן נעול לפי השעות של אבא";
+        }
+
         String rule = rule(cfg, pkg);
         String mode = mode(cfg, now);
 
@@ -221,7 +229,28 @@ final class Rules {
         return false;
     }
 
+    /** 🌅 שקיעה בירושלים – דקות מחצות (שעון מקומי) */
+    static int sunsetMin(Calendar c) {
+        double lat = 31.778, lng = 35.235, rad = Math.PI / 180;
+        int N = c.get(Calendar.DAY_OF_YEAR);
+        double g = 2 * Math.PI / 365 * (N - 1);
+        double eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+        double dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+        double ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
+        Calendar noon = (Calendar) c.clone();
+        noon.set(Calendar.HOUR_OF_DAY, 12); noon.set(Calendar.MINUTE, 0);
+        int tz = noon.getTimeZone().getOffset(noon.getTimeInMillis()) / 60000;
+        return (int) Math.round(720 - 4 * (lng - ha) - eq + tz);
+    }
+
     private static int toMin(String s) {
+        // "sunset-20" / "sunset+10" – יחסית לשקיעה של היום
+        if (s != null && s.startsWith("sunset")) {
+            try {
+                int off = s.length() > 6 ? Integer.parseInt(s.substring(6).replace("+", "")) : 0;
+                return Math.max(0, Math.min(1439, sunsetMin(Calendar.getInstance()) + off));
+            } catch (Exception e) { return -1; }
+        }
         try {
             String[] p = s.split(":");
             return Integer.parseInt(p[0].trim()) * 60 + Integer.parseInt(p[1].trim());

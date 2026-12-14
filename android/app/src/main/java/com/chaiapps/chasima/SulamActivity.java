@@ -403,7 +403,9 @@ public class SulamActivity extends Activity {
                             // 📻 מכשיר קשר: שידורים, "שידור אחרון", בקשת שחרור, וקריאה בלבד של מצב ההשתקה
                             || q.equals(me + "ptt") || q.startsWith(me + "ptt/") || q.equals(me + "pttLast") || q.equals(me + "pttReq")
                             || q.equals(me + "st/alert")
-                            || (q.equals(me + "cfg/pttMute") && "GET".equals(method)));
+                            || (q.equals(me + "cfg/pttMute") && "GET".equals(method))
+                            // 📅 הסכם שעות: קריאת ההסכם, ושליחת ההצעה של נחמן
+                            || (q.equals(me + "cfg/deal") && "GET".equals(method)) || q.equals(me + "deal/prop"));
                     if (!okPath) throw new Exception("נתיב לא מורשה");
                     res = Fb.raw(method, path, body == null || body.isEmpty() ? null : body);
                 } catch (Exception e) { ok = 0; res = String.valueOf(e.getMessage()); }

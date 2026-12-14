@@ -314,6 +314,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 <body>
 
 <div id="v-today">
+  <div id="dealCard"></div>
   <div class="top">
     <div class="hd">
       <b id="hDate">…</b>
@@ -1725,6 +1726,75 @@ function dnsCheck(){
 }
 setInterval(dnsCheck, 5000); setTimeout(dnsCheck, 1500);
 window.PTT_MUTE = undefined;
+/* ======================= 📅 הסכם שעות עם אבא ======================= */
+let DEAL = null, DW = null;
+const STOPWATCH = `<svg viewBox="0 0 100 110" width="74" height="82" style="flex:none"><defs><radialGradient id="swg" cx="40%" cy="35%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dbeafe"/></radialGradient></defs>
+  <rect x="42" y="2" width="16" height="10" rx="3" fill="#f59e0b"/><rect x="47" y="10" width="6" height="8" fill="#94a3b8"/>
+  <rect x="78" y="18" width="12" height="6" rx="3" fill="#94a3b8" transform="rotate(40 84 21)"/>
+  <circle cx="50" cy="62" r="42" fill="#ef4444"/><circle cx="50" cy="62" r="35" fill="url(#swg)"/>
+  ${Array.from({length:12},(_,i)=>`<rect x="49" y="29" width="2" height="${i%3?4:7}" fill="#334155" transform="rotate(${i*30} 50 62)"/>`).join("")}
+  <g><rect x="48.5" y="33" width="3" height="31" rx="1.5" fill="#dc2626"/><animateTransform attributeName="transform" type="rotate" from="0 50 62" to="360 50 62" dur="6s" repeatCount="indefinite"/></g>
+  <circle cx="50" cy="62" r="4" fill="#0f172a"/></svg>`;
+const dealWins = w => (w||[]).map(x => `${x.f && x.f.startsWith("sunset") ? `${Math.abs(+x.f.slice(6)||0)} דק' ${(+x.f.slice(6)||0) < 0 ? "לפני" : "אחרי"} השקיעה (היום ${hm2(sunsetMin(new Date()) + (+x.f.slice(6)||0))})` : x.f} עד ${x.t}`);
+function dealLeft(){
+  const ms = Math.max(0, (DEAL.due||0) - Date.now()), d = Math.floor(ms/864e5), h = Math.floor(ms/36e5)%24, m = Math.floor(ms/6e4)%60, sc = Math.floor(ms/1e3)%60;
+  return (d ? d + (d===1 ? " יום ו־" : " ימים ו־") : "") + pad(h)+":"+pad(m)+":"+pad(sc);
+}
+function renderDeal(){
+  const el = $("dealCard"); if(!el) return;
+  if(!DEAL || !DEAL.on || DEAL.done){ el.innerHTML = ""; return; }
+  const late = Date.now() >= DEAL.due, defW = (((DEAL.def||{}).days||{})[0]) || [], sent = DEAL.prop && DEAL.prop.t;
+  const dueTxt = new Date(DEAL.due).toLocaleString("he-IL",{weekday:"long",hour:"2-digit",minute:"2-digit"});
+  el.innerHTML = `<div class="card" style="border:2px solid #f59e0b;background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(239,68,68,.15))">
+    <div style="display:flex;gap:12px;align-items:center">${STOPWATCH}<div style="flex:1">
+      <b style="font-size:17px">${late ? "⌛ הזמן נגמר!" : `${esc(FIRST)}, יש לך עד ${esc(dueTxt)}`}</b>
+      <div style="margin-top:4px">${late ? "לא קבעת שעות בזמן – הנגן ננעל לפי השעות של אבא. אפשר עדיין להציע לאבא שעות משלך." : "להגדיר שעות מסודרות עם הגבלות זמן – מתי הנגן נעול ומתי פתוח."}</div>
+      ${late ? "" : `<div id="dealCnt" style="font-size:26px;font-weight:800;color:#fde68a;font-variant-numeric:tabular-nums;direction:ltr;text-align:right">${dealLeft()}</div>`}
+    </div></div>
+    <div style="margin-top:8px;font-size:14px">${late ? "🔒 השעות של אבא עכשיו:" : "אם לא תעדכן – אלה יהיו השעות:"}<br>${dealWins(defW).map(x=>"🔒 נעול "+x).join("<br>")}</div>
+    ${sent ? `<div style="margin-top:8px;color:#bbf7d0">📨 שלחת לאבא: ${dealWins(DEAL.prop.w).map(x=>"🔒 "+x).join(" · ")} – מחכה לאישור</div>` : ""}
+    <button class="y" style="width:100%;margin-top:10px" onclick="dealForm()">⏰ ${sent ? "לשנות את ההצעה שלי" : "להגדיר את השעות שלי"}</button></div>`;
+}
+setInterval(() => { const c = $("dealCnt"); if(c && DEAL && !DEAL.done) c.textContent = dealLeft(); }, 1000);
+async function dealRefresh(){
+  try{
+    const d = await fbD("GET", "cfg/deal"); const was = JSON.stringify(DEAL); DEAL = d || null;
+    if(DEAL && DEAL.on && !DEAL.done){ const p = await fbD("GET", "deal/prop").catch(()=>null); if(p) DEAL.prop = p; }
+    if(JSON.stringify(DEAL) !== was) renderDeal();
+    // פעם ביום – חלון גדול
+    if(DEAL && DEAL.on && !DEAL.done && LS.get("dealPop") !== dk(new Date())){
+      LS.set("dealPop", dk(new Date()));
+      showModal(STOPWATCH, Date.now() < DEAL.due ? "⏰ השעון מתקתק!" : "⌛ הזמן נגמר!", Date.now() < DEAL.due
+        ? `${esc(FIRST)}, יש לך עד <b>${new Date(DEAL.due).toLocaleString("he-IL",{weekday:"long",hour:"2-digit",minute:"2-digit"})}</b> להגדיר שעות מסודרות – מתי הנגן נעול ומתי פתוח.<br><br>אם לא תעדכן – אלה יהיו השעות:<br>${dealWins(((DEAL.def||{}).days||{})[0]).map(x=>"🔒 נעול "+x).join("<br>")}`
+        : `לא קבעת שעות בזמן – הנגן ננעל לפי השעות של אבא.`, "⏰ להגדיר עכשיו", "", () => dealForm());
+    }
+  }catch(e){}
+}
+function dealForm(){
+  DW = JSON.parse(JSON.stringify((DEAL && DEAL.prop && DEAL.prop.w) || [{f:"22:00",t:"07:00"}]));
+  const rows = () => DW.map((w,i) => `<div style="display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap">🔒 נעול מ־
+      ${w.f.startsWith("sunset") ? `<b>20 דק' לפני השקיעה</b>` : `<input class="inp" type="time" value="${w.f}" style="width:110px" oninput="DW[${i}].f=this.value">`}
+      עד <input class="inp" type="time" value="${w.t}" style="width:110px" oninput="DW[${i}].t=this.value">
+      <button class="ghost sm" onclick="DW.splice(${i},1);$('dwRows').innerHTML=dwRows()">✕</button></div>`).join("");
+  window.dwRows = rows;
+  modalForm("⏰ השעות שלי", `<p class="muted">מתי הנגן יהיה נעול כל יום? (בשאר הזמן הוא פתוח). אבא יאשר.</p>
+    <div id="dwRows">${rows()}</div>
+    <div class="grid2"><button class="ghost sm" onclick="DW.push({f:'14:00',t:'16:00'});$('dwRows').innerHTML=dwRows()">➕ עוד נעילה</button>
+    <button class="ghost sm" onclick="DW.push({f:'sunset-20',t:'19:30'});$('dwRows').innerHTML=dwRows()">🌅 נעילה מהשקיעה</button></div>`, dealSend, "📨 שלח לאבא לאישור");
+}
+async function dealSend(){
+  const w = (DW||[]).filter(x => x.f && x.t);
+  if(!w.length) return toast("צריך לפחות נעילה אחת");
+  try{
+    await fbD("PUT", "deal/prop", {w, t: Date.now()});
+    DEAL = Object.assign({}, DEAL, {prop: {w, t: Date.now()}}); renderDeal();
+    tellDad(`📅 ${KID} הציע שעות נעילה: ${dealWins(w).join(" · ")} – לאישור בלשונית ⏰ זמן מסך`);
+    toast("📨 נשלח לאבא!");
+  }catch(e){ toast("אין אינטרנט – נסה שוב"); }
+}
+setTimeout(dealRefresh, 1500);
+setInterval(() => { if(!document.hidden) dealRefresh(); }, 60000);
+
 async function pttMuteRefresh(){ try{ const m = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = m; const b = $("chatPttB"); if(b) b.classList.toggle("muted", m); }catch(e){} }
 setTimeout(() => { try{ pttBind(); }catch(e){} pttMuteRefresh(); }, 500);
 setInterval(() => { if(!document.hidden) pttMuteRefresh(); }, 20000);
