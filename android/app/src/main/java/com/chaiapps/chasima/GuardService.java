@@ -1463,9 +1463,34 @@ public class GuardService extends AccessibilityService {
             try {
                 JSONObject a = new JSONObject().put("p", p).put("n", Apps.label(this, p)).put("s", s0).put("e", now);
                 if (Apps.isGame(this, p)) a.put("g", 1);
-                Fb.post("d/" + Cfg.deviceId(this) + "/act/" + Cfg.today(), a.toString());
+                a.put("day", new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date(s0)));
+                // 📴 נשמר קודם בנגן – נשלח מיד, ואם אין אינטרנט – ברגע שיתחבר
+                java.io.File f = new java.io.File(actDir(), s0 + "_" + Math.abs(p.hashCode()) + ".json");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(a.toString().getBytes("UTF-8")); }
             } catch (Exception ignored) {}
+            flushAct();
         });
+    }
+
+    private java.io.File actDir() { java.io.File d = new java.io.File(getFilesDir(), "actq"); if (!d.exists()) d.mkdirs(); return d; }
+
+    /** 📮 שולח את כל הפעילות שנשמרה בנגן (גם מזמן שלא היה אינטרנט). מפתח קבוע – בלי כפילויות. */
+    private void flushAct() {
+        try {
+            java.io.File[] fs = actDir().listFiles();
+            if (fs == null || fs.length == 0) return;
+            java.util.Arrays.sort(fs);
+            for (java.io.File f : fs) {
+                byte[] b = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int r = 0; while (r < b.length) { int k = in.read(b, r, b.length - r); if (k < 0) break; r += k; } }
+                JSONObject a = new JSONObject(new String(b, "UTF-8"));
+                String day = a.optString("day", Cfg.today()); a.remove("day");
+                if (System.currentTimeMillis() - a.optLong("s", 0) > 7 * 864e5) { f.delete(); continue; }   // ישן מדי
+                try { Fb.put("d/" + Cfg.deviceId(this) + "/act/" + day + "/" + f.getName().replace(".json", ""), a.toString()); }
+                catch (Exception e) { return; }   // עדיין אין אינטרנט – ננסה בפעם הבאה
+                f.delete();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void beat() {
@@ -1482,6 +1507,7 @@ public class GuardService extends AccessibilityService {
                 st.put("scr", screenOn());
                 st.put("game", !pkg.isEmpty() && Apps.isGame(this, pkg));
                 st.put("guard", true);
+                flushAct();
                 st.put("punUntil", punished(this) ? Cfg.p(this).getLong("punishUntil", 0) : 0);   // 😤 עונש פעיל – שאבא יראה ויוכל לשחרר
                 st.put("prankOn", Cfg.p(this).getBoolean("prankActive", false));
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
