@@ -130,6 +130,22 @@ public class GuardService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { onClick(e); return; }
+        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            // 📲 קובץ שמתקבל בבלוטות' – מההתראה של "שיתוף Bluetooth"
+            try {
+                if (e.getPackageName() != null && e.getPackageName().toString().toLowerCase(java.util.Locale.US).contains("bluetooth")) {
+                    StringBuilder t = new StringBuilder();
+                    for (CharSequence cs : e.getText()) t.append(' ').append(cs);
+                    android.os.Parcelable pd = e.getParcelableData();
+                    if (pd instanceof android.app.Notification) {
+                        android.os.Bundle ex = ((android.app.Notification) pd).extras;
+                        if (ex != null) for (String k : new String[]{"android.title", "android.text", "android.bigText", "android.subText"}) { Object v = ex.get(k); if (v != null) t.append(' ').append(v); }
+                    }
+                    btCheck(t.toString());
+                }
+            } catch (Exception ignored) {}
+            return;
+        }
         if (e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (e.getPackageName() == null) return;
         String pkg = e.getPackageName().toString();
@@ -138,6 +154,7 @@ public class GuardService extends AccessibilityService {
             if (!isHome(pkg)) return;
         }
         maybePrank();
+        if (pkg.toLowerCase(java.util.Locale.US).contains("bluetooth")) main.postDelayed(() -> { try { btCheck(screenText()); } catch (Exception ignored) {} }, 350);
         boolean changed = !pkg.equals(current);
         // 📖 מאיפה הגיע חלון ההתקנה (ברסלב פרו פותח אותו בעצמו כשהוא מתעדכן)
         if (changed && Rules.isInstaller(pkg) && !Rules.isInstaller(current)) { instFrom = current; instAt = System.currentTimeMillis(); }
@@ -530,6 +547,78 @@ public class GuardService extends AccessibilityService {
         final String msg = "⚠️ נחמן ניסה להיכנס להגדרות מוגנות: " + what + " · "
                 + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now));
         io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("alert", msg).toString()); } catch (Exception ignored) {} });
+    }
+
+    // ---------- 📲 קבצים שמתקבלים בבלוטות' ----------
+    private static final java.util.regex.Pattern BT_FILE = java.util.regex.Pattern.compile(
+            "([^\\s/\\\\:\"'״׳]{1,120}\\.(mp4|mkv|avi|mov|3gp|webm|m4v|wmv|flv|mpg|mpeg|ts|vob|mp3|m4a|wav|ogg|aac|flac|amr|opus|apk|xapk|jpg|jpeg|png|gif|webp|pdf|zip|rar|7z|doc|docx|txt))\\b",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern BT_SIZE = java.util.regex.Pattern.compile(
+            "(\\d+(?:[.,]\\d+)?)\\s*(GB|MB|KB|ג'?יגה|גיגה|מגה|קילו|ג\"ב|מ\"ב|ק\"ב|ג״ב|מ״ב|ק״ב)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final String[] BT_VIDEO = {"mp4", "mkv", "avi", "mov", "3gp", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "vob"};
+    private final java.util.LinkedHashMap<String, Long> btSeen = new java.util.LinkedHashMap<>();
+
+    private void btCheck(String t) {
+        if (t == null || t.isEmpty()) return;
+        java.util.regex.Matcher fm = BT_FILE.matcher(t);
+        String name = fm.find() ? fm.group(1) : "";
+        String ext = name.isEmpty() ? "" : name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.US);
+        double mb = -1; String szTxt = "";
+        java.util.regex.Matcher sm = BT_SIZE.matcher(t);
+        if (sm.find()) {
+            try {
+                double v = Double.parseDouble(sm.group(1).replace(',', '.'));
+                String u = sm.group(2).toLowerCase(java.util.Locale.US);
+                mb = u.startsWith("g") || u.startsWith("ג") ? v * 1024 : u.startsWith("k") || u.startsWith("ק") ? v / 1024 : v;
+                szTxt = sm.group(0);
+            } catch (Exception ignored) {}
+        }
+        if (name.isEmpty() && mb < 0) return;
+        String key = name.isEmpty() ? szTxt : name;
+        long now = System.currentTimeMillis();
+        Long prev = btSeen.get(key);
+        if (prev != null && now - prev < 30 * 60000L) return;          // כבר טופל (ההתראה מתעדכנת תוך כדי ההעברה)
+        btSeen.put(key, now);
+        if (btSeen.size() > 40) { java.util.Iterator<String> it = btSeen.keySet().iterator(); it.next(); it.remove(); }
+        boolean video = false;
+        for (String v : BT_VIDEO) if (v.equals(ext)) { video = true; break; }
+        boolean apk = ext.equals("apk") || ext.equals("xapk");
+        boolean big = !apk && mb >= 100;                               // קובץ גדול (לא תוכנה) – כנראה סרט/פרק
+        final String nm = name, sz = szTxt;
+        final boolean warn = video || big;
+        // 📮 לאבא: כל קובץ נרשם ביומן; סרטון/קובץ גדול – גם התראה מיידית
+        io.execute(() -> {
+            try {
+                JSONObject o = new JSONObject().put("n", nm).put("sz", sz).put("t", now).put("w", warn);
+                Fb.post("d/" + Cfg.deviceId(this) + "/btlog", o.toString());
+            } catch (Exception ignored) {}
+        });
+        if (!warn) return;
+        Outbox.event(this, "bt|" + (nm.isEmpty() ? "קובץ" : nm) + "|" + sz);
+        main.post(() -> {
+            try {
+                startActivity(new Intent(this, BannerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra("txt", "נחמן הצדיק, אתה בטוח שבא לך להיחשף לשטויות של העולם הזה?\nעדיף לדבר עם אבא לפני כן.\nאוהב אותך! ❤️"));
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private String screenText() {
+        android.view.accessibility.AccessibilityNodeInfo root;
+        try { root = getRootInActiveWindow(); } catch (Exception e) { return ""; }
+        if (root == null) return "";
+        StringBuilder sb = new StringBuilder();
+        java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(root);
+        int n = 0;
+        while (!q.isEmpty() && n < 400) {
+            android.view.accessibility.AccessibilityNodeInfo x = q.poll();
+            n++;
+            if (x == null) continue;
+            if (x.getText() != null) sb.append(' ').append(x.getText());
+            for (int i = 0; i < x.getChildCount(); i++) { try { q.add(x.getChild(i)); } catch (Exception ignored) {} }
+        }
+        return sb.toString();
     }
 
     private boolean screenHas(String[] words) {

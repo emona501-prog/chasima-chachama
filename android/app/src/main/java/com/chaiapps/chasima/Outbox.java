@@ -104,6 +104,11 @@ final class Outbox {
                     if (send != null) Fb.patch(base + "/loc", send.toString());
                     String w = e.optString("w", "pin");
                     String head = "🔐 3 ניסיונות שגויים של קוד הורה";
+                    if (w.startsWith("bt|")) {
+                        String[] pp = w.split("\\|", -1);
+                        head = "🎬 נחמן מקבל בבלוטות' קובץ צפייה / קובץ גדול: " + (pp.length > 1 ? pp[1] : "") + (pp.length > 2 && !pp[2].isEmpty() ? " (" + pp[2] + ")" : "")
+                                + " · קפצה לו הודעה לדבר איתך קודם";
+                    }
                     if (w.startsWith("uninstall")) {
                         String[] pp = w.split("\\|");
                         boolean soft = pp.length > 2 && "soft".equals(pp[2]);
@@ -114,7 +119,7 @@ final class Outbox {
                     String msg = head + " · " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(t)) + (late ? " (קרה כשהנגן היה בלי אינטרנט, " + new java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(new java.util.Date(t)) + ")" : "")
                             + (cur[0] != null ? " – נשלח המיקום הנוכחי" : "");
                     JSONObject st = new JSONObject().put("alert", msg);
-                    if (!w.startsWith("uninstall")) st.put("pinLock", t);
+                    if (!w.startsWith("uninstall") && !w.startsWith("bt|")) st.put("pinLock", t);
                     if (then != null) st.put("locThen", then);
                     Fb.patch(base + "/st", st.toString());
                 }
