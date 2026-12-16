@@ -204,6 +204,7 @@ body.chatonly .chatbar{bottom:env(safe-area-inset-bottom)}body.chatonly .pend{bo
 .stp .v small{display:block;font-size:10px;color:var(--dim);font-weight:700}
 .it.chi{flex-wrap:wrap}.chs{display:flex;gap:6px;width:100%}
 .chs span{flex:1;text-align:center}
+.chs.prs{flex-wrap:wrap}.chs.prs span{flex:1 1 30%;font-size:12px;padding:8px 4px}
 .chs span{font-size:13px;padding:9px 6px;border-radius:10px;background:#ffffff14;font-weight:700;color:var(--dim);border:1px solid var(--line)}
 .chs span.on{background:var(--green);color:#fff;border-color:var(--green)}
 .chs span.on.k2{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#2a1600}
@@ -558,6 +559,10 @@ const CATS = [
   {id:"midot", n:"מידות ובית", e:"💛"},
 ];
 const PR3 = (a,b) => [{n:"לא התפללתי",p:0},{n:"התפללתי",p:a},{n:"בכוונה 🔥",p:b}];
+// 🙏 דרגות בתפילה – אפשר לצבור כמה ביחד (שחרית שווה הכי הרבה, אחריה מנחה, אחריה ערבית)
+const PRLV = (b,z,s2,r,m) => [{k:"b",n:"✅ התפללתי",p:b},{k:"z",n:"⏰ בזמן",p:z},{k:"s",n:"📖 שלמה",p:s2},{k:"r",n:"🤐 רצופה",p:r},{k:"m",n:"💯 מאה אחוז",p:m}];
+const PR_DEF = {shacharit: PRLV(10,5,8,5,7), mincha: PRLV(7,4,6,4,4), arvit: PRLV(6,3,4,3,4)};
+const PR_HINT = {z:"מתחילת התפילה", s:"מההתחלה עד הסוף", r:"בלי אף מילה באמצע", m:"ריכוז מלא – בלי לסמן ובלי להסתכל מסביב"};
 // 🎨 אייקוני תלת-מימד לסעיפים (ic/<id>.png) – אם אין, אימוג׳י
 const ICON_IDS = ["bed","tidy","shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
 function ie(it, px){
@@ -565,11 +570,11 @@ function ie(it, px){
   return ICON_IDS.includes(id) ? `<img class="i3d" src="ic/${id}.png" alt="" style="width:${px||30}px;height:${px||30}px">` : (it.e || "⭐");
 }
 const DEF_ITEMS = [
-  {id:"shacharit", n:"שחרית", e:"🌅", c:"tfila", t:"ch", o:PR3(10,20)},
+  {id:"shacharit", n:"שחרית", e:"🌅", c:"tfila", t:"pr", lv:PRLV(10,5,8,5,7)},
   {id:"talk_s",    n:"דיברתי באמצע שחרית", e:"🤐", c:"tfila", t:"neg", p:10},
-  {id:"mincha",    n:"מנחה", e:"☀️", c:"tfila", t:"ch", o:PR3(8,15)},
+  {id:"mincha",    n:"מנחה", e:"☀️", c:"tfila", t:"pr", lv:PRLV(7,4,6,4,4)},
   {id:"talk_m",    n:"דיברתי באמצע מנחה", e:"🤐", c:"tfila", t:"neg", p:10},
-  {id:"arvit",     n:"ערבית", e:"🌙", c:"tfila", t:"ch", o:PR3(8,15)},
+  {id:"arvit",     n:"ערבית", e:"🌙", c:"tfila", t:"pr", lv:PRLV(6,3,4,3,4)},
   {id:"talk_a",    n:"דיברתי באמצע ערבית", e:"🤐", c:"tfila", t:"neg", p:10},
   {id:"lm",        n:"ליקוטי מוהר״ן", e:"📘", c:"limud", t:"min", p:2},
   {id:"lh",        n:"ליקוטי הלכות", e:"📗", c:"limud", t:"min", p:2},
@@ -578,6 +583,7 @@ const DEF_ITEMS = [
   {id:"smt",       n:"שניים מקרא ואחד תרגום (העלייה של היום)", e:"📖", c:"limud", t:"chk", p:10},
   {id:"gmara",     n:"גמרא / משניות", e:"🕯️", c:"limud", t:"min", p:2},
   {id:"tehilim",   n:"תהילים", e:"🎵", c:"limud", t:"min", p:1},
+  {id:"bein_l",    n:"לימוד בין מנחה לערבית", e:"🌇", c:"limud", t:"min", p:2, max:15},
   {id:"mikve",     n:"מקווה", e:"💧", c:"avoda", t:"chk", p:15},
   {id:"hitbo",     n:"התבודדות", e:"🌳", c:"avoda", t:"min", p:2},
   {id:"brachot",   n:"ברכות בכוונה", e:"🍎", c:"avoda", t:"chk", p:5},
@@ -603,6 +609,16 @@ const DEF_PRIZES = [
   {id:"big", n:"מתנה מיוחדת לבחירה", e:"🎁", cost:5000, k:"gift"},
 ];
 const DEF_SET = () => ({target:150, bonus:30, rate:100, bpPts:15, items:DEF_ITEMS, prizes:DEF_PRIZES, at:0});
+function migratePr(set){
+  let ch = false;
+  for(const it of set.items){ if(PR_DEF[it.id] && it.t !== "pr"){ it.t = "pr"; it.lv = JSON.parse(JSON.stringify(PR_DEF[it.id])); delete it.o; ch = true; } }
+  if(!set.items.some(i => i.id === "bein_l")){
+    const k = set.items.findIndex(x => x.id === "tehilim");
+    set.items.splice(k < 0 ? set.items.length : k+1, 0, {id:"bein_l", n:"לימוד בין מנחה לערבית", e:"🌇", c:"limud", t:"min", p:2, max:15}); ch = true;
+  }
+  if(ch) set.at = Math.max(Date.now(), (set.at||0) + 1);
+  return set;
+}
 const bpPts = () => (D.set.bpPts === undefined || D.set.bpPts === null) ? 15 : (+D.set.bpPts || 0);
 const STEPS = 10;
 
@@ -621,6 +637,8 @@ function load(){
       {id:"tidy", n:"ארגון: בגדים בארון או בכביסה, נעליים במקום – שום דבר לא מטייל בבית", e:"🧺", c:"guf", t:"chk", p:10});
     o.set.at = Date.now();
   }
+  // 🙏 תפילה בדרגות + 🌇 לימוד בין מנחה לערבית
+  if(o.set.items) migratePr(o.set);
   // 🤐 "דיברתי בתפילה" – עכשיו לכל תפילה בנפרד (שחרית / מנחה / ערבית), ליד התפילה עצמה
   if(o.set.items && o.set.items.some(i=>i.id==="talk")){
     const old = o.set.items.find(i=>i.id==="talk"), p = old.p || 10;
@@ -697,7 +715,7 @@ async function pull(first){
   if(!NB) return;
   try{
     const set = await fb("GET","set");
-    if(set && (set.at||0) > (D.set.at||0)) { D.set = Object.assign(DEF_SET(), set); renderAll(); }
+    if(set && (set.at||0) > (D.set.at||0)) { D.set = Object.assign(DEF_SET(), set); if(D.set.items) migratePr(D.set); renderAll(); }
     else if(!set || (D.set.at||0) > (set.at||0)) enqueue("PUT","set", D.set);
     const kupa = await fb("GET","kupa") || {};
     const before = JSON.stringify(D.kupa);
@@ -756,10 +774,16 @@ function itemPts(it, v){
   if(v===undefined || v===null || v===false || v===0) return 0;
   if(it.t==="chk") return v ? (+it.p||0) : 0;
   if(it.t==="neg") return v ? -(+it.p||0) : 0;
-  if(it.t==="min") return Math.round((+v||0) * (+it.p||0));
+  if(it.t==="min") return Math.round(Math.min(+v||0, it.max || 1e9) * (+it.p||0));
   if(it.t==="ch")  return +((it.o||[])[v]||{}).p || 0;
+  if(it.t==="pr")  return prPts(it, v);
   return 0;
 }
+// 🙏 ערך תפילה: {b,z,s,r,m}. (ערך ישן: 1 = התפללתי, 2 = בכוונה)
+function prObj(v){ if(v && typeof v === "object") return v; return +v===2 ? {b:1,m:1} : +v>0 ? {b:1} : {}; }
+function prPts(it, v){ const o = prObj(v); if(!o.b) return 0; return (it.lv||[]).reduce((a,l) => a + (o[l.k] ? (+l.p||0) : 0), 0); }
+function itemOn(it, v){ return it.t==="neg" ? !!v : (it.t==="min"||it.t==="ch"||it.t==="pr") ? itemPts(it, v) > 0 : !!v; }
+const fullPrayer = v => ["shacharit","mincha","arvit"].some(id => { const o = prObj(v[id]); return o.b && o.s; });
 function calc(key){
   const day = D.days[key] || {v:{}};
   const v = day.v || {};
@@ -983,13 +1007,16 @@ function renderTable(){
     let sum = 0; for(const it of its) sum += itemPts(it, v[it.id]);
     h += `<div class="card cat"><h3>${["tfila","limud","avoda","guf","midot"].includes(c.id) ? `<img class="i3d" src="ic/cat_${c.id}.png" style="width:30px;height:30px">` : c.e} ${esc(c.n)}<small>${P(sum)}</small></h3>`;
     for(const it of its){
-      const val = v[it.id], on = it.t==="min" ? (+val>0) : it.t==="ch" ? (+val>0) : !!val;
+      const val = v[it.id], on = itemOn(it, val);
       const bad = it.t==="neg";
       let ctl = "", sub = "";
       if(it.t==="chk"){ sub = P(+it.p); ctl = `<div class="tick">${on?"✓":""}</div>`;
         if(it.id==="smt" && bpApp() && !on) ctl = `<button class="ghost sm" style="flex:none;padding:7px 9px;font-size:12px" onclick="event.stopPropagation();bpGo('smt')">📖 פתח</button>` + ctl; }
       if(it.t==="neg"){ sub = P(-it.p) + " (שובר שלב!)"; ctl = `<div class="tick">${on?"✗":""}</div>`; }
-      if(it.t==="min"){ sub = `${it.p} נק׳ לכל דקה${on?` · `+P(itemPts(it,val)):""}`;
+      if(it.t==="pr"){ const o = prObj(val);
+        sub = on ? P(itemPts(it,val)) + (o.s ? " · 📖 תפילה שלמה!" : "") : (it.lv||[]).map((l,i)=>`${i?"+":""}${l.p}`).join(" · ");
+        ctl = `<div class="chs prs">${(it.lv||[]).map(l=>`<span class="${o[l.k]?"on":""} ${l.k!=="b"?"k2":""}" title="${esc(PR_HINT[l.k]||"")}" onclick="event.stopPropagation();setLv('${it.id}','${l.k}')">${esc(l.n)} ${l.k==="b"?"":"+"}${l.p}</span>`).join("")}</div>`; }
+      if(it.t==="min"){ sub = `${it.p} נק׳ לכל דקה${it.max?` (עד ${it.max} דק׳)`:""}${on?` · `+P(itemPts(it,val)):""}`;
         ctl = `<div class="stp"><button class="ghost" onclick="event.stopPropagation();addMin('${it.id}',-1)">−</button><div class="v" onclick="event.stopPropagation();typeMin('${it.id}')">${+val||0}<small>דק׳</small></div><button onclick="event.stopPropagation();addMin('${it.id}',1)" dir="ltr">+1</button><button class="g" onclick="event.stopPropagation();addMin('${it.id}',5)" dir="ltr">+5</button></div>`; }
       if(it.t==="ch"){ sub = on ? P(itemPts(it,val)) : (it.o||[]).slice(1).map(o=>`${o.n.replace(/ 🔥/,"")} ${o.p}`).join(" · ");
         ctl = `<div class="chs">${(it.o||[]).map((o,i)=>`<span class="${+val===i&&(i>0||val!==undefined)?"on":""} ${i===2?"k2":""}" onclick="event.stopPropagation();setCh('${it.id}',${i})">${esc(o.n)}</span>`).join("")}${["shacharit","mincha","arvit"].includes(it.id) ? `<span class="otb ${v[it.id+"_ot"]?"on":""}" onclick="event.stopPropagation();toggleOT('${it.id}')">⏰ בזמן</span>` : ""}</div>`; }
@@ -1000,7 +1027,7 @@ function renderTable(){
         if(!ex && !ro) sub += ` <a class="exl" onclick="event.stopPropagation();excuse('${it.id}')">🙋 אי אפשר היום?</a>`;
       }
       const tap = (it.t==="chk"||it.t==="neg") ? `onclick="toggle('${it.id}')"` : "";
-      h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
+      h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"||it.t==="pr"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
         <div class="ic">${ie(it, 44)}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span></div>${ctl}</div>`;
     }
     h += `</div>`;
@@ -1024,17 +1051,14 @@ const DEF_WHEEL = [
 ];
 const wheelSlices = () => (D.set.wheel && D.set.wheel.length >= 2) ? D.set.wheel : DEF_WHEEL;
 /** יום מושלם: כל הסעיפים נעשו (או קיבלו פטור עם סיבה), ובלי סימונים שליליים */
+// 🎡 גלגל המזל – סיבוב אחד ביום כש: 🪜 ראש הסולם + 🙏 תפילה אחת שלמה + 👧👦 לקח את חן או את דניאל
 function wheelState(key){
-  const day = D.days[key] || {v:{}}, v = day.v || {}, ex = day.ex || {};
-  const miss = [], bad = [];
-  for(const it of items()){
-    if(it.hid) continue;
-    const val = v[it.id];
-    if(it.t === "neg"){ if(val) bad.push(it); continue; }
-    const on = it.t==="min" ? (+val>0) : it.t==="ch" ? (+val>0) : !!val;
-    if(!on && !ex[it.id]) miss.push(it);
-  }
-  return {ok: !miss.length && !bad.length, miss, bad, spun: day.wh || null};
+  const day = D.days[key] || {v:{}}, v = day.v || {};
+  const st = calc(key), target = Math.max(10, +D.set.target||150), miss = [];
+  if(!st.top) miss.push({e:"🪜", n:`עוד ${Math.max(0, target - st.raw)} נקודות לראש הסולם`});
+  if(!fullPrayer(v)) miss.push({e:"🙏", n:"תפילה אחת שלמה (📖)"});
+  if(!v.take_chen && !v.take_dan) miss.push({e:"👧👦", n:"לקחת את חן או את דניאל"});
+  return {ok: !miss.length, miss, bad: [], spun: day.wh || null};
 }
 function renderWheel(){
   const box = $("wheelBox"); if(!box) return;
@@ -1044,11 +1068,11 @@ function renderWheel(){
   if(w.ok){
     box.innerHTML = `<div class="card wcard on" onclick="${ro?"":"spinWheel()"}"><div class="wico spin"><img src="ic/wheel.png" style="width:52px;height:52px"></div><div style="flex:1"><b style="font-size:18px">יום מושלם! 🎉</b><div>גלגל המזל נפתח – לחץ לסובב!</div></div><button class="y" style="flex:none">סובב!</button></div>`; return; }
   const n = w.miss.length + w.bad.length;
-  const list = w.miss.slice(0,4).map(it=>esc(it.n.split(" – ")[0].split(":")[0])).join(" · ") + (w.miss.length>4?` ועוד ${w.miss.length-4}`:"");
-  box.innerHTML = `<div class="card wcard lk" onclick="wheelInfo()"><div class="wico">🔒</div><div style="flex:1"><b>גלגל המזל 🎡</b><div class="muted">${w.bad.length ? "נפתח רק ביום בלי דיבור בתפילה ובלי עצבים" : `נפתח כשמסיימים הכל – חסרים עוד ${n}`}</div>${w.miss.length?`<div class="muted" style="font-size:12px">${list}</div>`:""}</div></div>`;
+  const list = w.miss.map(it=>`${it.e} ${esc(it.n)}`).join(" · ");
+  box.innerHTML = `<div class="card wcard lk" onclick="wheelInfo()"><div class="wico">🔒</div><div style="flex:1"><b>גלגל המזל 🎡</b><div class="muted">נפתח כשמשלימים ${w.miss.length===1?"עוד דבר אחד":`עוד ${w.miss.length} דברים`}:</div>${w.miss.length?`<div class="muted" style="font-size:12px">${list}</div>`:""}</div></div>`;
 }
 function wheelInfo(){
-  showModal("🎡", "איך פותחים את גלגל המזל?", `ביום שעושים <b>את כל המשימות</b> – בלי דיבור בתפילה ובלי עצבים – נפתח גלגל מזל עם נקודות ופרסים אמיתיים!<br><br>🙋 משימה שבאמת אי אפשר לעשות היום (חולה, דניאל לא הלך לתלמוד תורה, לא הייתי בעיר…)? לוחצים על 🙋 ליד המשימה וכותבים את הסיבה. אבא רואה את הסיבה.`, "הבנתי 💪");
+  showModal("🎡", "איך פותחים את גלגל המזל?", `סיבוב אחד ביום, כשמשלימים את שלושת הדברים:<br><br>🪜 <b>ראש הסולם</b> (${Math.max(10, +D.set.target||150)} נקודות)<br>🙏 <b>תפילה אחת שלמה</b> – מההתחלה עד הסוף (📖)<br>👧👦 <b>לקחת את חן או את דניאל</b><br><br>בגלגל יש נקודות ופרסים אמיתיים! 🎁`, "הבנתי 💪");
 }
 let wheelWasOk = null;
 function wheelCheck(){
@@ -1148,6 +1172,12 @@ function setVal(id, val, srcEl){
   renderScore(anim);
 }
 function toggle(id){ const v = (D.days[VIEW]||{v:{}}).v||{}; setVal(id, v[id] ? 0 : true); }
+function setLv(id, k){
+  const v = (D.days[VIEW]||{v:{}}).v||{}, o = Object.assign({}, prObj(v[id]));
+  if(o[k]){ delete o[k]; if(k === "b") for(const x in o) delete o[x]; }
+  else { o[k] = 1; o.b = 1; }
+  setVal(id, Object.keys(o).length ? o : 0);
+}
 function setCh(id, i){ const v = (D.days[VIEW]||{v:{}}).v||{}; setVal(id, +v[id]===i && i>0 ? 0 : i); }
 function addMin(id, n){ const v = (D.days[VIEW]||{v:{}}).v||{}; setVal(id, Math.max(0, Math.min(300, (+v[id]||0)+n))); }
 function typeMin(id){
@@ -1528,8 +1558,8 @@ function renderSet(){
   $("edList").innerHTML = CATS.map(c => {
     const its = items().filter(it=>it.c===c.id); if(!its.length) return "";
     return `<div class="muted" style="margin:10px 0 2px;font-weight:800">${c.e} ${c.n}</div>` + its.map(it => {
-      const unit = it.t==="min" ? "לדקה" : it.t==="neg" ? "מינוס" : it.t==="ch" ? "" : "נק׳";
-      const pts = it.t==="ch" ? (DAD ? (it.o||[]).slice(1).map((o,i)=>`<input class="pt" type="number" value="${o.p}" onchange="setOpt('${it.id}',${i+1},this.value)">`).join("") : (it.o||[]).slice(1).map(o=>o.p).join("/")+" נק׳")
+      const unit = it.t==="min" ? "לדקה" : it.t==="neg" ? "מינוס" : it.t==="ch"||it.t==="pr" ? "" : "נק׳";
+      const pts = it.t==="pr" ? (it.lv||[]).map(l=>l.p).join("/")+" נק׳" : it.t==="ch" ? (DAD ? (it.o||[]).slice(1).map((o,i)=>`<input class="pt" type="number" value="${o.p}" onchange="setOpt('${it.id}',${i+1},this.value)">`).join("") : (it.o||[]).slice(1).map(o=>o.p).join("/")+" נק׳")
         : (DAD ? `<input class="pt" type="number" value="${it.p}" onchange="setPts('${it.id}',this.value)">` : `${it.p} ${unit}`);
       return `<div class="ed"><span class="ic">${ie(it, 34)}</span><div class="nm">${esc(it.n)}<small>${pts}</small></div>
         ${it.own||DAD?`<button class="r sm" onclick="delItem('${it.id}')">🗑️</button>`:""}
@@ -1585,7 +1615,7 @@ function renderHelp(){
   const T = Math.max(10,+D.set.target||150);
   $("v-help").querySelector("ol li b").parentElement.innerHTML = `<b>מטפסים</b> – כל ${Math.round(T/STEPS)} נקודות = שלב, והשלבים שעברת נצבעים בזהב.`;
   const rows = items().filter(it=>!it.hid).map(it => {
-    const v = it.t==="ch" ? `${it.o[1].p} · בכוונה ${it.o[2].p}` : it.t==="min" ? `${it.p} לדקה` : it.t==="neg" ? `−${it.p}` : `${it.p}`;
+    const v = it.t==="pr" ? (it.lv||[]).map(l=>l.p).join("/") : it.t==="ch" ? `${it.o[1].p} · בכוונה ${it.o[2].p}` : it.t==="min" ? `${it.p} לדקה` : it.t==="neg" ? `−${it.p}` : `${it.p}`;
     return `<tr><td>${ie(it, 22)} ${esc(it.n)}</td><td><bdi>${v}</bdi></td></tr>`;
   });
   rows.push(`<tr><td>🏆 ראש הסולם (${T})</td><td>בונוס ${+D.set.bonus||0}</td></tr>`);
@@ -1792,6 +1822,20 @@ async function dealSend(){
     toast("📨 נשלח לאבא!");
   }catch(e){ toast("אין אינטרנט – נסה שוב"); }
 }
+// 📣 הסבר חד-פעמי על השינויים (תפילה בדרגות, לימוד בין מנחה לערבית, גלגל המזל)
+setTimeout(() => {
+  if(LS.get("chg_pr1")) return; LS.set("chg_pr1", "1");
+  const html = `<div style="text-align:right;line-height:1.7">
+    <b>🙏 תפילה – נקודות לפי דרגות</b> (אפשר לצבור כמה ביחד):<br>
+    ✅ התפללתי · ⏰ <b>בזמן</b> – מתחילת התפילה · 📖 <b>שלמה</b> – מההתחלה עד הסוף · 🤐 <b>רצופה</b> – בלי אף מילה באמצע · 💯 <b>מאה אחוז</b> – ריכוז מלא, בלי לסמן ובלי להסתכל מסביב<br>
+    🌅 שחרית עד 35 · ☀️ מנחה עד 25 · 🌙 ערבית עד 20<br>
+    <small>📖 שלמה: שחרית – מברכות השחר וקורבנות עד הסוף · מנחה – קורבנות, פתח אליהו, אשרי עד הסוף · ערבית – מההתחלה עד הסוף</small><br>
+    🤐 דיברת באמצע? עדיין מינוס 10 – דיברת הפסדת, התגברת הרווחת! 💪<br><br>
+    <b>🌇 לימוד בין מנחה לערבית</b> – 2 נקודות לכל דקה, עד 30 נקודות<br><br>
+    <b>🎡 גלגל המזל – סיבוב אחד ביום</b> כשמשלימים:<br>🪜 ראש הסולם · 🙏 תפילה אחת שלמה · 👧👦 לקחת את חן או את דניאל<br><br>בהצלחה צדיק! אבא אוהב אותך ❤️</div>`;
+  showModal("📣", "חדש בסולם!", html, "יאללה! 💪");
+  try{ fbD("POST", "chat", {from:"p", txt:"📣 חדש בסולם!\n🙏 תפילה לפי דרגות: ✅ התפללתי · ⏰ בזמן · 📖 שלמה · 🤐 רצופה · 💯 מאה אחוז (שחרית עד 35, מנחה עד 25, ערבית עד 20). דיברת באמצע – מינוס 10: דיברת הפסדת, התגברת הרווחת!\n🌇 לימוד בין מנחה לערבית – 2 נק׳ לדקה, עד 30\n🎡 גלגל המזל – פעם ביום: ראש הסולם + תפילה אחת שלמה + לקחת את חן או את דניאל\nבהצלחה צדיק! ❤️", t:{".sv":"timestamp"}}); }catch(e){}
+}, 2500);
 setTimeout(dealRefresh, 1500);
 setInterval(() => { if(!document.hidden) dealRefresh(); }, 60000);
 
@@ -1993,8 +2037,7 @@ function chalsFor(date){
   const sl = slotsFor(date);
   const res = out.map((c,i) => Object.assign({at: sl[i]}, c));
   // 📖 בונוס קבוע: לימוד בין מנחה לערבית (נפתח בסוף מנחה = שקיעה). לא בערב שבת/חג.
-  if(!erevHoly(date)) res.push({id:"bein", img:"img/limud.jpg", e:"📖", at:hm2(sunsetMin(date)), p:15,
-    t:"צדיק!! עוד 15 נקודות על לימוד בין מנחה לערבית – לחבר יום ולילה בתורה! אשריך!!!"});
+  // (הלימוד בין מנחה לערבית עבר להיות שורה בסולם – 2 נק׳ לדקה עד 30; התזכורת ב-chalNotes)
   return res;
 }
 function nowHM(){ const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
@@ -2183,7 +2226,10 @@ function chalNotes(){
   const out = [];
   for(let i=0;i<7;i++){
     const d = new Date(Date.now()+i*864e5), k = dk(d);
-    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, ic:c.img||"", t:c.id === "bein" ? "📖 צדיק!! עוד 15 נקודות" : "🎯 אתגר בונוס – " + c.p + " נקודות!", x: c.id === "bein" ? "לימוד בין מנחה לערבית – לחבר יום ולילה בתורה! אשריך!!!" : c.e + " " + c.t});
+    for(const c of chalsFor(d)) if(((D.days[k]||{}).ch||{})[c.id] === undefined) out.push({d:k, at:c.at, id:c.id, ic:c.img||"", t:"🎯 אתגר בונוס – " + c.p + " נקודות!", x:c.e + " " + c.t});
+    // 🌇 תזכורת: לימוד בין מנחה לערבית (בשקיעה) – אם עוד לא סימן
+    if(!isHoly(d) && !erevHoly(d) && !(+(((D.days[k]||{}).v||{}).bein_l)))
+      out.push({d:k, at:hm2(sunsetMin(d)), id:"bein", ic:"img/limud.jpg", t:"🌇 צדיק!! עד 30 נקודות על לימוד בין מנחה לערבית", x:"2 נקודות לכל דקה – לחבר יום ולילה בתורה! אשריך!!!"});
     // 📜 דבר תורה לשבת
     if(!D.set.chalOff && d.getDay() === 5 && !isHoly(d) && ((D.days[k]||{}).ch||{}).dt === undefined)
       out.push({d:k, at:slotsFor(d)[0], id:"dt", ic:"img/dvar.jpg", t:"📜 בונוס לשבת – דבר תורה", x:"דבר תורה לסעודה הראשונה: 10 נק׳ · עם סיפור: 15 · כל סעודה נוספת: עוד 15"});

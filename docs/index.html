@@ -2035,8 +2035,9 @@ function sulPts(it, v){
   if(v===undefined||v===null||v===false||v===0) return 0;
   if(it.t==="chk") return v? +it.p||0 : 0;
   if(it.t==="neg") return v? -(+it.p||0) : 0;
-  if(it.t==="min") return Math.round((+v||0)*(+it.p||0));
+  if(it.t==="min") return Math.round(Math.min(+v||0, it.max||1e9)*(+it.p||0));
   if(it.t==="ch") return +((it.o||[])[v]||{}).p||0;
+  if(it.t==="pr"){ const o = (v && typeof v==="object") ? v : (+v===2 ? {b:1,m:1} : +v>0 ? {b:1} : {}); if(!o.b) return 0; return (it.lv||[]).reduce((a,l)=>a+(o[l.k]?(+l.p||0):0),0); }
   return 0;
 }
 function renderSulam(force){
@@ -2051,7 +2052,7 @@ function renderSulam(force){
     $("sulToday").innerHTML = `<h2>🪜 הסולם של ${esc(name)}</h2><p class="muted">עוד אין נתונים. צריך לעדכן את הנגן לגרסה החדשה, ואז לפתוח בו את "הסולם שלי" פעם אחת.</p><button class="sm" onclick="updateDevice()">📲 עדכון הנגן</button>`;
   } else {
     const t = sum.today||{}, isToday = t.k===todayStr(), v = isToday ? (t.v||{}) : {};
-    const done = sulItems().filter(it=>sulPts(it, v[it.id])>0).map(it=>`<span class="chip">${sie(it,20)} ${esc(it.n)}${it.t==="min"?` ${v[it.id]}ד׳`:""}${it.t==="ch"&&+v[it.id]===2?" 🔥":""}</span>`).join("");
+    const done = sulItems().filter(it=>sulPts(it, v[it.id])>0).map(it=>`<span class="chip">${sie(it,20)} ${esc(it.n)}${it.t==="min"?` ${v[it.id]}ד׳`:""}${it.t==="ch"&&+v[it.id]===2?" 🔥":""}${it.t==="pr"?" "+sulPts(it,v[it.id])+(v[it.id]&&v[it.id].s?" 📖":""):""}</span>`).join("");
     const bad = sulItems().filter(it=>it.t==="neg" && v[it.id]).map(it=>`<span class="chip" style="background:rgba(239,68,68,.25)">${sie(it,20)} ${esc(it.n)}</span>`).join("");
     const sc = isToday ? t.sc : 0, pct = isToday ? t.pct : 0, step = isToday ? t.step : 0;
     $("sulToday").innerHTML = `<h2>🪜 היום של ${esc(name)} ${isToday&&t.top?"🏆":""}</h2>
