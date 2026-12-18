@@ -35,23 +35,38 @@ public class BannerActivity extends Activity {
         int p = Ui.dp(this, 28);
         root.setPadding(p, p, p, p);
 
-        TextView heart = new TextView(this);
-        heart.setText("💙");
-        heart.setTextSize(64);
-        heart.setGravity(Gravity.CENTER);
-        root.addView(heart);
+        String img = getIntent() != null ? getIntent().getStringExtra("img") : null;
+        android.graphics.Bitmap bmp = null;
+        if (img != null) try { bmp = android.graphics.BitmapFactory.decodeFile(img); } catch (Throwable ignored) {}
+        if (bmp != null) {
+            // 🖼️ תמונה מאבא – גדולה, על כל המסך
+            root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0F172A, 0xFF4C1D95}));
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(bmp);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            iv.setAdjustViewBounds(true);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            root.addView(iv, ip);
+        } else {
+            TextView heart = new TextView(this);
+            heart.setText("💙");
+            heart.setTextSize(64);
+            heart.setGravity(Gravity.CENTER);
+            root.addView(heart);
+        }
 
         TextView msg = new TextView(this);
         msg.setText(txt);
         msg.setTextColor(Color.WHITE);
-        msg.setTextSize(30);
+        msg.setTextSize(bmp != null ? 24 : 30);
+        if (txt.isEmpty()) msg.setVisibility(android.view.View.GONE);
         msg.setTypeface(Typeface.DEFAULT_BOLD);
         msg.setGravity(Gravity.CENTER);
         msg.setLineSpacing(0, 1.2f);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mp.topMargin = Ui.dp(this, 20);
-        mp.bottomMargin = Ui.dp(this, 36);
+        mp.topMargin = Ui.dp(this, bmp != null ? 12 : 20);
+        mp.bottomMargin = Ui.dp(this, bmp != null ? 16 : 36);
         root.addView(msg, mp);
 
         final TextView sent = new TextView(this);
@@ -90,7 +105,7 @@ public class BannerActivity extends Activity {
         close.setOnClickListener(v -> finish());
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cp.topMargin = Ui.dp(this, 30);
+        cp.topMargin = Ui.dp(this, bmp != null ? 10 : 30);
         cp.gravity = Gravity.CENTER;
         root.addView(close, cp);
 

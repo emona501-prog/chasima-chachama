@@ -846,12 +846,30 @@ public class GuardService extends AccessibilityService {
         JSONObject banner = cfg.optJSONObject("banner");
         if (banner != null && fresh("banner", banner.optLong("t", 0))) {
             final String txt = banner.optString("txt", "");
-            main.post(() -> {
-                try {
-                    startActivity(new Intent(this, BannerActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            .putExtra("txt", txt));
+            final boolean hasImg = banner.optLong("img", 0) > 0;
+            io.execute(() -> {
+                // 🖼️ תמונה מאבא על כל המסך – מורידים אותה לפני שפותחים
+                String path = null;
+                if (hasImg) try {
+                    String js = Fb.get("d/" + Cfg.deviceId(this) + "/bannerImg");
+                    if (js != null && js.length() > 10 && !"null".equals(js)) {
+                        String b64 = new org.json.JSONTokener(js).nextValue().toString();
+                        byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                        java.io.File f = new java.io.File(getCacheDir(), "banner.jpg");
+                        try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes); }
+                        path = f.getAbsolutePath();
+                    }
                 } catch (Exception ignored) {}
+                final String img = path;
+                main.post(() -> {
+                    try {
+                        Intent bi = new Intent(this, BannerActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                .putExtra("txt", txt);
+                        if (img != null) bi.putExtra("img", img);
+                        startActivity(bi);
+                    } catch (Exception ignored) {}
+                });
             });
         }
         if (fresh("upd", cfg.optLong("updateReq", 0))) {
