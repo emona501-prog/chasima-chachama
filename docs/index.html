@@ -250,6 +250,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
           <button class="y sm" onclick="fsCleanBig()">🧹 ניקוי קבצים גדולים<br><small>אפליקציות, שירים, סרטונים, תמונות – הטקסט וההקלטות נשארים</small></button>
           <button class="r sm" onclick="fsCleanAll()">🗑️ ניקוי כל הצ'אט<br><small>הכל – טקסט, הקלטות וקבצים</small></button>
         </div>
+        <div class="muted" style="font-size:12px;margin-top:6px">הניקוי רק אצלך – אצל נחמן הכל נשאר (הוא מנקה אצלו בכפתור 🧹). האחסון בשרת מתפנה לבד בניקוי האוטומטי.</div>
       </div>
       <div class="card">
         <h2>💌 הודעת עידוד על כל המסך</h2>
@@ -1469,7 +1470,10 @@ function editWin(kind,d,i,k,v){ EDIT[kind][d][i][k]=v; saveWins(kind); }
 function copySunday(kind){ for(let d=1;d<7;d++) EDIT[kind][d]=JSON.parse(JSON.stringify(EDIT[kind][0])); saveWins(kind); }
 
 /* ---------- צ'אט ---------- */
-function chatKeys(){ return Object.keys(S.chat||{}).sort(); }
+// 🧹 ניקוי – כל אחד לעצמו: מה שאבא ניקה נעלם רק אצל אבא
+function lsg(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
+function chatHiddenP(k, m){ return k <= lsg("chatClr_"+ID) || !!(m && m.f && !m.f.v && k <= lsg("chatClrF_"+ID)); }
+function chatKeys(){ const c = S.chat||{}; return Object.keys(c).sort().filter(k => !chatHiddenP(k, c[k])); }
 let chatHtml = "", chatLast = "";
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות פרופיל, ✓✓
 window.CX = {
@@ -1639,7 +1643,7 @@ function fsRender(){
   // התראה בבית כשמתחיל להיות עמוס
   let a = $("fsAlert");
   if(pc >= 80){ if(!a){ a = document.createElement("div"); a.id = "fsAlert"; a.className = "alert"; $("alerts").before(a); }
-    a.innerHTML = `📦 האחסון של הקבצים בצ'אט כמעט מלא (${pc}%) <button class="sm r" style="margin-top:6px" onclick="fsCleanBig()">🧹 לנקות קבצים גדולים</button>`; }
+    a.innerHTML = `📦 האחסון של הקבצים בצ'אט כמעט מלא (${pc}%) <button class="sm r" style="margin-top:6px" onclick="fsClean(0.5,true)">🧹 לפנות מקום (מוחק ישנים)</button>`; }
   else if(a) a.remove();
 }
 async function fsSaveCfg(){
@@ -1658,34 +1662,20 @@ async function fsClean(target, manual){
   if(manual || n) toast(n ? `🧹 נמחקו ${n} קבצים ישנים` : "אין מה לנקות");
 }
 
-// 🧹 ניקוי ידני – אצל שניכם (אבא ונחמן)
-async function fsCleanBig(){
-  const chat = S.chat || {}, voice = new Set(), byKey = {};
-  for(const k in chat){ const m = chat[k]; if(m && m.f){ if(m.f.v) voice.add(m.f.k); else byKey[m.f.k] = k; } }
-  const keys = Object.keys(FS.list||{}).filter(k => !voice.has(k));
-  if(!keys.length) return toast("אין קבצים גדולים למחוק");
-  const mb = keys.reduce((a,k) => a + (+FS.list[k].z||0), 0) / 1048576;
-  if(!confirm(`למחוק ${keys.length} קבצים (${mb.toFixed(1)}MB)?\nאפליקציות, שירים, סרטונים ותמונות – אצלך ואצל נחמן.\nהטקסט וההקלטות נשארים.`)) return;
-  let n = 0; toast("🧹 מנקה…");
-  for(const k of keys){
-    try{
-      await fb("DELETE", `d/${ID}/fc/${k}`); await fb("DELETE", `d/${ID}/files/${k}`);
-      const ck = byKey[k], m = ck && chat[ck];
-      if(m) await fb("PATCH", `d/${ID}/chat/${ck}`, {f:null, txt:(m.txt ? m.txt + "\n" : "") + "🧹 " + (m.f.n || "קובץ") + " (נמחק בניקוי)"});
-      delete FS.list[k]; n++;
-    }catch(e){}
-  }
-  fsRender(); toast(`🧹 נמחקו ${n} קבצים · התפנו ${mb.toFixed(1)}MB`);
+// 🧹 ניקוי – רק אצל אבא (אצל נחמן הכל נשאר; הוא מנקה אצלו בכפתור 🧹 שלו)
+function fsCleanBig(){
+  const last = Object.keys(S.chat||{}).sort().at(-1) || "";
+  if(!last) return toast("אין מה לנקות");
+  if(!confirm("לנקות את הקבצים הגדולים מהצ'אט אצלך?\nאפליקציות, שירים, סרטונים ותמונות ייעלמו מהמסך שלך. הטקסט וההקלטות נשארים.\nאצל נחמן לא משתנה כלום.")) return;
+  try{ localStorage.setItem("chatClrF_"+ID, last); }catch(e){}
+  chatHtml = ""; renderChat(); toast("🧹 הקבצים הגדולים נוקו אצלך");
 }
-async function fsCleanAll(){
-  if(!confirm("למחוק את כל הצ'אט?\nכל ההודעות, ההקלטות והקבצים – אצלך ואצל נחמן. אי אפשר לשחזר.")) return;
-  if(!confirm("בטוח? הכל יימחק לגמרי.")) return;
-  try{
-    toast("🗑️ מוחק…");
-    await fb("DELETE", `d/${ID}/fc`); await fb("DELETE", `d/${ID}/files`); await fb("DELETE", `d/${ID}/chat`);
-    FS.list = {}; S.chat = {}; fsRender(); try{ renderChat(); }catch(e){}
-    toast("🗑️ הצ'אט נמחק");
-  }catch(e){ toast("❌ לא הצלחתי למחוק"); }
+function fsCleanAll(){
+  const last = Object.keys(S.chat||{}).sort().at(-1) || "";
+  if(!last) return toast("אין מה לנקות");
+  if(!confirm("לנקות את כל הצ'אט אצלך?\nכל ההודעות, ההקלטות והקבצים ייעלמו מהמסך שלך.\nאצל נחמן לא משתנה כלום.")) return;
+  try{ localStorage.setItem("chatClr_"+ID, last); }catch(e){}
+  chatHtml = ""; renderChat(); toast("🗑️ הצ'אט נוקה אצלך");
 }
 
 /* ---------- קבצים בצ'אט (תמונות, שירים, סרטונים, מסמכים) ---------- */
