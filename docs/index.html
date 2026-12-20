@@ -494,8 +494,12 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <p class="muted" style="margin:12px 0 4px">חנות הפרסים:</p>
         <div id="sulPrizes"></div>
         <button class="ghost sm" onclick="sulAddPrize()">➕ פרס חדש</button>
+        <p class="muted" style="margin:16px 0 4px">🎡 גלגל המזל – כל מה שיש בגלגל:</p>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">אימוג'י · שם · נקודות (או פרס אמיתי) · סיכוי (גדול יותר = יוצא יותר) · צבע</div>
+        <div id="sulWheel"></div>
+        <div class="grid2"><button class="ghost sm" onclick="whAdd()">➕ משבצת חדשה</button><button class="ghost sm" onclick="whReset()">↩️ חזרה לברירת המחדל</button></div>
         <div style="height:10px"></div>
-        <button class="g" style="width:100%" onclick="sulSaveSet()">💾 שמירת ניקוד ופרסים</button>
+        <button class="g" style="width:100%" onclick="sulSaveSet()">💾 שמירת ניקוד, פרסים וגלגל</button>
       </div>
     </div>
 
@@ -2168,7 +2172,7 @@ function renderSulam(force){
       const u = it.t==="min"?"לדקה":it.t==="neg"?"מינוס":it.t==="ch"?"רגיל/כוונה":"";
       return `<div class="app" style="padding:6px 0"><div style="font-size:22px;flex:none">${sie(it,34)}</div><div class="n"><b style="font-size:14px">${esc(it.n)}${it.hid?" (מוסתר)":""}</b><span class="muted">${u}</span></div>${inp}</div>`;
     }).join("");
-    renderPrizes();
+    renderPrizes(); try{ if(!SUL.editing) renderWheelEd(); }catch(e){}
   }
 }
 function todayStrOf(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -2182,10 +2186,39 @@ function renderPrizes(){
     ${p.k==="screen"?`<input type="number" style="width:62px;padding:6px" value="${p.m||30}" title="דקות" oninput="SUL.editing=true;SUL.set.prizes[${i}].m=+this.value"><span class="muted">ד׳</span>`:""}
     <button class="r sm" onclick="SUL.editing=true;SUL.set.prizes.splice(${i},1);renderPrizes()">🗑️</button></div>`).join("");
 }
+/* 🎡 גלגל המזל – עריכה מלאה (נשמר ב-s/set.wheel; הנגן משתמש בזה במקום ברירת המחדל) */
+const WH_DEF = [
+  {l:"10 נקודות", p:10, w:22, e:"⭐", c:"#3b82f6"}, {l:"20 נקודות", p:20, w:20, e:"⭐", c:"#22c55e"},
+  {l:"30 נקודות", p:30, w:15, e:"🌟", c:"#a855f7"}, {l:"50 נקודות", p:50, w:12, e:"🌟", c:"#f97316"},
+  {l:"ג׳קפוט 100!", p:100, w:4, e:"💎", c:"#e11d48"}, {l:"מגה 200!!", p:200, w:1.5, e:"👑", c:"#0f172a"},
+  {l:"פחית קולה", g:"פחית קולה", w:6, e:"🥤", c:"#dc2626"}, {l:"5 ₪ במזומן", g:"5 ₪ במזומן", w:3, e:"💵", c:"#16a34a"},
+  {l:"לא נורא – מחר!", p:5, w:12, e:"😅", c:"#64748b"}];
+function whList(){ if(!SUL.set) return []; if(!(SUL.set.wheel && SUL.set.wheel.length >= 2)) SUL.set.wheel = JSON.parse(JSON.stringify(WH_DEF)); return SUL.set.wheel; }
+function renderWheelEd(){
+  const el = $("sulWheel"); if(!el) return;
+  if(!SUL.set){ el.innerHTML = `<p class="muted">עוד אין הגדרות מהנגן</p>`; return; }
+  const W = whList(), tot = W.reduce((a,x)=>a+(+x.w||0),0) || 1;
+  el.innerHTML = W.map((x,i)=>`<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)">
+    <input style="width:48px;padding:6px;text-align:center" value="${esc(x.e||"")}" oninput="SUL.editing=true;SUL.set.wheel[${i}].e=this.value">
+    <input style="flex:1;min-width:110px;padding:6px" value="${esc(x.l||"")}" placeholder="שם" oninput="SUL.editing=true;SUL.set.wheel[${i}].l=this.value">
+    <select style="width:auto;padding:6px" onchange="SUL.editing=true;whKind(${i},this.value)"><option value="p" ${x.g?"":"selected"}>נקודות</option><option value="g" ${x.g?"selected":""}>פרס אמיתי</option></select>
+    ${x.g ? `<input style="width:110px;padding:6px" value="${esc(x.g)}" placeholder="מה אבא מביא" oninput="SUL.editing=true;SUL.set.wheel[${i}].g=this.value">`
+          : `<input type="number" style="width:64px;padding:6px" value="${+x.p||0}" title="נקודות" oninput="SUL.editing=true;SUL.set.wheel[${i}].p=+this.value">`}
+    <input type="number" step="0.5" style="width:58px;padding:6px" value="${+x.w||1}" title="סיכוי" oninput="SUL.editing=true;SUL.set.wheel[${i}].w=+this.value;renderWheelPct()">
+    <span class="muted whpct" style="width:42px;font-size:12px">${Math.round((+x.w||0)/tot*100)}%</span>
+    <input type="color" style="width:40px;height:34px;padding:2px" value="${x.c||"#6366f1"}" oninput="SUL.editing=true;SUL.set.wheel[${i}].c=this.value">
+    <button class="r sm" onclick="whDel(${i})">🗑️</button></div>`).join("");
+}
+function renderWheelPct(){ const W = whList(), tot = W.reduce((a,x)=>a+(+x.w||0),0) || 1; document.querySelectorAll("#sulWheel .whpct").forEach((e,i)=>{ e.textContent = Math.round((+W[i].w||0)/tot*100)+"%"; }); }
+function whKind(i, k){ const x = SUL.set.wheel[i]; if(k === "g"){ x.g = x.g || x.l || "פרס"; delete x.p; } else { delete x.g; x.p = x.p || 10; } renderWheelEd(); }
+function whAdd(){ if(!SUL.set) return; SUL.editing = true; whList().push({l:"משבצת חדשה", p:10, w:5, e:"🎁", c:"#0ea5e9"}); renderWheelEd(); }
+function whDel(i){ const W = whList(); if(W.length <= 2) return toast("בגלגל צריכות להיות לפחות 2 משבצות"); SUL.editing = true; W.splice(i,1); renderWheelEd(); }
+function whReset(){ if(!SUL.set || !confirm("להחזיר את הגלגל לברירת המחדל?")) return; SUL.editing = true; SUL.set.wheel = JSON.parse(JSON.stringify(WH_DEF)); renderWheelEd(); }
 function sulAddPrize(){ if(!SUL.set) return; SUL.editing=true; (SUL.set.prizes=SUL.set.prizes||[]).push({id:"p"+Date.now().toString(36), n:"פרס חדש", e:"🎁", cost:1000, k:"gift"}); renderPrizes(); }
 async function sulSaveSet(){
   if(!SUL.set) return toast("עוד אין הגדרות מהנגן");
   SUL.set.target = Math.max(10, +$("sTarget").value||150); SUL.set.bonus = Math.max(0, +$("sBonus").value||0); SUL.set.rate = Math.max(1, +$("sRate").value||100);
+  if(SUL.set.wheel){ SUL.set.wheel = SUL.set.wheel.filter(x => x && (x.l||"").trim()).map(x => Object.assign(x, {w: Math.max(0.1, +x.w||1)})); if(SUL.set.wheel.length < 2) delete SUL.set.wheel; }
   SUL.set.at = Date.now();
   try{ await fb("PUT", `d/${ID}/s/set`, SUL.set); SUL.editing=false; toast("✅ נשמר – יגיע לנגן תוך כחצי דקה"); }catch(e){ toast("❌ "+e.message); }
 }
