@@ -457,6 +457,13 @@ public class SulamActivity extends Activity {
 
         /** 🛡️ דלת סודית: פתיחת חסימה חכמה (גם כשהאייקון מוסתר) – שם עדיין צריך קוד הורה */
         @JavascriptInterface
+        public void openSongs() {
+            runOnUiThread(() -> {
+                try { startActivity(new android.content.Intent(SulamActivity.this, SongsActivity.class)); } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public void openGuard() {
             runOnUiThread(() -> {
                 try { startActivity(new android.content.Intent(SulamActivity.this, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}

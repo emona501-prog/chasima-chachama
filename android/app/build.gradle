@@ -15,6 +15,7 @@ android {
         versionCode = Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
         versionName = (System.getenv("VERSION_NAME") ?: "1.0.0")
         buildConfigField "String", "DB_URL", "\"${appCfg.dbUrl}\""
+        buildConfigField "String", "SITE", "\"${appCfg.site}\""
     }
     buildFeatures {
         buildConfig = true

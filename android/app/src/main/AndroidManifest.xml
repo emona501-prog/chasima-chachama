@@ -145,6 +145,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 🎵 השירים של אבא – רק הערוץ של אבא ביוטיוב -->
+        <activity
+            android:name=".SongsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:theme="@android:style/Theme.Black.NoTitleBar" />
+
         <activity
             android:name=".UpdateActivity"
             android:exported="false"

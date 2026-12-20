@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>השירים של אבא</title>
+<style>
+  :root{--bg:#0b1020;--card:#141b31;--line:rgba(255,255,255,.08);--txt:#eef2ff;--mut:#94a3b8;--acc:#f5b942;--acc2:#7c5cff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#2a1f5c 0%,var(--bg) 60%);color:var(--txt);font-family:system-ui,"Segoe UI",Arial,sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+  header .t{flex:1}
+  header b{display:block;font-size:20px;font-weight:900;background:linear-gradient(90deg,var(--acc),#ffd98a);-webkit-background-clip:text;color:transparent}
+  header small{color:var(--mut);font-size:12px}
+  .x{border:0;background:rgba(255,255,255,.08);color:var(--txt);width:38px;height:38px;border-radius:50%;font-size:18px}
+  .pw{position:sticky;top:0;z-index:5;background:var(--bg);padding:0 10px 8px}
+  .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .frame>div,.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .now{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .now .nt{flex:1;font-weight:800;font-size:15px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .ctl{display:flex;justify-content:center;gap:10px;margin-top:6px}
+  .ctl button{border:0;background:var(--card);color:var(--txt);height:44px;min-width:52px;border-radius:14px;font-size:20px}
+  .ctl button.on{background:linear-gradient(135deg,var(--acc2),#a78bfa)}
+  .ctl .big{background:linear-gradient(135deg,var(--acc),#ff9f43);color:#1b1300;min-width:70px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:8px 10px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:0 0 10px;color:var(--mut);font-size:14px;line-height:1.5}
+  .btn{border:0;width:100%;padding:12px;border-radius:12px;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--acc),#ff9f43);color:#1b1300}
+  .srch{margin:6px 10px;display:block;width:calc(100% - 20px);padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px}
+  .list{padding:2px 10px 30px}
+  .song{display:flex;gap:10px;align-items:center;padding:8px;border-radius:14px;margin-bottom:6px;background:rgba(255,255,255,.03);border:1px solid transparent}
+  .song.cur{border-color:var(--acc);background:rgba(245,185,66,.1)}
+  .song img{width:104px;height:58px;object-fit:cover;border-radius:10px;flex:none;background:#222}
+  .song .n{flex:1;font-size:14px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .song .i{color:var(--mut);font-size:12px;width:26px;text-align:center;flex:none}
+  .muted{color:var(--mut);text-align:center;font-size:13px;padding:14px}
+  .ok{color:#4ade80;font-size:12px;text-align:center;padding:4px 0 10px}
+  .ok a{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><b>השירים של אבא</b><small>ערוץ גאולה וישועה</small></div>
+  <button class="x" onclick="closeMe()">✕</button>
+</header>
+
+<div id="login"></div>
+
+<div class="pw">
+  <div class="frame"><div id="pl"></div></div>
+  <div class="now"><div class="nt" id="nowT">טוען את השירים…</div></div>
+  <div class="ctl">
+    <button id="bSh" onclick="shuf()" title="ערבוב">🔀</button>
+    <button onclick="nxt(-1)">⏮</button>
+    <button class="big" id="bPl" onclick="pp()">▶</button>
+    <button onclick="nxt(1)">⏭</button>
+    <button id="bLp" onclick="loop()" title="חזרה">🔁</button>
+  </div>
+</div>
+
+<input class="srch" id="q" placeholder="חיפוש בשירים של אבא…" oninput="draw()">
+<div class="list" id="list"></div>
+<div id="acct"></div>
+
+<script>
+const CH = "UCfhY4wxtlbP5RDRgmq10MzA", UP = "UU" + CH.slice(2);
+const LS = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+             set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const app = () => window.YTB || null;
+let ids = LS.get("ids", []), T = LS.get("titles", {}), P = null, cur = -1, sh = false, lp = true, ready = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ttl = id => T[id] || "שיר של אבא";
+function closeMe(){ try{ app().close(); }catch(e){ history.back(); } }
+
+function drawLogin(){
+  const a = app();
+  if(!a){ $("login").innerHTML = ""; return; }
+  let s = false; try{ s = a.signed(); }catch(e){}
+  $("login").innerHTML = s ? "" : `<div class="card"><h3>🔑 חיבור לחשבון של אבא</h3>
+    <p>כדי שלא יהיו פרסומות – אבא מתחבר פעם אחת לחשבון יוטיוב שלו (צריך את הקוד של חסימה חכמה).</p>
+    <button class="btn" onclick="YTB.login()">אבא – להתחברות</button></div>`;
+  $("acct").innerHTML = s ? `<div class="ok">✓ מחובר לחשבון של אבא · <a href="#" onclick="YTB.logout();return false">התנתקות</a></div>` : "";
+}
+
+function draw(){
+  const q = $("q").value.trim();
+  if(!ids.length){ $("list").innerHTML = `<p class="muted">${navigator.onLine ? "טוען את השירים מהערוץ…" : "אין אינטרנט כרגע 📡 – השירים יחזרו כשיהיה חיבור"}</p>`; return; }
+  $("list").innerHTML = ids.map((id,i) => ({id,i})).filter(x => !q || ttl(x.id).includes(q)).map(x =>
+    `<div class="song${x.i===cur?" cur":""}" onclick="playAt(${x.i})"><span class="i">${x.i===cur?"🔊":x.i+1}</span>
+      <img loading="lazy" src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(x.id))}</div></div>`).join("")
+    || `<p class="muted">לא נמצא שיר כזה</p>`;
+}
+function showNow(){ $("nowT").textContent = cur >= 0 ? ttl(ids[cur]) : (ids.length ? "בחר שיר מהרשימה 👇" : "טוען את השירים…"); }
+
+window.gotTitles = m => { Object.assign(T, m); LS.set("titles", T); draw(); showNow(); };
+function needTitles(){ const miss = ids.filter(id => !T[id]); if(miss.length && app()) try{ app().titles(JSON.stringify(miss)); }catch(e){} }
+
+// ===== נגן יוטיוב – רק רשימת ההעלאות של הערוץ =====
+const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady = () => {
+  P = new YT.Player("pl", {
+    host: "https://www.youtube.com",
+    playerVars: { listType: "playlist", list: UP, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, fs: 1, hl: "he", origin: location.origin },
+    events: { onReady, onStateChange }
+  });
+};
+function onReady(){
+  ready = true; P.setLoop(lp);
+  let n = 0;
+  const t = setInterval(() => {
+    const l = P.getPlaylist && P.getPlaylist();
+    if(l && l.length){ clearInterval(t); ids = l; LS.set("ids", ids); draw(); showNow(); needTitles(); }
+    else if(++n > 40){ clearInterval(t); draw(); }
+  }, 300);
+}
+function onStateChange(e){
+  const S = YT.PlayerState;
+  $("bPl").textContent = e.data === S.PLAYING ? "⏸" : "▶";
+  if(e.data === S.PLAYING || e.data === S.BUFFERING){
+    const vid = (P.getVideoData() || {}).video_id;
+    // 🛡️ רק השירים של אבא – כל סרטון אחר מוחלף מיד בשיר הבא
+    if(vid && ids.length && !ids.includes(vid)){ P.loadPlaylist({ listType: "playlist", list: UP, index: Math.max(0, cur + 1) }); return; }
+    const i = P.getPlaylistIndex();
+    if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
+  }
+}
+function playAt(i){ if(!ready) return; cur = i; P.playVideoAt(i); draw(); showNow(); }
+function pp(){ if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
+function nxt(d){ if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
+function shuf(){ if(!ready) return; sh = !sh; P.setShuffle(sh); $("bSh").classList.toggle("on", sh); }
+function loop(){ if(!ready) return; lp = !lp; P.setLoop(lp); $("bLp").classList.toggle("on", lp); }
+$("bLp").classList.toggle("on", lp);
+
+addEventListener("online", draw); addEventListener("offline", draw);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });
+drawLogin(); draw(); showNow(); needTitles();
+</script>
+</body>
+</html>
