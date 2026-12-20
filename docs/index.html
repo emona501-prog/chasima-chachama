@@ -1473,7 +1473,7 @@ function copySunday(kind){ for(let d=1;d<7;d++) EDIT[kind][d]=JSON.parse(JSON.st
 // 🧹 ניקוי – כל אחד לעצמו: מה שאבא ניקה נעלם רק אצל אבא
 function lsg(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
 function chatHiddenP(k, m){ return k <= lsg("chatClr_"+ID) || !!(m && m.f && !m.f.v && k <= lsg("chatClrF_"+ID)); }
-function chatKeys(){ const c = S.chat||{}; return Object.keys(c).sort().filter(k => !chatHiddenP(k, c[k])); }
+function chatKeys(){ const c = S.chat||{}; return Object.keys(c).sort().filter(k => !chatHiddenP(k, c[k]) && !(window.cxHidden && cxHidden(k))); }
 let chatHtml = "", chatLast = "";
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות פרופיל, ✓✓
 window.CX = {

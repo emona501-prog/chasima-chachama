@@ -1863,7 +1863,7 @@ function chatClean(){
     <p class="muted" style="font-size:13px">💡 שירים ששמרת (💾) נשארים בתיקייה "מאבא". הניקוי רק בנגן – אצל אבא ההודעות נשארות.</p></div>`, "ביטול");
 }
 function renderChat(scroll){
-  const ks = Object.keys(CHAT).sort().filter(k => !chatHidden(k, CHAT[k])), seenP = SEEN.p || "";
+  const ks = Object.keys(CHAT).sort().filter(k => !chatHidden(k, CHAT[k]) && !(window.cxHidden && cxHidden(k))), seenP = SEEN.p || "";
   const y = scrollY;
   $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP, SEEN.pd||"")).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
@@ -2437,17 +2437,17 @@ setTimeout(()=>{ chalNotes(); chalPop(); }, 4000);
 $("lad").innerHTML = ladderSvg();
 miniInit();
 renderToday(); syncInfo();
+// 👋 ברכת בוקר בקול של אבא – פעם אחת ביום בלבד (בפתיחה הראשונה). בשאר הפעמים – שקט.
 function greet(){
   const t = dk(new Date());
   if(LS.get("greet") !== t){ LS.set("greet", t); praise("morning"); }
-  else praise(calc(t).raw ? "big" : "morning");
 }
 if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal('<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את נחמן המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
 if(location.hash === "#chat"){ setTimeout(()=>go("chat"), 50); }
 if(location.hash === "#chatonly"){ setTimeout(()=>chatOnly(true), 50); }
 else {
   const t = dk(new Date()), m = introMode();
-  if(m === "always" || (m === "day" && LS.get("introDay") !== t)){ LS.set("introDay", t); playIntro(0, () => setTimeout(greet, 300)); }
+  if((m === "always" || m === "day") && LS.get("introDay") !== t){ LS.set("introDay", t); playIntro(0, () => setTimeout(greet, 300)); }   // סרטון הפתיחה – לכל היותר פעם ביום
   else setTimeout(greet, 700);
 }
 pull(true);

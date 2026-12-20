@@ -16,7 +16,7 @@ const css = `
 .cxre span{background:#1f2937;border:1px solid #ffffff33;border-radius:99px;padding:1px 6px;font-size:14px;box-shadow:0 2px 6px #0005}
 .cxw{display:flex;flex-direction:column;position:relative}.cxswi{position:absolute;top:50%;left:6px;transform:translateY(-50%) scale(.5);width:36px;height:36px;border-radius:50%;background:#0006;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;pointer-events:none}
 .cxw{display:flex;flex-direction:column}.cxw.st{align-self:flex-start;max-width:88%}.cxw.en{align-self:flex-end;max-width:88%}
-.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxl{color:#fde68a;text-decoration:underline;word-break:break-all}.cxtk.rd{color:#22c55e;font-weight:bold}
+.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxb.cxsel{outline:3px solid #f59e0b;outline-offset:2px;filter:brightness(1.15)}.cxl{color:#fde68a;text-decoration:underline;word-break:break-all}.cxtk.rd{color:#22c55e;font-weight:bold}
 .vc{display:flex;align-items:center;gap:8px;min-width:190px;padding:2px 0}
 .vc button{width:38px;height:38px;border-radius:50%;border:0;padding:0;font-size:16px;flex:none;background:#22c55e;color:#fff}
 .vc .vb{flex:1;height:6px;border-radius:9px;background:#00000033;overflow:hidden}.vc .vb i{display:block;height:100%;width:0;background:#fbbf24;transition:width .2s linear}
@@ -169,18 +169,50 @@ function swEnd(){
 }
 document.addEventListener("touchend", swEnd); document.addEventListener("touchcancel", swEnd);
 
+/* ☑️ בחירה מרובה – מחיקה אצלי בלבד (אצל הצד השני ההודעות נשארות) */
+let SEL = null, selT = null;
+const hideKey = () => "cxHide_" + (C().me || "");
+function hideSet(){ try{ return new Set(JSON.parse(localStorage.getItem(hideKey()) || "[]")); }catch(_){ return new Set(); } }
+window.cxHidden = k => hideSet().has(k);
+function selBar(){
+  let b = document.getElementById("cxSelBar");
+  if(!SEL){ if(b) b.remove(); document.querySelectorAll(".cxb.cxsel").forEach(e => e.classList.remove("cxsel")); return; }
+  if(!b){ b = document.createElement("div"); b.id = "cxSelBar"; b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:300;display:flex;gap:8px;align-items:center;padding:10px 12px;background:#1e293b;border-bottom:2px solid #f59e0b;direction:rtl";
+    b.innerHTML = `<b id="cxSelN" style="flex:1;color:#fff"></b><button id="cxSelAll" style="padding:8px 10px">בחר הכל</button><button id="cxSelDel" style="padding:8px 12px;background:#dc2626;color:#fff">🗑️ מחק אצלי</button><button id="cxSelX" style="padding:8px 12px">✕</button>`;
+    document.body.appendChild(b);
+    b.querySelector("#cxSelX").onclick = () => { SEL = null; selBar(); };
+    b.querySelector("#cxSelAll").onclick = () => { document.querySelectorAll(".cxb[data-k]").forEach(e => SEL.add(e.dataset.k)); selBar(); };
+    b.querySelector("#cxSelDel").onclick = () => {
+      if(!SEL.size) return;
+      if(!confirm(`למחוק ${SEL.size} הודעות? (רק אצלך)`)) return;
+      const h = hideSet(); SEL.forEach(k => h.add(k));
+      try{ localStorage.setItem(hideKey(), JSON.stringify([...h].slice(-3000))); }catch(_){}
+      SEL = null; selBar(); C().rerender && C().rerender(true);
+    };
+  }
+  b.querySelector("#cxSelN").textContent = `☑️ נבחרו ${SEL.size}`;
+  document.querySelectorAll(".cxb[data-k]").forEach(e => e.classList.toggle("cxsel", SEL.has(e.dataset.k)));
+}
+window.cxSelStart = function(k){ SEL = new Set(k ? [k] : []); selBar(); clearInterval(selT); selT = setInterval(() => { if(!SEL){ clearInterval(selT); return; } selBar(); }, 500); };
+document.addEventListener("click", e => {
+  if(!SEL) return;
+  const b = e.target.closest && e.target.closest(".cxb[data-k]"); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = b.dataset.k; SEL.has(k) ? SEL.delete(k) : SEL.add(k); selBar();
+}, true);
 window.cxMenu = function(k){
+  if(SEL) return;
   const c = C(), m = (c.msgs()||{})[k]; if(!m || String(k).startsWith("zzlocal")) return;
   const my = (m.r||{})[c.me] || "";
   const d = document.createElement("div"); d.className = "cxm";
   d.innerHTML = `<div class="sh"><div class="pv">${esc(snippet(m)).slice(0,80)}</div>
     <div class="em">${EM.map(e => `<button class="${e===my?"on":""}" data-e="${e}">${e}</button>`).join("")}</div>
-    <div class="ac"><button data-a="re">↩️ השב</button>${m.txt && !m.once ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && m.txt && c.canEdit && c.canEdit(k,m) ? `<button data-a="ed">✏️ ערוך</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
+    <div class="ac"><button data-a="sel">☑️ בחירה</button><button data-a="re">↩️ השב</button>${m.txt && !m.once ? `<button data-a="cp">📋 העתק</button>` : ""}${m.from === c.me && m.txt && c.canEdit && c.canEdit(k,m) ? `<button data-a="ed">✏️ ערוך</button>` : ""}${m.from === c.me && c.canDel && c.canDel(k,m) ? `<button data-a="del">🗑️ מחק</button>` : ""}</div></div>`;
   d.onclick = e => {
     if(e.target === d) return d.remove();
     const em = e.target.closest("[data-e]"), a = e.target.closest("[data-a]");
     if(em){ d.remove(); cxReact(k, em.dataset.e); }
-    if(a){ d.remove(); if(a.dataset.a === "re") cxReply(k); if(a.dataset.a === "cp") { try{ navigator.clipboard.writeText(m.txt); }catch(_){} } if(a.dataset.a === "del") cxDel(k); if(a.dataset.a === "ed") cxEdit(k); }
+    if(a){ d.remove(); if(a.dataset.a === "re") cxReply(k); if(a.dataset.a === "cp") { try{ navigator.clipboard.writeText(m.txt); }catch(_){} } if(a.dataset.a === "del") cxDel(k); if(a.dataset.a === "ed") cxEdit(k); if(a.dataset.a === "sel") cxSelStart(k); }
   };
   document.body.appendChild(d);
 };
