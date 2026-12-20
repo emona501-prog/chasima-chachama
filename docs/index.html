@@ -1909,11 +1909,22 @@ function renderGal(){
   $("photoGal").innerHTML = g.length > 1 ? g.map(x => `<img src="data:image/jpeg;base64,${x.img}" title="${esc(phLbl(x.r))}" style="height:84px;border-radius:8px;flex:none;cursor:pointer" onclick="S.photo=${"S.photos"}['p'+${x.t}];renderPhoto()">`).join("") : "";
 }
 let galT = 0;
+// 💬 התמונה שצולמה בנגן – ישר לצ'אט עם נחמן
+async function photoToChat(){
+  const ph = S.photo; if(!ph || !ph.img) return;
+  try{
+    const bin = atob(ph.img), u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+    const f = new File([u], "photo_" + (ph.t||Date.now()) + ".jpg", {type:"image/jpeg"});
+    await chatSendFile(f);
+    toast("💬 התמונה נשלחה לצ'אט");
+  }catch(e){ toast("❌ לא הצלחתי לשלוח"); }
+}
 function renderPhoto(){
   if(Date.now() - galT > 20000){ galT = Date.now(); loadGal(); }
   const ph=S.photo||{};
   $("photoBox").innerHTML = ph.img
-    ? `<img src="data:image/jpeg;base64,${ph.img}" style="width:100%;border-radius:12px"><div class="muted" style="margin-top:4px">${phLbl(ph.r)} · צולם ${ago(ph.t)}${ph.late?" (נשלח כשהנגן התחבר לאינטרנט)":""}</div>`
+    ? `<img src="data:image/jpeg;base64,${ph.img}" style="width:100%;border-radius:12px"><div class="muted" style="margin-top:4px">${phLbl(ph.r)} · צולם ${ago(ph.t)}${ph.late?" (נשלח כשהנגן התחבר לאינטרנט)":""}</div>
+      <button class="p" style="width:100%;margin-top:8px" onclick="photoToChat()">💬 שלח את התמונה לצ'אט</button>`
     : `<p class="muted">אין עדיין תמונה</p>`;
 }
 
