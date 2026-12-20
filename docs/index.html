@@ -246,7 +246,10 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         </div>
         <div class="row"><span class="muted" style="flex:1">גבול אחסון (MB):</span><input id="fsMax" type="number" style="width:100px" onchange="fsSaveCfg()"></div>
         <div style="height:8px"></div>
-        <button class="r sm" style="width:100%" onclick="fsClean(0.5, true)">🧹 לנקות עכשיו (מוחק ישנים עד חצי)</button>
+        <div class="grid2">
+          <button class="y sm" onclick="fsCleanBig()">🧹 ניקוי קבצים גדולים<br><small>אפליקציות, שירים, סרטונים, תמונות – הטקסט וההקלטות נשארים</small></button>
+          <button class="r sm" onclick="fsCleanAll()">🗑️ ניקוי כל הצ'אט<br><small>הכל – טקסט, הקלטות וקבצים</small></button>
+        </div>
       </div>
       <div class="card">
         <h2>💌 הודעת עידוד על כל המסך</h2>
@@ -1636,7 +1639,7 @@ function fsRender(){
   // התראה בבית כשמתחיל להיות עמוס
   let a = $("fsAlert");
   if(pc >= 80){ if(!a){ a = document.createElement("div"); a.id = "fsAlert"; a.className = "alert"; $("alerts").before(a); }
-    a.innerHTML = `📦 האחסון של הקבצים בצ'אט כמעט מלא (${pc}%) <button class="sm r" style="margin-top:6px" onclick="fsClean(0.5,true)">🧹 לנקות עכשיו</button>`; }
+    a.innerHTML = `📦 האחסון של הקבצים בצ'אט כמעט מלא (${pc}%) <button class="sm r" style="margin-top:6px" onclick="fsCleanBig()">🧹 לנקות קבצים גדולים</button>`; }
   else if(a) a.remove();
 }
 async function fsSaveCfg(){
@@ -1653,6 +1656,36 @@ async function fsClean(target, manual){
   }
   fsRender();
   if(manual || n) toast(n ? `🧹 נמחקו ${n} קבצים ישנים` : "אין מה לנקות");
+}
+
+// 🧹 ניקוי ידני – אצל שניכם (אבא ונחמן)
+async function fsCleanBig(){
+  const chat = S.chat || {}, voice = new Set(), byKey = {};
+  for(const k in chat){ const m = chat[k]; if(m && m.f){ if(m.f.v) voice.add(m.f.k); else byKey[m.f.k] = k; } }
+  const keys = Object.keys(FS.list||{}).filter(k => !voice.has(k));
+  if(!keys.length) return toast("אין קבצים גדולים למחוק");
+  const mb = keys.reduce((a,k) => a + (+FS.list[k].z||0), 0) / 1048576;
+  if(!confirm(`למחוק ${keys.length} קבצים (${mb.toFixed(1)}MB)?\nאפליקציות, שירים, סרטונים ותמונות – אצלך ואצל נחמן.\nהטקסט וההקלטות נשארים.`)) return;
+  let n = 0; toast("🧹 מנקה…");
+  for(const k of keys){
+    try{
+      await fb("DELETE", `d/${ID}/fc/${k}`); await fb("DELETE", `d/${ID}/files/${k}`);
+      const ck = byKey[k], m = ck && chat[ck];
+      if(m) await fb("PATCH", `d/${ID}/chat/${ck}`, {f:null, txt:(m.txt ? m.txt + "\n" : "") + "🧹 " + (m.f.n || "קובץ") + " (נמחק בניקוי)"});
+      delete FS.list[k]; n++;
+    }catch(e){}
+  }
+  fsRender(); toast(`🧹 נמחקו ${n} קבצים · התפנו ${mb.toFixed(1)}MB`);
+}
+async function fsCleanAll(){
+  if(!confirm("למחוק את כל הצ'אט?\nכל ההודעות, ההקלטות והקבצים – אצלך ואצל נחמן. אי אפשר לשחזר.")) return;
+  if(!confirm("בטוח? הכל יימחק לגמרי.")) return;
+  try{
+    toast("🗑️ מוחק…");
+    await fb("DELETE", `d/${ID}/fc`); await fb("DELETE", `d/${ID}/files`); await fb("DELETE", `d/${ID}/chat`);
+    FS.list = {}; S.chat = {}; fsRender(); try{ renderChat(); }catch(e){}
+    toast("🗑️ הצ'אט נמחק");
+  }catch(e){ toast("❌ לא הצלחתי למחוק"); }
 }
 
 /* ---------- קבצים בצ'אט (תמונות, שירים, סרטונים, מסמכים) ---------- */
@@ -2354,5 +2387,7 @@ if(!DB || DB.includes("REPLACE")) document.body.innerHTML = '<main><div class="c
 else if(ID) start(); else $("connect").classList.remove("hide");
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<button id="toTop" onclick="scrollTo({top:0,behavior:'smooth'})" title="לראש המסך" style="position:fixed;left:14px;bottom:170px;z-index:60;width:52px;height:52px;border-radius:50%;padding:0;font-size:24px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)">⬆️</button>
+<script>addEventListener("scroll", () => { const b = document.getElementById("toTop"); if(b) b.style.display = scrollY > 500 ? "block" : "none"; }, {passive:true});</script>
 </body>
 </html>
