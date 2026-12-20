@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if ((req == 78 || req == 77) && fileCb != null) {
             // 📎 נבחרו כמה קבצים – מחזירים את כולם
-            if (req == 77 && res == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 1) {
+            if (req == 77 && res == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 1) {   // כמה קבצים
                 android.content.ClipData cd = data.getClipData();
                 Uri[] all = new Uri[cd.getItemCount()];
                 for (int k = 0; k < all.length; k++) all[k] = cd.getItemAt(k).getUri();
@@ -136,6 +136,8 @@ public class MainActivity extends Activity {
             if (res == RESULT_OK) {
                 if (req == 78 && capFile != null && capFile.exists() && capFile.length() > 0) src = capUri;
                 else if (data != null && data.getData() != null) src = data.getData();
+                // קובץ אחד שנבחר במצב "בחירה מרובה" – מגיע ב-ClipData ולא ב-getData()
+                else if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) src = data.getClipData().getItemAt(0).getUri();
             }
             if (src == null) { fileCb.onReceiveValue(null); fileCb = null; return; }
             String mt = null;
