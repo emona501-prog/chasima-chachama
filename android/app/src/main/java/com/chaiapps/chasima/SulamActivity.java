@@ -85,7 +85,8 @@ public class SulamActivity extends Activity {
                     android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
                     i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(android.content.Intent.createChooser(i, "בחר קובץ"), 77);
+                    if (fp.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startActivityForResult(android.content.Intent.createChooser(i, "בחר קבצים"), 77);
                 } catch (Exception e) { fileCb = null; return false; }
                 return true;
             }
@@ -128,7 +129,10 @@ public class SulamActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == 77 && fileCb != null) {
             android.net.Uri[] r = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) r = new android.net.Uri[]{data.getData()};
+            if (res == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                r = new android.net.Uri[data.getClipData().getItemCount()];
+                for (int j = 0; j < r.length; j++) r[j] = data.getClipData().getItemAt(j).getUri();
+            } else if (res == RESULT_OK && data != null && data.getData() != null) r = new android.net.Uri[]{data.getData()};
             fileCb.onReceiveValue(r);
             fileCb = null;
         }

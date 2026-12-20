@@ -100,7 +100,8 @@ public class MainActivity extends Activity {
                     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "בחר קובץ"), 77);
+                    if (fp.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);   // 📎 כמה קבצים בבת אחת
+                    startActivityForResult(Intent.createChooser(i, "בחר קבצים"), 77);
                 } catch (Exception e) { fileCb = null; return false; }
                 return true;
             }
@@ -124,6 +125,13 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if ((req == 78 || req == 77) && fileCb != null) {
+            // 📎 נבחרו כמה קבצים – מחזירים את כולם
+            if (req == 77 && res == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 1) {
+                android.content.ClipData cd = data.getClipData();
+                Uri[] all = new Uri[cd.getItemCount()];
+                for (int k = 0; k < all.length; k++) all[k] = cd.getItemAt(k).getUri();
+                fileCb.onReceiveValue(all); fileCb = null; return;
+            }
             Uri src = null;
             if (res == RESULT_OK) {
                 if (req == 78 && capFile != null && capFile.exists() && capFile.length() > 0) src = capUri;

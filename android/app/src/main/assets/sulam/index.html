@@ -414,7 +414,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 </main>
 <div class="pend hide" id="chatPend"></div>
 <div class="chatbar"><button class="ghost" onclick="$('chatFile').click()" title="צירוף">📎</button><textarea id="chatIn" rows="1" placeholder="כתוב לאבא…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';cxSync()"></textarea><button class="g hide" id="chatSendB" onclick="chatSend()">➤</button><button class="g cxmic" id="chatMicB" onclick="cxRec()" title="הודעה קולית">🎤</button><button class="g pttb" id="chatPttB" title="מכשיר קשר – לוחצים ומחזיקים">📻</button></div>
-<input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
+<input type="file" id="chatFile" class="hide" multiple onchange="chatAttach(this)">
 </div>
 <div id="v-bot" class="hide"><main style="padding-bottom:150px">
   <div class="card"><h2 style="margin:0">🤖 שאל את הסולם</h2><p class="muted" style="margin:4px 0 0">שואלים כל שאלה על הנקודות, הלימוד, התפילות, המשחקים והפרסים</p></div>
@@ -1847,6 +1847,9 @@ function renderChat(scroll){
   const y = scrollY;
   $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP, SEEN.pd||"")).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
+  // 💾 אבא שלח כמה קבצים – כפתור אחד לשמור את כולם
+  const toSave = dadFiles();
+  if(toSave.length > 1) $("chatList").insertAdjacentHTML("afterbegin", `<div style="position:sticky;top:6px;z-index:5;text-align:center;margin:6px 0"><button class="y" onclick="saveAllDad()">💾 לשמור את כל ${toSave.length} הקבצים שאבא שלח</button></div>`);
   if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60); else scrollTo(0, y);
   // ✓✓ – מסמנים לאבא שקראתי
   const lastP = ks.filter(k => (CHAT[k]||{}).from === "p").at(-1) || "";
@@ -1889,17 +1892,36 @@ async function fileView(k, kind){
     el.outerHTML = kind === "audio" ? `<audio controls autoplay src="${url}"></audio>` : `<video controls autoplay playsinline src="${url}"></video>`;
   }catch(e){ toast("❌ " + (e.message || "לא הצלחתי לטעון")); }
 }
+// קבצים שאבא שלח ביומיים האחרונים ועוד לא נשמרו (שירים, סרטונים, תמונות, קבצים – לא הקלטות ולא קבצי התקנה)
+function savedSet(){ try{ return new Set(JSON.parse(LS.get("savedF") || "[]")); }catch(e){ return new Set(); } }
+function markSaved(k){ const s = savedSet(); s.add(k); LS.set("savedF", JSON.stringify([...s].slice(-300))); }
+function dadFiles(){
+  const sv = savedSet(), now = Date.now();
+  return Object.keys(CHAT).sort().map(k => CHAT[k]).filter(m => m && m.from === "p" && m.f && !m.f.v && !m.once && !/\.apk$/i.test(m.f.n||"") && now - (+m.t||0) < 2*864e5 && !sv.has(m.f.k)).map(m => m.f);
+}
+function pickVol(cb, title){
+  let vols = []; try{ vols = JSON.parse((NB && NB.storages && NB.storages()) || "[]"); }catch(e){}
+  if(!(NB && NB.saveFileTo && vols.length > 1)) return cb("");
+  window.__sv = v => { closeModal(); cb(v); };
+  showModal("💾", "איפה לשמור?", `<div style="display:grid;gap:8px">${vols.map(v => `<button class="${v.sd?"y":"g"}" style="width:100%;font-size:18px" onclick="__sv('${esc(v.v)}')">${v.sd?"💾":"📱"} ${esc(v.n)}</button>`).join("")}</div><p class="muted" style="margin-top:8px">${esc(title||"")}</p>`, "ביטול");
+}
+function saveOne(meta, b64, vol){ return vol && NB.saveFileTo ? NB.saveFileTo(meta.n, meta.m, b64, vol) : (NB && NB.saveFile ? NB.saveFile(meta.n, meta.m, b64) : ""); }
+function saveAllDad(){
+  const L = dadFiles(); if(!L.length) return;
+  pickVol(async vol => {
+    let ok = 0;
+    for(let i=0;i<L.length;i++){
+      toast(`💾 שומר ${i+1} מתוך ${L.length}…`);
+      try{ const {meta, b64} = await fileGet(L[i].k); if(saveOne(meta, b64, vol)){ ok++; markSaved(L[i].k); } }catch(e){}
+    }
+    toast(`✅ נשמרו ${ok} מתוך ${L.length} קבצים`); renderChat();
+  }, `${L.length} קבצים`);
+}
 async function fileSave(k){
   try{
     const {meta, b64} = await fileGet(k);
     // 💾 יש כרטיס זיכרון? בוחרים איפה לשמור
-    let vols = []; try{ vols = JSON.parse((NB && NB.storages && NB.storages()) || "[]"); }catch(e){}
-    if(NB && NB.saveFileTo && vols.length > 1){
-      window.__sv = v => { closeModal(); const r = NB.saveFileTo(meta.n, meta.m, b64, v); toast(r ? "💾 נשמר: " + r : "❌ לא הצלחתי לשמור"); };
-      showModal("💾", "איפה לשמור?", `<div style="display:grid;gap:8px">${vols.map(v => `<button class="${v.sd?"y":"g"}" style="width:100%;font-size:18px" onclick="__sv('${esc(v.v)}')">${v.sd?"💾":"📱"} ${esc(v.n)}</button>`).join("")}</div><p class="muted" style="margin-top:8px">${esc(meta.n)}</p>`, "ביטול");
-      return;
-    }
-    if(NB && NB.saveFile){ const r = NB.saveFile(meta.n, meta.m, b64); toast(r ? "💾 נשמר בהורדות: " + r : "❌ לא הצלחתי לשמור"); }
+    if(NB && (NB.saveFile || NB.saveFileTo)){ pickVol(vol => { const r = saveOne(meta, b64, vol); if(r) markSaved(k); toast(r ? "💾 נשמר: " + r : "❌ לא הצלחתי לשמור"); }, meta.n); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(b64Blob(b64, meta.m)); a.download = meta.n; a.click(); }
   }catch(e){ toast("❌ " + e.message); }
 }
@@ -1909,7 +1931,14 @@ function shrink(url, max, q){ return new Promise(res => { const im = new Image()
 // 📎 בוחרים קובץ → מופיעה תצוגה מקדימה עם כפתור "שלח לאבא" גדול. רק בלחיצה זה נשלח.
 var PEND = null;
 async function chatAttach(inp){
-  const f = inp.files && inp.files[0]; inp.value = ""; if(!f) return;
+  const fs = [...(inp.files||[])]; inp.value = "";
+  if(fs.length > 1){
+    if(!NB) return toast("שליחת קבצים עובדת רק בנגן");
+    const ok = fs.filter(x => x.size <= FMAX); if(!ok.length) return toast("הקבצים גדולים מדי (עד 20MB)");
+    for(let i=0;i<ok.length;i++){ toast(`📤 שולח לאבא ${i+1} מתוך ${ok.length}…`); try{ await chatSendFile(ok[i]); }catch(e){} }
+    return toast(`✅ נשלחו ${ok.length} קבצים` + (fs.length > ok.length ? ` (${fs.length-ok.length} גדולים מדי)` : ""));
+  }
+  const f = fs[0]; if(!f) return;
   if(f.size > FMAX) return toast("הקובץ גדול מדי (עד 20MB)");
   if(!NB) return toast("שליחת קבצים עובדת רק בנגן");
   PEND = f;

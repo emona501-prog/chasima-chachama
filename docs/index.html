@@ -266,7 +266,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <button class="g hide" id="chatSendB" onclick="sendChat()">שלח</button>
         <button class="g cxmic" id="chatMicB" style="flex:none;padding:10px 14px" onclick="cxRec()" title="הודעה קולית">🎤</button>
         <button class="g pttb" id="chatPttB" style="flex:none;padding:10px 14px" title="מכשיר קשר – לוחצים ומחזיקים">📻</button>
-        <input type="file" id="chatFile" class="hide" onchange="chatAttach(this)">
+        <input type="file" id="chatFile" class="hide" multiple onchange="chatAttach(this)">
         <input type="file" id="chatCam" class="hide" accept="image/*" capture="environment" onchange="chatAttach(this)">
         <input type="file" id="chatVid" class="hide" accept="video/*" capture="environment" onchange="chatAttach(this)">
       </div>
@@ -1714,7 +1714,9 @@ function chatPick(){
   };
 }
 async function chatAttach(inp){
-  const f = inp.files && inp.files[0]; inp.value = ""; if(!f) return;
+  const fs = [...(inp.files||[])]; inp.value = "";
+  if(fs.length > 1) return chatMulti(fs);
+  const f = fs[0]; if(!f) return;
   const isApk = /\.apk$/i.test(f.name||"");
   const isVid = (f.type||"").startsWith("video/");
   if(f.size > (isApk ? 60*1024*1024 : isVid ? 45*1024*1024 : FMAX)) return toast(isApk ? "קובץ ההתקנה גדול מדי (עד 60MB)" : isVid ? "הסרטון גדול מדי (עד 45MB) – נסה סרטון קצר יותר" : "הקובץ גדול מדי (עד 20MB)");
@@ -1723,6 +1725,15 @@ async function chatAttach(inp){
   const ic = isApk ? "📲" : (f.type||"").startsWith("audio/") ? "🎵" : (f.type||"").startsWith("video/") ? "🎬" : (f.type||"").includes("pdf") ? "📄" : "📎";
   box.innerHTML = `${isImg ? `<img src="${URL.createObjectURL(f)}">` : `<div class="pi">${ic}</div>`}<div class="pn"><b>${esc(f.name||"קובץ")}</b><br><span class="muted">${fsize(f.size)} · ${isApk ? "קובץ התקנה – אצל נחמן יופיע \"📲 התקן\" והאפליקציה תהיה מאושרת מראש" : "אפשר לכתוב הודעה ולשלוח"}</span></div><button class="ghost" onclick="chatUnpick()">✕</button>`;
   box.classList.remove("hide"); $("chatIn").placeholder = "הוסף מילים (לא חובה) ולחץ שלח…"; $("chatIn").focus(); cxSync();
+}
+// 📎 כמה קבצים בבת אחת – נשלחים אחד אחרי השני
+async function chatMulti(fs){
+  const ok = fs.filter(f => f.size <= (/\.apk$/i.test(f.name||"") ? 60*1024*1024 : (f.type||"").startsWith("video/") ? 45*1024*1024 : FMAX));
+  const big = fs.length - ok.length;
+  if(!ok.length) return toast("הקבצים גדולים מדי");
+  if(!confirm(`לשלוח ${ok.length} קבצים לנחמן?` + (big ? `\n(${big} גדולים מדי ולא יישלחו)` : ""))) return;
+  for(let i=0;i<ok.length;i++){ toast(`📤 שולח ${i+1} מתוך ${ok.length}…`); try{ await chatSendFile(ok[i]); }catch(e){} }
+  toast(`✅ נשלחו ${ok.length} קבצים`);
 }
 function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; $("chatIn").placeholder = "כתוב הודעה…"; cxSync(); }
 async function chatSendFile(f, ex){
