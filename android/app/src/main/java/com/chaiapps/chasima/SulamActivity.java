@@ -169,6 +169,14 @@ public class SulamActivity extends Activity {
     private boolean lockedNow() { return lockedNow(this); }
 
     /** שמירת קובץ שהגיע בצ'אט לתיקיית ההורדות בנגן */
+    static long delTree(java.io.File f, boolean self) {
+        long n = 0;
+        java.io.File[] k = f.listFiles();
+        if (k != null) for (java.io.File x : k) n += delTree(x, true);
+        if (self && f.isFile()) { n += f.length(); f.delete(); } else if (self) f.delete();
+        return n;
+    }
+
     /** 💾 שמירה לאחסון שנבחר (טלפון / כרטיס זיכרון) – שירים ל-Music, סרטונים ל-Movies, תמונות ל-Pictures, השאר ל-Download, בתיקייה "מאבא" */
     static String saveTo(android.content.Context c, String name, String mime, String b64, String vol) {
         if (android.os.Build.VERSION.SDK_INT < 30 || vol == null || vol.isEmpty()) return saveDownload(c, name, mime, b64);
@@ -275,6 +283,16 @@ public class SulamActivity extends Activity {
 
         @JavascriptInterface
         public String saveFile(String name, String mime, String b64) { return saveDownload(SulamActivity.this, name, mime, b64); }
+
+        /** 🧹 ניקוי קבצים שתופסים מקום בנגן: קבצי התקנה שהורדו, עדכונים ישנים, מטמון. מחזיר כמה MB התפנו. */
+        @JavascriptInterface
+        public String cleanFiles() {
+            long freed = 0;
+            java.io.File[] roots = {getExternalCacheDir(), getCacheDir()};
+            for (java.io.File r : roots) if (r != null) freed += delTree(r, false);
+            runOnUiThread(() -> { try { web.clearCache(true); } catch (Exception ignored) {} });
+            return String.valueOf(Math.round(freed / 1048576.0 * 10) / 10.0);
+        }
 
         /** 💾 איפה אפשר לשמור: זיכרון הטלפון / כרטיס זיכרון. JSON: [{v:"external_primary", n:"זיכרון הטלפון", sd:false}, …] */
         @JavascriptInterface

@@ -409,7 +409,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 </main></div>
 
 <div id="v-chat" class="hide"><main>
-  <div class="dad" style="margin-bottom:6px"><div class="av"><img src="img/dad.png" onerror="this.outerHTML='👨'" alt=""></div><div class="say"><b>💬 הודעות עם אבא</b>אפשר לשלוח גם תמונות, שירים וקבצים 📎</div></div>
+  <div class="dad" style="margin-bottom:6px"><div class="av"><img src="img/dad.png" onerror="this.outerHTML='👨'" alt=""></div><div class="say"><b>💬 הודעות עם אבא</b>אפשר לשלוח גם תמונות, שירים וקבצים 📎</div><button class="ghost sm" style="margin-inline-start:auto;flex:none" onclick="chatClean()" title="ניקוי">🧹</button></div>
   <div class="chat" id="chatList"></div>
 </main>
 <div class="pend hide" id="chatPend"></div>
@@ -1842,8 +1842,28 @@ setInterval(() => { if(!document.hidden) dealRefresh(); }, 60000);
 async function pttMuteRefresh(){ try{ const m = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = m; const b = $("chatPttB"); if(b) b.classList.toggle("muted", m); }catch(e){} }
 setTimeout(() => { try{ pttBind(); }catch(e){} pttMuteRefresh(); }, 500);
 setInterval(() => { if(!document.hidden) pttMuteRefresh(); }, 20000);
+// 🧹 ניקוי צ'אט – רק בנגן (אצל אבא ההודעות נשארות)
+function chatHidden(k, m){
+  if(k <= (LS.get("chatClr") || "")) return true;
+  return !!(m && m.f && !m.f.v && k <= (LS.get("chatClrF") || ""));
+}
+function chatClean(){
+  window.__cc = all => {
+    closeModal();
+    const last = Object.keys(CHAT).sort().at(-1) || "";
+    const mb = NB && NB.cleanFiles ? NB.cleanFiles() : "0";
+    if(all){ LS.set("chatClr", last); LS.set("chatCache", "{}"); } else LS.set("chatClrF", last);
+    for(const k in FCACHE) delete FCACHE[k];
+    renderChat(true);
+    toast(all ? `🗑️ הצ'אט נוקה${+mb ? ` · התפנו ${mb}MB` : ""}` : `🧹 הקבצים הגדולים נוקו${+mb ? ` · התפנו ${mb}MB` : ""}`);
+  };
+  showModal("🧹", "ניקוי צ'אט", `<div style="display:grid;gap:10px;text-align:right">
+    <button class="g" style="width:100%" onclick="__cc(false)">🧹 ניקוי קבצים גדולים<br><small>אפליקציות, שירים, סרטונים ותמונות – הטקסט וההקלטות נשארים</small></button>
+    <button class="r" style="width:100%" onclick="if(confirm('למחוק את כל הצ\'אט מהנגן? (כולל הקלטות וטקסט)')) __cc(true)">🗑️ ניקוי כל הצ'אט<br><small>הכל – טקסט, הקלטות וקבצים</small></button>
+    <p class="muted" style="font-size:13px">💡 שירים ששמרת (💾) נשארים בתיקייה "מאבא". הניקוי רק בנגן – אצל אבא ההודעות נשארות.</p></div>`, "ביטול");
+}
 function renderChat(scroll){
-  const ks = Object.keys(CHAT).sort(), seenP = SEEN.p || "";
+  const ks = Object.keys(CHAT).sort().filter(k => !chatHidden(k, CHAT[k])), seenP = SEEN.p || "";
   const y = scrollY;
   $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP, SEEN.pd||"")).join("")
     : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
@@ -1897,7 +1917,7 @@ function savedSet(){ try{ return new Set(JSON.parse(LS.get("savedF") || "[]")); 
 function markSaved(k){ const s = savedSet(); s.add(k); LS.set("savedF", JSON.stringify([...s].slice(-300))); }
 function dadFiles(){
   const sv = savedSet(), now = Date.now();
-  return Object.keys(CHAT).sort().map(k => CHAT[k]).filter(m => m && m.from === "p" && m.f && !m.f.v && !m.once && !/\.apk$/i.test(m.f.n||"") && now - (+m.t||0) < 2*864e5 && !sv.has(m.f.k)).map(m => m.f);
+  return Object.keys(CHAT).sort().filter(k => !chatHidden(k, CHAT[k])).map(k => CHAT[k]).filter(m => m && m.from === "p" && m.f && !m.f.v && !m.once && !/\.apk$/i.test(m.f.n||"") && now - (+m.t||0) < 2*864e5 && !sv.has(m.f.k)).map(m => m.f);
 }
 function pickVol(cb, title){
   let vols = []; try{ vols = JSON.parse((NB && NB.storages && NB.storages()) || "[]"); }catch(e){}
