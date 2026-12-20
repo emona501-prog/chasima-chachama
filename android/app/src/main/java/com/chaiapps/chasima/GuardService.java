@@ -447,7 +447,15 @@ public class GuardService extends AccessibilityService {
 
     /** מעברים צרים שמותרים (עדכון ברסלב פרו / קובץ מאבא / עדכון אפליקציה / עדכון חסימה חכמה) */
     private boolean narrowPass(String pkg) {
-        return bpInstallOk(pkg) || dadApkOk(pkg) || updOk(pkg) || selfUpdOk(pkg);
+        return bpInstallOk(pkg) || dadApkOk(pkg) || updOk(pkg) || selfUpdOk(pkg) || dadLinkOk(pkg);
+    }
+
+    /** 🔗 אבא שלח בצ'אט קישור לאפליקציה בחנות Play – החנות וחלון ההתקנה פתוחים ל-15 דק' (לא בשביל חסימה חכמה). */
+    static volatile long dadPlayUntil = 0;
+    private boolean dadLinkOk(String pkg) {
+        if (System.currentTimeMillis() > dadPlayUntil) return false;
+        if (!(pkg.equals("com.android.vending") || Rules.isInstaller(pkg))) return false;
+        return !screenHas(SELF) && !screenHas(UNINST);
     }
 
     private boolean dadApkOk(String pkg) {
@@ -723,6 +731,7 @@ public class GuardService extends AccessibilityService {
         }
         if (bpInstallOk(pkg)) return;   // 📖 התקנה/עדכון של ברסלב פרו – חופשי
         if (dadApkOk(pkg)) return;      // 📲 קובץ התקנה שאבא שלח בצ'אט
+        if (dadLinkOk(pkg)) return;     // 🔗 קישור לחנות Play שאבא שלח בצ'אט
         if (selfUpdOk(pkg)) return;     // 🔄 עדכון של חסימה חכמה עצמה
         if (updOk(pkg)) return;         // 🔄 עדכון של אפליקציה שכבר מותקנת
         if (Cfg.setupDone(this)) {

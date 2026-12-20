@@ -55,6 +55,8 @@ public class WebActivity extends Activity {
             String hst = host(a.optString(i, ""));
             if (!hst.isEmpty()) out.add(hst);
         }
+        // 🔗 אתרים שאבא שלח בצ'אט – מאושרים
+        for (String d : Cfg.p(this).getStringSet("dadSites", new java.util.HashSet<>())) if (!d.isEmpty()) out.add(d);
         JSONObject g = cfg.optJSONObject("grants");
         if (g != null) {
             long now = System.currentTimeMillis();

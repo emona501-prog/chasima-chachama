@@ -197,6 +197,38 @@ public class SulamActivity extends Activity {
     }
 
     class Bridge {
+        /** 🔗 קישור שאבא שלח בצ'אט – מאושר אוטומטית ונפתח ישר. חנות Play → דף האפליקציה; אתר → הדפדפן הבטוח. */
+        @JavascriptInterface
+        public void openLink(final String url) {
+            if (url == null) return;
+            runOnUiThread(() -> {
+                try {
+                    android.net.Uri u = android.net.Uri.parse(url.trim());
+                    String hst = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.US);
+                    String pkg = "market".equals(u.getScheme()) || hst.endsWith("play.google.com") ? u.getQueryParameter("id") : null;
+                    if (pkg != null && !pkg.isEmpty() && !pkg.equals(getPackageName())) {
+                        // ✅ אבא שלח – מאשרים את האפליקציה מראש ופותחים את הדף שלה בחנות
+                        java.util.Set<String> s2 = new java.util.HashSet<>(Cfg.p(SulamActivity.this).getStringSet("dadPkgs", new java.util.HashSet<>()));
+                        s2.add(pkg);
+                        Cfg.p(SulamActivity.this).edit().putStringSet("dadPkgs", s2).apply();
+                        final String id = Cfg.deviceId(SulamActivity.this), fp = pkg;
+                        new Thread(() -> { try { Fb.patch("d/" + id + "/cfg/rules", new JSONObject().put(Cfg.key(fp), "allow").toString()); } catch (Exception ignored) {} }).start();
+                        GuardService.dadPlayUntil = System.currentTimeMillis() + 15 * 60000L;
+                        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        i.setPackage("com.android.vending");
+                        try { startActivity(i); } catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                        return;
+                    }
+                    if (hst.isEmpty()) return;
+                    // 🌐 אתר – נכנס לרשימת האתרים שאבא שלח, ונפתח בדפדפן הבטוח
+                    java.util.Set<String> ds = new java.util.HashSet<>(Cfg.p(SulamActivity.this).getStringSet("dadSites", new java.util.HashSet<>()));
+                    ds.add(hst.replaceFirst("^www\\.", ""));
+                    Cfg.p(SulamActivity.this).edit().putStringSet("dadSites", ds).apply();
+                    startActivity(new Intent(SulamActivity.this, WebActivity.class).putExtra("open", url.trim()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) {}
+            });
+        }
+
         /** 🔄 עדכון האפליקציה (גרסה רשמית מגיטהאב). ההודעות חוזרות לדף. */
         @JavascriptInterface
         public void installApk(final String k) {

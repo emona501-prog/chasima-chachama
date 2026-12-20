@@ -16,7 +16,7 @@ const css = `
 .cxre span{background:#1f2937;border:1px solid #ffffff33;border-radius:99px;padding:1px 6px;font-size:14px;box-shadow:0 2px 6px #0005}
 .cxw{display:flex;flex-direction:column;position:relative}.cxswi{position:absolute;top:50%;left:6px;transform:translateY(-50%) scale(.5);width:36px;height:36px;border-radius:50%;background:#0006;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:0;pointer-events:none}
 .cxw{display:flex;flex-direction:column}.cxw.st{align-self:flex-start;max-width:88%}.cxw.en{align-self:flex-end;max-width:88%}
-.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxtk.rd{color:#22c55e;font-weight:bold}
+.cxtk{font-size:12px;margin-inline-start:4px;letter-spacing:-3px}.cxl{color:#fde68a;text-decoration:underline;word-break:break-all}.cxtk.rd{color:#22c55e;font-weight:bold}
 .vc{display:flex;align-items:center;gap:8px;min-width:190px;padding:2px 0}
 .vc button{width:38px;height:38px;border-radius:50%;border:0;padding:0;font-size:16px;flex:none;background:#22c55e;color:#fff}
 .vc .vb{flex:1;height:6px;border-radius:9px;background:#00000033;overflow:hidden}.vc .vb i{display:block;height:100%;width:0;background:#fbbf24;transition:width .2s linear}
@@ -66,6 +66,21 @@ function snippet(m){
 }
 
 /* ---------- בועה ---------- */
+// 🔗 קישורים בהודעות – לחיצים. קישור שאבא שלח נפתח בנגן ישר ומאושר אוטומטית.
+const CX_URL = /((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]])/gi;
+window.cxLink = function(txt, from){
+  return esc(txt).replace(CX_URL, u => { const href = u.replace(/&amp;/g, "&"); const full = /^https?:/i.test(href) ? href : "https://" + href;
+    return `<a class="cxl" href="#" data-u="${esc(full)}" data-f="${esc(from||"")}" onclick="return cxOpen(event,this)">${u}</a>`; });
+};
+window.cxOpen = function(ev, a){
+  ev.preventDefault(); ev.stopPropagation();
+  const u = a.dataset.u, f = a.dataset.f;
+  try{
+    if(window.Sulam && Sulam.openLink){ if(f === "p") Sulam.openLink(u); else { try{ navigator.clipboard.writeText(u); }catch(_){} } return false; }
+    location.href = u;   // אצל אבא – נפתח בדפדפן / באפליקציה המתאימה
+  }catch(e){}
+  return false;
+};
 window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const c = C(), mine = m.from === c.me, side = (mine === c.mineStart) ? "st" : "en";
   const t = m.t ? new Date(m.t).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}) : "";
@@ -90,7 +105,7 @@ window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const canEd = mine && m.txt && !m.ptt && !m.once && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
   const edl = (m.ed ? ` · <i style="opacity:.75">נערך</i>` : "") + (m.q ? ` · <span title="נשלח בשקט">🌙</span>` : "");
-  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? esc(m.txt) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
+  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? cxLink(m.txt, m.from) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
   const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
   const r = m.r || {}, rs = Object.keys(r).filter(x => r[x]);
