@@ -165,6 +165,29 @@ public class SulamActivity extends Activity {
     private boolean lockedNow() { return lockedNow(this); }
 
     /** שמירת קובץ שהגיע בצ'אט לתיקיית ההורדות בנגן */
+    /** 💾 שמירה לאחסון שנבחר (טלפון / כרטיס זיכרון) – שירים ל-Music, סרטונים ל-Movies, תמונות ל-Pictures, השאר ל-Download, בתיקייה "מאבא" */
+    static String saveTo(android.content.Context c, String name, String mime, String b64, String vol) {
+        if (android.os.Build.VERSION.SDK_INT < 30 || vol == null || vol.isEmpty()) return saveDownload(c, name, mime, b64);
+        try {
+            byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            String safe = name == null || name.isEmpty() ? "file" : name.replaceAll("[\\\\/:*?\"<>|]", "_");
+            String m = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+            android.net.Uri col; String dir;
+            if (m.startsWith("audio/")) { col = android.provider.MediaStore.Audio.Media.getContentUri(vol); dir = android.os.Environment.DIRECTORY_MUSIC; }
+            else if (m.startsWith("video/")) { col = android.provider.MediaStore.Video.Media.getContentUri(vol); dir = android.os.Environment.DIRECTORY_MOVIES; }
+            else if (m.startsWith("image/")) { col = android.provider.MediaStore.Images.Media.getContentUri(vol); dir = android.os.Environment.DIRECTORY_PICTURES; }
+            else { col = android.provider.MediaStore.Downloads.getContentUri(vol); dir = android.os.Environment.DIRECTORY_DOWNLOADS; }
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, m);
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, dir + "/מאבא");
+            android.net.Uri u = c.getContentResolver().insert(col, v);
+            if (u == null) return "";
+            try (java.io.OutputStream o = c.getContentResolver().openOutputStream(u)) { o.write(data); }
+            return dir + "/מאבא/" + safe;
+        } catch (Exception e) { return ""; }
+    }
+
     static String saveDownload(android.content.Context c, String name, String mime, String b64) {
         try {
             byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
@@ -248,6 +271,27 @@ public class SulamActivity extends Activity {
 
         @JavascriptInterface
         public String saveFile(String name, String mime, String b64) { return saveDownload(SulamActivity.this, name, mime, b64); }
+
+        /** 💾 איפה אפשר לשמור: זיכרון הטלפון / כרטיס זיכרון. JSON: [{v:"external_primary", n:"זיכרון הטלפון", sd:false}, …] */
+        @JavascriptInterface
+        public String storages() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.os.storage.StorageManager sm = (android.os.storage.StorageManager) getSystemService(STORAGE_SERVICE);
+                    for (android.os.storage.StorageVolume v : sm.getStorageVolumes()) {
+                        if (!android.os.Environment.MEDIA_MOUNTED.equals(v.getState())) continue;
+                        String vol = v.getMediaStoreVolumeName(); if (vol == null) continue;
+                        out.put(new JSONObject().put("v", vol).put("sd", v.isRemovable())
+                                .put("n", v.isPrimary() ? "זיכרון הטלפון" : v.isRemovable() ? "כרטיס זיכרון" : String.valueOf(v.getDescription(SulamActivity.this))));
+                    }
+                }
+            } catch (Exception ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public String saveFileTo(String name, String mime, String b64, String vol) { return saveTo(SulamActivity.this, name, mime, b64, vol); }
 
         @JavascriptInterface
         public String ver() { return BuildConfig.VERSION_NAME; }

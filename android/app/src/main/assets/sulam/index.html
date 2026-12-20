@@ -1892,6 +1892,13 @@ async function fileView(k, kind){
 async function fileSave(k){
   try{
     const {meta, b64} = await fileGet(k);
+    // 💾 יש כרטיס זיכרון? בוחרים איפה לשמור
+    let vols = []; try{ vols = JSON.parse((NB && NB.storages && NB.storages()) || "[]"); }catch(e){}
+    if(NB && NB.saveFileTo && vols.length > 1){
+      window.__sv = v => { closeModal(); const r = NB.saveFileTo(meta.n, meta.m, b64, v); toast(r ? "💾 נשמר: " + r : "❌ לא הצלחתי לשמור"); };
+      showModal("💾", "איפה לשמור?", `<div style="display:grid;gap:8px">${vols.map(v => `<button class="${v.sd?"y":"g"}" style="width:100%;font-size:18px" onclick="__sv('${esc(v.v)}')">${v.sd?"💾":"📱"} ${esc(v.n)}</button>`).join("")}</div><p class="muted" style="margin-top:8px">${esc(meta.n)}</p>`, "ביטול");
+      return;
+    }
     if(NB && NB.saveFile){ const r = NB.saveFile(meta.n, meta.m, b64); toast(r ? "💾 נשמר בהורדות: " + r : "❌ לא הצלחתי לשמור"); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(b64Blob(b64, meta.m)); a.download = meta.n; a.click(); }
   }catch(e){ toast("❌ " + e.message); }
