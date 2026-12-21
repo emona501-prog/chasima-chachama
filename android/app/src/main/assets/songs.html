@@ -169,7 +169,7 @@ function loop(){ if(!ready) return; lp = !lp; P.setLoop(lp); $("bLp").classList.
 $("bLp").classList.toggle("on", lp);
 
 // ================= 🎧 שמורים לאופליין (מתיקיית הדרייב של אבא → כרטיס הזיכרון) =================
-const DRIVE_DEF = "";   // כתובת הסקריפט של התיקייה (אפשר גם מאפליקציית ההורים)
+const DRIVE_DEF = "https://script.google.com/macros/s/AKfycbzRaPDuM_kPFajLvuDWpy_6xl590p7LJg6QtJzgMOuH6mian1gGych-hP1tNip1H6vr/exec";   // כתובת הסקריפט של התיקייה (אפשר גם מאפליקציית ההורים)
 let TAB = "yt", DRV = LS.get("drv", []), SV = [], DL = {}, LOC = null;
 const base = n => String(n||"").replace(/\.(mp3|m4a)$/i, "");
 const mb = b => (b/1048576).toFixed(1) + " MB";

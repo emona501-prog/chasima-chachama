@@ -57,7 +57,7 @@ const qs = new URLSearchParams(location.hash.slice(1));
 if(qs.get("u")) LS.set("su_url", qs.get("u"));
 if(qs.get("k")) LS.set("su_key", qs.get("k"));
 if(qs.get("u") || qs.get("k")) history.replaceState(null, "", location.pathname);
-$("url").value = LS.get("su_url",""); $("key").value = LS.get("su_key","");
+if(!LS.get("su_url","")) LS.set("su_url", "https://script.google.com/macros/s/AKfycbzRaPDuM_kPFajLvuDWpy_6xl590p7LJg6QtJzgMOuH6mian1gGych-hP1tNip1H6vr/exec"); $("url").value = LS.get("su_url",""); $("key").value = LS.get("su_key","");
 let EXIST = new Set();
 const clean = n => n.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, "_").trim() + ".mp3";
 
