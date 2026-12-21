@@ -1382,6 +1382,7 @@ public class GuardService extends AccessibilityService {
     // ================= 🛡️ החלפת הסינון (DNS פרטי) מרחוק – בלי שנחמן יעשה כלום =================
     private long dnsFixUntil = 0;
     private int dnsTries = 0;
+    private long dnsWaitGo = 0;
     private void dnsAuto() {
         try {
             JSONObject cfg = Cfg.cfg(this);
@@ -1392,7 +1393,7 @@ public class GuardService extends AccessibilityService {
             if (stt.optBoolean("on") && want.equals(stt.optString("host"))) { Cfg.p(this).edit().putLong("dnsGoV", go).apply(); dnsReport("✅ הסינון בנגן כבר " + want); return; }
             if (Dns.autoSet(this)) { Cfg.p(this).edit().putLong("dnsGoV", go).apply(); dnsReport("✅ הסינון הוחלף אוטומטית"); return; }
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            if (pm != null && !pm.isInteractive()) { dnsReport("⏳ מחכה שהמסך של הנגן יידלק – ואז הסינון יוחלף לבד"); return; }  // ננסה שוב בפעם הבאה
+            if (pm != null && !pm.isInteractive()) { if (dnsWaitGo != go) { dnsWaitGo = go; dnsReport("⏳ מחכה שהמסך של הנגן יידלק – ואז הסינון יוחלף לבד"); } return; }  // ננסה שוב בפעם הבאה
             Cfg.p(this).edit().putLong("dnsGoV", go).apply();
             dnsFixUntil = System.currentTimeMillis() + 75000L; dnsTries = 0;
             Cfg.setLocalSettingsUntil(this, dnsFixUntil + 5000L);
