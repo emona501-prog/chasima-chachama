@@ -43,6 +43,7 @@
     <label class="btn">📁 בחירת קבצים<input type="file" id="files" multiple accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.m4a,.wav" hidden></label>
     <label class="btn g">🗂️ תיקייה שלמה<input type="file" id="dir" webkitdirectory multiple hidden></label>
   </div>
+  <label class="mut" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="byPl" checked> לסדר לתיקיות לפי הפלייליסטים בערוץ (כשבוחרים את כל תיקיית ה-Takeout)</label>
   <p class="mut" style="margin-top:8px">שירים שכבר נמצאים בתיקייה – מדלגים עליהם לבד.</p>
   <div class="bar"><i id="bar"></i></div>
   <div class="mut" id="sum"></div>
@@ -66,7 +67,7 @@ async function listDrive(){
   if(!u) return false;
   const r = await fetch(u); const d = await r.json();
   if(!d.ok) throw new Error("bad");
-  EXIST = new Set(d.files.map(f => f.n));
+  EXIST = new Set(d.files.map(f => f.n));   // שם השיר (בכל התיקיות)
   return d.files.length;
 }
 async function saveCfg(){
@@ -98,18 +99,68 @@ async function toMp3(file){
   return res;
 }
 function b64(u8){ let s = ""; const C = 0x8000; for(let i=0;i<u8.length;i+=C) s += String.fromCharCode.apply(null, u8.subarray(i,i+C)); return btoa(s); }
-async function upload(name, u8){
+async function upload(name, u8, dir){
   const r = await fetch(LS.get("su_url",""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ k: LS.get("su_key",""), n: name, b64: b64(u8) }) });
+    body: JSON.stringify({ k: LS.get("su_key",""), n: name, d: dir || "", b64: b64(u8) }) });
   const d = await r.json(); if(!d.ok) throw new Error(d.err || "upload");
 }
 
+// ===== סידור לתיקיות לפי הפלייליסטים (מתוך קבצי ה-CSV של Takeout) =====
+const norm = t => String(t||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function csvRows(txt){
+  const rows = []; let row = [], cur = "", q = false;
+  for(let i = 0; i < txt.length; i++){
+    const c = txt[i];
+    if(q){ if(c === '"'){ if(txt[i+1] === '"'){ cur += '"'; i++; } else q = false; } else cur += c; }
+    else if(c === '"') q = true;
+    else if(c === ","){ row.push(cur); cur = ""; }
+    else if(c === "\n" || c === "\r"){ if(c === "\r" && txt[i+1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += c;
+  }
+  if(cur || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const isId = v => /^[A-Za-z0-9_-]{11}$/.test(String(v||"").trim());
+async function buildMap(all){
+  const csvs = all.filter(f => /\.csv$/i.test(f.name));
+  const pl = {}, titleToId = {};
+  for(const f of csvs){
+    const path = (f.webkitRelativePath || f.name).toLowerCase();
+    const rows = csvRows(await f.text()); if(rows.length < 2) continue;
+    const head = rows[0].map(h => h.toLowerCase()), body = rows.slice(1);
+    const idCol = head.findIndex((h,i) => body.slice(0,5).some(r => isId(r[i])));
+    if(idCol < 0) continue;
+    const titleCol = head.findIndex(h => /title|כותרת|שם הסרטון/.test(h));
+    if(titleCol >= 0 && /metadata|מטא|videos\.csv|סרטונים\.csv/.test(path) && !/playlist|פלייליסט/.test(path)){
+      body.forEach(r => { if(isId(r[idCol]) && r[titleCol]) titleToId[norm(r[titleCol])] = r[idCol].trim(); });
+      continue;
+    }
+    if(/playlist|פלייליסט/.test(path)){
+      const name = f.name.replace(/\.csv$/i, "").replace(/[-_ ]*(videos|סרטונים)$/i, "").trim();
+      if(!name || /^(playlists|פלייליסטים)$/i.test(name) || /watch later|liked|לצפייה מאוחר|אהבתי/i.test(name)) continue;
+      body.forEach(r => { const id = String(r[idCol]||"").trim(); if(isId(id)) (pl[id] = pl[id] || []).includes(name) || pl[id].push(name); });
+    }
+  }
+  return { pl, titleToId };
+}
+function folderFor(file, M){
+  if(!$("byPl") || !$("byPl").checked) return "";
+  const t = norm(file.name.replace(/\.[^.]+$/, ""));
+  let id = M.titleToId[t];
+  if(!id){ const k = Object.keys(M.titleToId).find(k => k && (k.startsWith(t) || t.startsWith(k))); if(k) id = M.titleToId[k]; }
+  const p = id && M.pl[id];
+  return p && p.length ? p[0] : (Object.keys(M.pl).length ? "שונות" : "");
+}
+
 async function run(files){
-  files = [...files].filter(f => /^(video|audio)\//.test(f.type) || /\.(mp4|webm|mkv|mov|mp3|m4a|wav|aac|ogg)$/i.test(f.name));
+  const ALL = [...files];
+  const M = await buildMap(ALL);
+  files = ALL.filter(f => /^(video|audio)\//.test(f.type) || /\.(mp4|webm|mkv|mov|mp3|m4a|wav|aac|ogg)$/i.test(f.name));
   if(!files.length) return;
   if(!LS.get("su_url","") || !LS.get("su_key","")) return alert("קודם מחברים את התיקייה (למעלה)");
   try{ await listDrive(); }catch(e){}
-  $("list").innerHTML = files.map((f,i) => `<div class="it"><span class="n">${esc(clean(f.name).replace(/\.mp3$/,""))}</span><span class="s" id="s${i}">ממתין</span></div>`).join("");
+  const DIRS = files.map(f => folderFor(f, M));
+  $("list").innerHTML = files.map((f,i) => `<div class="it"><span class="n">${DIRS[i] ? `📁 ${esc(DIRS[i])} · ` : ""}${esc(clean(f.name).replace(/\.mp3$/,""))}</span><span class="s" id="s${i}">ממתין</span></div>`).join("");
   let ok = 0, skip = 0, bad = 0;
   for(let i = 0; i < files.length; i++){
     const f = files[i], n = clean(f.name), st = $("s"+i);
@@ -118,7 +169,7 @@ async function run(files){
     if(EXIST.has(n)){ st.textContent = "כבר קיים ✓"; st.className = "s ok"; skip++; continue; }
     try{
       st.textContent = "🔄 ממיר…"; const mp3 = await toMp3(f);
-      st.textContent = `⬆️ מעלה (${(mp3.length/1048576).toFixed(1)}MB)…`; await upload(n, mp3);
+      st.textContent = `⬆️ מעלה (${(mp3.length/1048576).toFixed(1)}MB)…`; await upload(n, mp3, DIRS[i]);
       st.textContent = "✅ עלה"; st.className = "s ok"; EXIST.add(n); ok++;
     }catch(e){ st.textContent = "❌ נכשל"; st.className = "s er"; bad++; }
   }

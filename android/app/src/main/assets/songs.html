@@ -45,6 +45,7 @@
   .chs button{flex:none;border:1px solid var(--line);padding:8px 12px;border-radius:999px;background:var(--card);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap}
   .chs button.on{border-color:var(--acc);background:rgba(245,185,66,.15)}
   audio{width:100%;margin-top:8px;display:none}
+  .fold{font-weight:900;color:var(--acc);margin:12px 4px 6px;font-size:15px}
   .space{color:var(--mut);font-size:12px;text-align:center;padding:2px 0 6px}
   .ok{color:#4ade80;font-size:12px;text-align:center;padding:4px 0 10px}
   .ok a{color:var(--mut)}
@@ -180,7 +181,7 @@ function drawSpace(){
   try{ const sp = JSON.parse(app().space()); const used = SV.reduce((a,x)=>a+x.s,0);
     $("space").textContent = `${SV.length} שירים שמורים (${mb(used)}) · נשאר ${mb(sp.free||0)} ב${sp.sd?"כרטיס הזיכרון":"נגן"}`; }catch(e){}
 }
-window.gotDrive = txt => { try{ const d = JSON.parse(txt); if(d && d.ok && d.files){ DRV = d.files.filter(f => /\.(mp3|m4a)$/i.test(f.n)).sort((a,b)=>a.n.localeCompare(b.n,"he")); LS.set("drv", DRV); } }catch(e){} if(TAB==="off") draw(); };
+window.gotDrive = txt => { try{ const d = JSON.parse(txt); if(d && d.ok && d.files){ DRV = d.files.filter(f => /\.(mp3|m4a)$/i.test(f.n)).sort((a,b)=>(a.d||"").localeCompare(b.d||"","he") || a.n.localeCompare(b.n,"he")); LS.set("drv", DRV); } }catch(e){} if(TAB==="off") draw(); };
 function refreshDrive(){ const u = driveUrl(); if(u && app() && navigator.onLine) try{ app().driveList(u); }catch(e){} }
 function setTab(t){
   TAB = t; $("tYt").classList.toggle("on", t==="yt"); $("tOff").classList.toggle("on", t==="off");
@@ -188,7 +189,7 @@ function setTab(t){
   drawSpace(); draw();
 }
 function offRows(){
-  const names = new Set(SV.map(x=>x.n)), rows = DRV.map(f => ({n:f.n, id:f.id, s:f.s, have:names.has(f.n)}));
+  const names = new Set(SV.map(x=>x.n)), rows = DRV.map(f => ({n:f.n, id:f.id, s:f.s, d:f.d||"", have:names.has(f.n)}));
   SV.forEach(x => { if(!DRV.some(f=>f.n===x.n)) rows.push({n:x.n, s:x.s, have:true}); });
   return navigator.onLine ? rows : rows.filter(r=>r.have);
 }
@@ -197,12 +198,15 @@ function drawOff(){
   if(!rows.length){
     $("list").innerHTML = `<p class="muted">${!navigator.onLine ? "אין שירים שמורים בנגן עדיין.<br>כשיש אינטרנט – בוחרים כאן שירים ולוחצים ⬇️ שמור." : driveUrl() ? "טוען את השירים של אבא…" : "אבא עוד לא הכין שירים לאופליין 🙂"}</p>`; return;
   }
+  rows.sort((a,b) => (a.d||"").localeCompare(b.d||"","he") || a.n.localeCompare(b.n,"he"));
+  let lastD = null;
   $("list").innerHTML = rows.map(r => {
+    const hd = (r.d||"") !== lastD && rows.some(x => x.d) ? `<div class="fold">📁 ${esc(r.d || "שונות")}</div>` : ""; lastD = r.d||"";
     const k = esc(r.n).replace(/'/g,"&#39;"), cur = LOC === r.n, d = r.id && DL[r.id];
     const btn = r.have ? `<button class="act" onclick="event.stopPropagation();delSong('${k}')">🗑️</button>`
       : d != null ? `<button class="act">${d < 0 ? "⏳" : d + "%"}</button>`
       : `<button class="act dl" onclick="event.stopPropagation();dlSong('${r.id}','${k}')">⬇️ שמור · ${mb(r.s||0)}</button>`;
-    return `<div class="song${cur?" cur":""}" ${r.have?`onclick="playLocal('${k}')"`:""}><div class="ic">${cur?"🔊":r.have?"🎧":"☁️"}</div><div class="n">${esc(base(r.n))}</div>${btn}</div>`;
+    return hd + `<div class="song${cur?" cur":""}" ${r.have?`onclick="playLocal('${k}')"`:""}><div class="ic">${cur?"🔊":r.have?"🎧":"☁️"}</div><div class="n">${esc(base(r.n))}</div>${btn}</div>`;
   }).join("");
 }
 function dlSong(id, n){
