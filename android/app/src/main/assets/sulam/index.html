@@ -1732,12 +1732,13 @@ function dnsCheck(){
   let d = {}; try{ d = JSON.parse(NB.dnsInfo() || "{}"); }catch(e){ return; }
   const ask = +d.ask || 0, done = +(localStorage.dnsDone || 0);
   if(!ask || ask <= done || Date.now() - ask > 3*3600e3) return;
-  if(d.on){ localStorage.dnsDone = ask; return; }
+  const want = d.want || "family.adguard-dns.com";
+  if(d.on && (!d.host || d.host === want)){ localStorage.dnsDone = ask; return; }
   const w = document.createElement("div"); w.id = "dnsPop";
   w.style.cssText = "position:fixed;inset:0;background:#000b;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl";
   w.innerHTML = `<div style="background:#1e293b;color:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px #000a;border:2px solid #22c55e">
-    <div style="font-size:22px;font-weight:bold;margin-bottom:6px">🛡️ הדלקת חוסם פרסומות</div>
-    <div style="font-size:15px;line-height:1.6;opacity:.9">לאבא בלבד. מקישים את הקוד, ומיד נפתחת ההגדרה – והכתובת <b dir="ltr">family.adguard-dns.com</b> כבר מועתקת.<br>
+    <div style="font-size:22px;font-weight:bold;margin-bottom:6px">🛡️ ${d.on ? "החלפת הסינון" : "הדלקת חוסם פרסומות"}</div>
+    <div style="font-size:15px;line-height:1.6;opacity:.9">לאבא בלבד. מקישים את הקוד, ומיד נפתחת ההגדרה – והכתובת <b dir="ltr">${want}</b> כבר מועתקת.<br>
       שם: <b>DNS פרטי</b> ← "שם מארח של ספק DNS פרטי" ← לחיצה ארוכה ← <b>הדבק</b> ← <b>שמור</b>.<br>
       <span style="opacity:.75">(אם לא רואים "DNS פרטי" – נמצא תחת "מתקדם" / "עוד הגדרות חיבור")</span></div>
     <input id="dnsPin" type="password" inputmode="numeric" autocomplete="off" placeholder="קוד אבא" style="width:100%;box-sizing:border-box;margin-top:12px;font-size:22px;padding:10px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#fff;text-align:center">

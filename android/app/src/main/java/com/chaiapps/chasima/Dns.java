@@ -9,6 +9,13 @@ import org.json.JSONObject;
 final class Dns {
     private Dns() {}
     static final String HOST = "family.adguard-dns.com";
+    /** 🛡️ הסינון שאבא בחר. Control D משפחתי = חוסם תוכן למבוגרים בלי "מצב מוגבל" ביוטיוב */
+    static final String[] OK_HOSTS = {"family.adguard-dns.com", "family.freedns.controld.com", "dns.adguard-dns.com", "family.cloudflare-dns.com"};
+    static String host(Context c) {
+        String h = Cfg.cfg(c).optString("dnsHost", "");
+        for (String x : OK_HOSTS) if (x.equals(h)) return h;
+        return HOST;
+    }
 
     static JSONObject state(Context c) {
         JSONObject o = new JSONObject();
@@ -34,7 +41,7 @@ final class Dns {
         if (android.os.Build.VERSION.SDK_INT < 29 || !Owner.is(c)) return false;
         try {
             android.app.admin.DevicePolicyManager d = (android.app.admin.DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
-            return d.setGlobalPrivateDnsModeSpecifiedHost(AdminReceiver.name(c), HOST) == 0;
+            return d.setGlobalPrivateDnsModeSpecifiedHost(AdminReceiver.name(c), host(c)) == 0;
         } catch (Exception e) { return false; }
     }
 
@@ -42,7 +49,7 @@ final class Dns {
     static void openSettings(Context c) {
         try {
             android.content.ClipboardManager cb = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("dns", HOST));
+            if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("dns", host(c)));
         } catch (Exception ignored) {}
         String[] acts = {"android.settings.WIRELESS_SETTINGS", "android.settings.WIFI_SETTINGS", "android.settings.SETTINGS"};
         for (String a : acts) {

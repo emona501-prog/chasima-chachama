@@ -419,6 +419,7 @@ public class SulamActivity extends Activity {
             try {
                 JSONObject o = Dns.state(SulamActivity.this);
                 o.put("ask", Cfg.cfg(SulamActivity.this).optLong("dnsAsk", 0));
+                o.put("want", Dns.host(SulamActivity.this));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }

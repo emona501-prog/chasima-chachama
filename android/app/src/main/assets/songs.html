@@ -41,6 +41,9 @@
   .song .act{flex:none;border:0;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px;background:rgba(255,255,255,.1);color:var(--txt)}
   .song .act.dl{background:linear-gradient(135deg,var(--acc),#ff9f43);color:#1b1300}
   .song .ic{width:46px;height:46px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#2a1f5c,#4c3aa8)}
+  .chs{display:flex;gap:6px;overflow-x:auto;margin:6px 10px;padding-bottom:2px}
+  .chs button{flex:none;border:1px solid var(--line);padding:8px 12px;border-radius:999px;background:var(--card);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap}
+  .chs button.on{border-color:var(--acc);background:rgba(245,185,66,.15)}
   audio{width:100%;margin-top:8px;display:none}
   .space{color:var(--mut);font-size:12px;text-align:center;padding:2px 0 6px}
   .ok{color:#4ade80;font-size:12px;text-align:center;padding:4px 0 10px}
@@ -49,7 +52,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>ערוץ גאולה וישועה · v4</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v5</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -71,15 +74,20 @@
 
 <div class="tabs"><button id="tYt" class="on" onclick="setTab('yt')">▶ כל השירים</button><button id="tOff" onclick="setTab('off')">🎧 שמורים לאופליין</button></div>
 <div class="space" id="space"></div>
+<div class="chs" id="chs"></div>
 <input class="srch" id="q" placeholder="חיפוש בשירים של אבא…" oninput="draw()">
 <div class="list" id="list"></div>
 
 <script>
-const CH = "UCfhY4wxtlbP5RDRgmq10MzA", UP = "UU" + CH.slice(2);
+const CH = "UCfhY4wxtlbP5RDRgmq10MzA";
+// 📺 ערוצים מאושרים: הערוץ של אבא + מה שאבא אישר באפליקציית ההורים
+let CHS = [{ id: CH, n: "גאולה וישועה" }], CI = 0, UP = "UU" + CH.slice(2);
+const IDS = (() => { try{ return JSON.parse(localStorage.getItem("idsAll") || "{}"); }catch(e){ return {}; } })();
+const allowed = () => { const a = new Set(); Object.values(IDS).forEach(l => l.forEach(x => a.add(x))); return a; };
 const LS = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
              set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const app = () => window.YTB || null;
-let ids = LS.get("ids", []), T = LS.get("titles", {}), P = null, cur = -1, sh = false, lp = true, ready = false;
+let ids = IDS[CH] || LS.get("ids", []), T = LS.get("titles", {}), P = null, cur = -1, sh = false, lp = true, ready = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ttl = id => T[id] || "שיר של אבא";
@@ -119,11 +127,13 @@ window.onYouTubeIframeAPIReady = () => {
   });
 };
 function onReady(){
-  ready = true; P.setLoop(lp);
+  ready = true; P.setLoop(lp); pollList();
+}
+function pollList(){
   let n = 0;
   const t = setInterval(() => {
     const l = P.getPlaylist && P.getPlaylist();
-    if(l && l.length){ clearInterval(t); ids = l; LS.set("ids", ids); draw(); showNow(); needTitles(); }
+    if(l && l.length){ clearInterval(t); ids = l; IDS[CHS[CI].id] = l; LS.set("idsAll", IDS); draw(); showNow(); needTitles(); }
     else if(++n > 40){ clearInterval(t); draw(); }
   }, 300);
 }
@@ -133,7 +143,7 @@ function onStateChange(e){
   if(e.data === S.PLAYING || e.data === S.BUFFERING){
     const vid = (P.getVideoData() || {}).video_id;
     // 🛡️ רק השירים של אבא – כל סרטון אחר מוחלף מיד בשיר הבא
-    if(vid && ids.length && !ids.includes(vid)){ P.loadPlaylist({ listType: "playlist", list: UP, index: Math.max(0, cur + 1) }); return; }
+    if(vid && ids.length && !ids.includes(vid) && !allowed().has(vid)){ P.loadPlaylist({ listType: "playlist", list: UP, index: Math.max(0, cur + 1) }); return; }
     const i = P.getPlaylistIndex();
     errN = 0;
     if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
@@ -213,6 +223,37 @@ $("au").addEventListener("ended", () => { if(lp || sh) locNext(1); });
 $("au").addEventListener("play", () => $("bPl").textContent = "⏸");
 $("au").addEventListener("pause", () => $("bPl").textContent = "▶");
 if(!navigator.onLine){ setTab("off"); $("frame").style.display = "none"; }
+
+// ================= 📺 ערוצים =================
+function drawChs(){
+  const el = $("chs"); if(TAB !== "yt"){ el.innerHTML = ""; return; }
+  el.innerHTML = CHS.map((c,i) => !c.id ? "" : `<button class="${i===CI?"on":""}" onclick="pickCh(${i})">${esc(c.n || "ערוץ")}</button>`).join("")
+    + (app() ? `<button onclick="askCh()">🙋 בקשת ערוץ</button>` : "");
+}
+function pickCh(i){
+  if(i === CI || !CHS[i] || !CHS[i].id) return;
+  CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || [];
+  stopLocal(); drawChs(); draw(); showNow();
+  if(ready){ P.cuePlaylist({ listType: "playlist", list: UP }); pollList(); }
+}
+function askCh(){
+  const t = prompt("איזה ערוץ תרצה? (שם הערוץ או של הרב)\nהבקשה תגיע לאבא");
+  if(t && t.trim()){ try{ app().reqCh(t.trim()); alert("✅ הבקשה נשלחה לאבא"); }catch(e){} }
+}
+window.gotCh = (u, o) => {
+  const c = CHS.find(x => x.u === u); if(!c || !o || !o.id) return;
+  if(CHS.some(x => x !== c && x.id === o.id)){ CHS = CHS.filter(x => x !== c); }   // כפול – כבר קיים
+  else { c.id = o.id; if(!c.n) c.n = o.n; }
+  drawChs();
+};
+(function loadChs(){
+  Object.keys(IDS).forEach(k => { if(k !== CH) delete IDS[k]; });   // ערוץ שאבא הסיר – לא נשאר מאושר
+  let L = []; try{ L = JSON.parse(app().channels()); }catch(e){}
+  L.forEach(x => { if(x && x.u){ CHS.push({ u: x.u, n: x.n || "", id: null }); try{ app().resolve(x.u); }catch(e){} } });
+  // ניקוי מזהים של ערוצים שהוסרו
+  drawChs();
+})();
+const _setTab = setTab; setTab = t => { _setTab(t); drawChs(); };
 
 addEventListener("online", draw); addEventListener("offline", draw);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });

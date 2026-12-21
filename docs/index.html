@@ -483,6 +483,15 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       </div>
       <div class="card"><h2>📊 שבועיים אחרונים</h2><div id="sulBars"></div></div>
       <div class="card">
+        <h2>📺 ערוצים מאושרים ב"השירים של אבא"</h2>
+        <div class="muted" style="font-size:13px;margin-bottom:8px">הערוץ שלך תמיד פתוח. כאן מוסיפים ערוצים נוספים (שיעורי תורה וכו') – רק מה שברשימה ייפתח לנחמן.</div>
+        <div id="chReqs"></div>
+        <div id="chList"></div>
+        <input id="chUrl" placeholder="קישור לערוץ – https://youtube.com/@..." style="direction:ltr;margin-top:6px">
+        <input id="chName" placeholder="שם שיופיע לו (לא חובה)" style="margin-top:6px">
+        <button class="g" style="width:100%;margin-top:6px" onclick="chAdd()">➕ אישור ערוץ</button>
+      </div>
+      <div class="card">
         <h2>🎵 השירים של אבא – אופליין</h2>
         <div class="muted" style="font-size:13px;margin-bottom:8px">כאן מחברים את תיקיית הדרייב "השירים של אבא". כל שיר שמעלים לשם – נחמן יכול לשמור לנגן ולשמוע גם בלי אינטרנט.</div>
         <input id="songsUrl" placeholder="https://script.google.com/macros/s/.../exec" style="direction:ltr">
@@ -1145,16 +1154,21 @@ function renderDev(fromPoll){
     <button class="g" style="width:100%;margin-top:8px" onclick="devApply()">✅ החל בנגן</button>
     <div class="muted" style="margin-top:6px">${esc(st.devMsg||"")}${dv.vol ? ` · עכשיו בנגן: 🎵${dv.vol.m}% 📞${dv.vol.r}% ⏰${dv.vol.a}%${dv.ring===0?" · 🔕 מצב שקט":dv.ring===1?" · 📳 רטט":""}` : ""}</div>`;
 }
+const DNS_OPT = [["family.adguard-dns.com","AdGuard משפחתי – חוסם פרסומות + מבוגרים, מכריח מצב מוגבל ביוטיוב"],["family.freedns.controld.com","Control D משפחתי – חוסם מבוגרים, יוטיוב רגיל (לשירים ולערוצים המאושרים)"]];
+function dnsWant(){ return (S.cfg||{}).dnsHost || "family.adguard-dns.com"; }
 function adsBlockHtml(st){
-  const d = st.dns;
-  const head = `<div style="margin-top:10px"><b>🛡️ חוסם פרסומות</b></div>`;
+  const d = st.dns, want = dnsWant();
+  const pick = `<select style="width:100%;margin:6px 0" onchange="patchCfg({dnsHost:this.value, dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן והקש את הקוד שלך כדי להחליף')">${DNS_OPT.map(o=>`<option value="${o[0]}" ${o[0]===want?"selected":""}>${o[1]}</option>`).join("")}</select>`;
+  const head = `<div style="margin-top:10px"><b>🛡️ סינון אינטרנט</b></div>` + pick;
+  const copy = `<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><code dir="ltr" style="flex:1;background:#0f172a;padding:6px 8px;border-radius:8px">${want}</code><button class="ghost sm" style="flex:none" onclick="try{navigator.clipboard.writeText('${want}');toast('📋 הועתק')}catch(e){}">📋</button></div>`;
+  const ask = `<button class="g" style="width:100%;margin:6px 0" onclick="patchCfg({dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן, יקפוץ חלון')">📲 תקפיץ לי חלון בנגן – ישר להגדרה</button>`;
   if(!d) return head + `<div class="muted">⏳ צריך לעדכן את הנגן כדי לראות את המצב</div>`;
-  if(d.on) return head + `<div class="row" style="margin:4px 0"><span style="flex:1;color:#86efac">🟢 דולק${d.host ? ` · <span dir="ltr">${esc(d.host)}</span>` : ""}</span></div>
+  if(d.on && (!d.host || d.host === want)) return head + `<div class="row" style="margin:4px 0"><span style="flex:1;color:#86efac">🟢 דולק${d.host ? ` · <span dir="ltr">${esc(d.host)}</span>` : ""}</span></div>
     <div class="muted">המסך "DNS פרטי" נעול לנחמן – אם הוא יכבה, תקבל התראה</div>`;
-  return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>
-    <button class="g" style="width:100%;margin:6px 0" onclick="patchCfg({dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן, יקפוץ חלון')">📲 תקפיץ לי חלון בנגן – ישר להגדרה</button>
-    <div class="muted" style="line-height:1.6">להדלקה (פעם אחת, בנגן עם הקוד): הגדרות ← חיבורים ← עוד הגדרות חיבור ← <b>DNS פרטי</b> ← "שם מארח" ← לכתוב:
-    <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><code dir="ltr" style="flex:1;background:#0f172a;padding:6px 8px;border-radius:8px">family.adguard-dns.com</code><button class="ghost sm" style="flex:none" onclick="try{navigator.clipboard.writeText('family.adguard-dns.com');toast('📋 הועתק')}catch(e){}">📋</button></div></div>`;
+  if(d.on) return head + `<div style="color:#fde68a;margin:4px 0">🟡 בנגן עדיין <span dir="ltr">${esc(d.host)}</span> – צריך להחליף</div>` + ask +
+    `<div class="muted" style="line-height:1.6">בנגן (עם הקוד): DNS פרטי ← "שם מארח" ← למחוק ולהדביק:</div>` + copy;
+  return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>` + ask + `
+    <div class="muted" style="line-height:1.6">להדלקה (פעם אחת, בנגן עם הקוד): הגדרות ← חיבורים ← עוד הגדרות חיבור ← <b>DNS פרטי</b> ← "שם מארח" ← לכתוב:</div>` + copy;
 }
 function devSet(path, v, inp){
   DVdirty = true;
@@ -2178,7 +2192,7 @@ function renderSulam(force){
       const u = it.t==="min"?"לדקה":it.t==="neg"?"מינוס":it.t==="ch"?"רגיל/כוונה":"";
       return `<div class="app" style="padding:6px 0"><div style="font-size:22px;flex:none">${sie(it,34)}</div><div class="n"><b style="font-size:14px">${esc(it.n)}${it.hid?" (מוסתר)":""}</b><span class="muted">${u}</span></div>${inp}</div>`;
     }).join("");
-    renderPrizes(); try{ if(!SUL.editing) renderWheelEd(); }catch(e){} try{ const su=$("songsUrl"); if(su && document.activeElement!==su) su.value=(S.cfg||{}).songsUrl||""; }catch(e){}
+    renderPrizes(); try{ if(!SUL.editing) renderWheelEd(); }catch(e){} try{ const su=$("songsUrl"); if(su && document.activeElement!==su) su.value=(S.cfg||{}).songsUrl||""; }catch(e){} try{ if(!window.__chT || Date.now()-window.__chT>20000){ window.__chT=Date.now(); chRender(); } }catch(e){}
   }
 }
 function todayStrOf(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -2192,6 +2206,32 @@ function renderPrizes(){
     ${p.k==="screen"?`<input type="number" style="width:62px;padding:6px" value="${p.m||30}" title="דקות" oninput="SUL.editing=true;SUL.set.prizes[${i}].m=+this.value"><span class="muted">ד׳</span>`:""}
     <button class="r sm" onclick="SUL.editing=true;SUL.set.prizes.splice(${i},1);renderPrizes()">🗑️</button></div>`).join("");
 }
+/* 📺 ערוצים מאושרים */
+function chNorm(u){
+  u = (u||"").trim(); if(!u) return "";
+  if(/^@[\w.\-]+$/.test(u)) u = "https://www.youtube.com/" + u;
+  try{ const x = new URL(u); if(!/(^|\.)youtube\.com$/.test(x.hostname)) return "";
+    const m = x.pathname.match(/^\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)/); if(!m) return "";
+    return "https://www.youtube.com/" + m[1]; }catch(e){ return ""; }
+}
+function chRender(){
+  const L = (S.cfg||{}).ytCh || [], el = $("chList"); if(!el) return;
+  el.innerHTML = `<div class="row" style="padding:6px 0"><span style="flex:1">🎵 גאולה וישועה (שלך)</span><span class="muted">תמיד</span></div>` +
+    L.map((c,i) => `<div class="row" style="padding:6px 0;border-top:1px solid rgba(255,255,255,.08)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">📺 ${esc(c.n || c.u.replace("https://www.youtube.com/",""))}</span><button class="r sm" onclick="chDel(${i})">🗑️</button></div>`).join("");
+  fb("GET", `d/${ID}/chReq`).then(r => {
+    const R = Object.entries(r||{}).sort((a,b)=>b[0]-a[0]);
+    $("chReqs").innerHTML = R.length ? `<div class="alert" style="margin-bottom:8px"><b>🙋 נחמן ביקש:</b>${R.map(([k,x]) => `<div class="row" style="margin-top:6px"><span style="flex:1">"${esc(x.t)}"</span><button class="ghost sm" onclick="chReqDel('${k}')">✖️ סגור</button></div>`).join("")}<div class="muted" style="font-size:12px;margin-top:6px">כדי לאשר – מדביקים למטה את הקישור לערוץ ולוחצים "אישור ערוץ"</div></div>` : "";
+  }).catch(()=>{});
+}
+async function chAdd(){
+  const u = chNorm($("chUrl").value); if(!u) return toast("❌ צריך קישור לערוץ ביוטיוב (למשל https://youtube.com/@שם)");
+  const L = ((S.cfg||{}).ytCh || []).slice(); if(L.some(c => c.u === u)) return toast("הערוץ כבר מאושר");
+  L.push({u, n: $("chName").value.trim()});
+  await patchCfg({ytCh: L}, "✅ הערוץ אושר – יופיע לנחמן תוך כחצי דקה");
+  $("chUrl").value = ""; $("chName").value = ""; S.cfg.ytCh = L; chRender();
+}
+async function chDel(i){ const L = ((S.cfg||{}).ytCh || []).slice(); const c = L[i]; if(!c || !confirm("להסיר את הערוץ \"" + (c.n||c.u) + "\"?")) return; L.splice(i,1); await patchCfg({ytCh: L}, "הערוץ הוסר"); S.cfg.ytCh = L; chRender(); }
+async function chReqDel(k){ try{ await fb("DELETE", `d/${ID}/chReq/${k}`); }catch(e){} chRender(); }
 async function saveSongsUrl(){
   const u = $("songsUrl").value.trim();
   if(u && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) return toast("❌ הכתובת צריכה להתחיל ב-https://script.google.com/macros/s/ ולהיגמר ב-/exec");

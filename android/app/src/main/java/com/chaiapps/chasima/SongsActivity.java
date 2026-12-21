@@ -355,6 +355,51 @@ public class SongsActivity extends Activity {
             } catch (Exception e) { return "err"; }
         }
 
+        /** 📺 הערוצים שאבא אישר (מאפליקציית ההורים) – [{u,n}] */
+        @JavascriptInterface public String channels() {
+            JSONArray a = Cfg.cfg(SongsActivity.this).optJSONArray("ytCh");
+            return a == null ? "[]" : a.toString();
+        }
+
+        /** קישור ערוץ (@שם / channel/UC…) → מזהה ערוץ ושם. חוזר ל-window.gotCh(u, {id,n}) ונשמר בזיכרון */
+        @JavascriptInterface public void resolve(final String u) {
+            if (u == null || !u.matches("https?://(www\\.|m\\.)?youtube\\.com/.*")) return;
+            String cached = Cfg.p(SongsActivity.this).getString("ytch_" + u, "");
+            if (!cached.isEmpty()) { js("window.gotCh&&gotCh(" + JSONObject.quote(u) + "," + cached + ")"); return; }
+            new Thread(() -> {
+                try {
+                    String id = null, n = "";
+                    java.util.regex.Matcher m0 = java.util.regex.Pattern.compile("/channel/(UC[\\w-]{22})").matcher(u);
+                    if (m0.find()) id = m0.group(1);
+                    String html = httpGet(u.split("\\?")[0]);
+                    if (id == null) {
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:externalId|channelId)\":\"(UC[\\w-]{22})\"").matcher(html);
+                        if (m.find()) id = m.group(1);
+                    }
+                    java.util.regex.Matcher t = java.util.regex.Pattern.compile("<meta property=\"og:title\" content=\"([^\"]*)\"").matcher(html);
+                    if (t.find()) n = android.text.Html.fromHtml(t.group(1)).toString();
+                    if (id != null) {
+                        String js = new JSONObject().put("id", id).put("n", n).toString();
+                        Cfg.p(SongsActivity.this).edit().putString("ytch_" + u, js).apply();
+                        js("window.gotCh&&gotCh(" + JSONObject.quote(u) + "," + js + ")");
+                    }
+                } catch (Exception ignored) {}
+            }).start();
+        }
+
+        /** 🙋 בקשה לערוץ חדש – מגיעה לאבא (רשימת בקשות + הודעה בצ'אט) */
+        @JavascriptInterface public void reqCh(final String txt) {
+            if (txt == null || txt.trim().isEmpty()) return;
+            final String t = txt.trim().length() > 200 ? txt.trim().substring(0, 200) : txt.trim();
+            new Thread(() -> {
+                try {
+                    String id = Cfg.deviceId(SongsActivity.this);
+                    Fb.put("d/" + id + "/chReq/" + System.currentTimeMillis(), new JSONObject().put("t", t).put("at", System.currentTimeMillis()).toString());
+                } catch (Exception ignored) {}
+                ChatActivity.sendMsg(getApplicationContext(), "📺 בקשה לערוץ חדש ב\"השירים של אבא\": " + t);
+            }).start();
+        }
+
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
     }
 
