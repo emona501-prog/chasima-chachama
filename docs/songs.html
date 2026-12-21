@@ -49,7 +49,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>ערוץ גאולה וישועה</small></div>
+  <div class="t"><b>השירים של אבא</b><small>ערוץ גאולה וישועה · v4</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -143,12 +143,15 @@ function onStateChange(e){
 let errN = 0;
 function onError(e){
   const i = P.getPlaylistIndex ? P.getPlaylistIndex() : cur;
-  $("nowT").textContent = "השיר הזה לא זמין כרגע – עובר לשיר הבא… (קוד " + e.data + ")";
+  $("nowT").textContent = "השיר הזה לא זמין כרגע – עובר לשיר הבא… (קוד " + e.data + ")" + dnsNote();
   LS.set("lastErr", e.data);
   if(++errN > 8){ errN = 0; $("nowT").textContent = "השירים לא נפתחים כרגע 😕 (קוד " + e.data + ")"; return; }
   setTimeout(() => { try{ (cur >= 0 || i >= 0) ? P.playVideoAt(Math.max(i, cur) + 1) : P.playVideoAt(0); }catch(x){} }, 1200);
 }
-function playAt(i){ if(!ready) return; stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow(); }
+function playAt(i){ if(!ready){ $("nowT").textContent = "הנגן של יוטיוב עוד לא נטען… (" + (window.YT ? "1" : "0") + ")"; return; } stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow();
+  clearTimeout(window.__chk); window.__chk = setTimeout(() => { try{ const st = P.getPlayerState(); if(st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.PAUSED) $("nowT").textContent = "השיר לא מתחיל (מצב " + st + ")" + dnsNote(); }catch(e){} }, 8000);
+}
+function dnsNote(){ try{ const d = app() && app().ytDns(); return d === "strict" ? " · ⚠️ הסינון מכריח מצב מוגבל חמור ביוטיוב" : d === "moderate" ? " · ⚠️ הסינון מכריח מצב מוגבל ביוטיוב" : d === "free" ? " · סינון יוטיוב: רגיל" : ""; }catch(e){ return ""; } }
 function pp(){ if(LOC) { const a = $("au"); a.paused ? a.play() : a.pause(); return; } if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
 function nxt(d){ if(LOC) return locNext(d); if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
 function shuf(){ if(!ready) return; sh = !sh; P.setShuffle(sh); $("bSh").classList.toggle("on", sh); }

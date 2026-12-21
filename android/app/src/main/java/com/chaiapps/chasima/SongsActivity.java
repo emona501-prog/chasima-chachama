@@ -111,7 +111,7 @@ public class SongsActivity extends Activity {
             @Override
             public void onHideCustomView() { exitFull(); }
         });
-        web.loadUrl(page);
+        web.loadUrl(page + "?t=" + System.currentTimeMillis());   // תמיד הגרסה הכי חדשה של הדף
     }
 
     /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
@@ -342,6 +342,18 @@ public class SongsActivity extends Activity {
         @JavascriptInterface public boolean del(String name) { return new java.io.File(songsDir(), safeName(name)).delete(); }
 
         @JavascriptInterface public String localUrl(String name) { return page.replace("songs.html", "__local/") + Uri.encode(safeName(name)); }
+
+        /** 🔍 בדיקה: האם הסינון (DNS) מכריח "מצב מוגבל" ביוטיוב */
+        @JavascriptInterface public String ytDns() {
+            try {
+                java.util.Set<String> yt = new java.util.HashSet<>(), r = new java.util.HashSet<>(), rm = new java.util.HashSet<>();
+                for (java.net.InetAddress a : java.net.InetAddress.getAllByName("www.youtube.com")) yt.add(a.getHostAddress());
+                for (java.net.InetAddress a : java.net.InetAddress.getAllByName("restrict.youtube.com")) r.add(a.getHostAddress());
+                for (java.net.InetAddress a : java.net.InetAddress.getAllByName("restrictmoderate.youtube.com")) rm.add(a.getHostAddress());
+                yt.retainAll(new java.util.HashSet<String>() {{ addAll(r); addAll(rm); }});
+                return yt.isEmpty() ? "free" : (r.containsAll(yt) ? "strict" : "moderate");
+            } catch (Exception e) { return "err"; }
+        }
 
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
     }
