@@ -1158,16 +1158,18 @@ const DNS_OPT = [["family.adguard-dns.com","AdGuard משפחתי – חוסם פ
 function dnsWant(){ return (S.cfg||{}).dnsHost || "family.adguard-dns.com"; }
 function adsBlockHtml(st){
   const d = st.dns, want = dnsWant();
-  const pick = `<select style="width:100%;margin:6px 0" onchange="patchCfg({dnsHost:this.value, dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן והקש את הקוד שלך כדי להחליף')">${DNS_OPT.map(o=>`<option value="${o[0]}" ${o[0]===want?"selected":""}>${o[1]}</option>`).join("")}</select>`;
-  const head = `<div style="margin-top:10px"><b>🛡️ סינון אינטרנט</b></div>` + pick;
+  const pick = `<select style="width:100%;margin:6px 0" onchange="patchCfg({dnsHost:this.value, dnsGo: Date.now()}, '📲 נשלח – הנגן מחליף את הסינון לבד (המסך שלו צריך להיות דולק)')">${DNS_OPT.map(o=>`<option value="${o[0]}" ${o[0]===want?"selected":""}>${o[1]}</option>`).join("")}</select>`;
+  const msg = st.dnsMsg ? `<div class="muted" style="margin:2px 0 4px">${esc(st.dnsMsg)}</div>` : "";
+  const go = `<button class="g" style="width:100%;margin:6px 0" onclick="patchCfg({dnsGo: Date.now()}, '📲 נשלח – הנגן מחליף את הסינון לבד')">🔄 החלף עכשיו בנגן (אוטומטי)</button>`;
+  const head = `<div style="margin-top:10px"><b>🛡️ סינון אינטרנט</b></div>` + pick + msg;
   const copy = `<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><code dir="ltr" style="flex:1;background:#0f172a;padding:6px 8px;border-radius:8px">${want}</code><button class="ghost sm" style="flex:none" onclick="try{navigator.clipboard.writeText('${want}');toast('📋 הועתק')}catch(e){}">📋</button></div>`;
   const ask = `<button class="g" style="width:100%;margin:6px 0" onclick="patchCfg({dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן, יקפוץ חלון')">📲 תקפיץ לי חלון בנגן – ישר להגדרה</button>`;
   if(!d) return head + `<div class="muted">⏳ צריך לעדכן את הנגן כדי לראות את המצב</div>`;
   if(d.on && (!d.host || d.host === want)) return head + `<div class="row" style="margin:4px 0"><span style="flex:1;color:#86efac">🟢 דולק${d.host ? ` · <span dir="ltr">${esc(d.host)}</span>` : ""}</span></div>
     <div class="muted">המסך "DNS פרטי" נעול לנחמן – אם הוא יכבה, תקבל התראה</div>`;
-  if(d.on) return head + `<div style="color:#fde68a;margin:4px 0">🟡 בנגן עדיין <span dir="ltr">${esc(d.host)}</span> – צריך להחליף</div>` + ask +
+  if(d.on) return head + `<div style="color:#fde68a;margin:4px 0">🟡 בנגן עדיין <span dir="ltr">${esc(d.host)}</span> – צריך להחליף</div>` + go + ask +
     `<div class="muted" style="line-height:1.6">בנגן (עם הקוד): DNS פרטי ← "שם מארח" ← למחוק ולהדביק:</div>` + copy;
-  return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>` + ask + `
+  return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>` + go + ask + `
     <div class="muted" style="line-height:1.6">להדלקה (פעם אחת, בנגן עם הקוד): הגדרות ← חיבורים ← עוד הגדרות חיבור ← <b>DNS פרטי</b> ← "שם מארח" ← לכתוב:</div>` + copy;
 }
 function devSet(path, v, inp){
