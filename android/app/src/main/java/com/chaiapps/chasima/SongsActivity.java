@@ -53,6 +53,8 @@ public class SongsActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0b1020"));
         web = new WebView(this);
+        // 🔒 אסור שהסיסמה של אבא תישמר בחשבון של הילד ("לשמור סיסמה ב-Google?")
+        if (android.os.Build.VERSION.SDK_INT >= 26) web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fullHolder = new FrameLayout(this);
         fullHolder.setBackgroundColor(Color.BLACK);
