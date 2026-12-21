@@ -143,8 +143,9 @@ function onStateChange(e){
 let errN = 0;
 function onError(e){
   const i = P.getPlaylistIndex ? P.getPlaylistIndex() : cur;
-  $("nowT").textContent = "השיר הזה לא זמין כרגע – עובר לשיר הבא…";
-  if(++errN > 8){ errN = 0; $("nowT").textContent = "השירים לא נפתחים כרגע 😕 – נסה שוב מאוחר יותר"; return; }
+  $("nowT").textContent = "השיר הזה לא זמין כרגע – עובר לשיר הבא… (קוד " + e.data + ")";
+  LS.set("lastErr", e.data);
+  if(++errN > 8){ errN = 0; $("nowT").textContent = "השירים לא נפתחים כרגע 😕 (קוד " + e.data + ")"; return; }
   setTimeout(() => { try{ (cur >= 0 || i >= 0) ? P.playVideoAt(Math.max(i, cur) + 1) : P.playVideoAt(0); }catch(x){} }, 1200);
 }
 function playAt(i){ if(!ready) return; stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow(); }
