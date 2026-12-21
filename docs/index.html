@@ -483,6 +483,12 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       </div>
       <div class="card"><h2>📊 שבועיים אחרונים</h2><div id="sulBars"></div></div>
       <div class="card">
+        <h2>🎵 השירים של אבא – אופליין</h2>
+        <div class="muted" style="font-size:13px;margin-bottom:8px">כאן מחברים את תיקיית הדרייב "השירים של אבא". כל שיר שמעלים לשם – נחמן יכול לשמור לנגן ולשמוע גם בלי אינטרנט.</div>
+        <input id="songsUrl" placeholder="https://script.google.com/macros/s/.../exec" style="direction:ltr">
+        <div class="grid2" style="margin-top:8px"><button class="g" onclick="saveSongsUrl()">💾 שמירה</button><button class="ghost" onclick="openUrl(location.href.replace(/[^/]*([?#].*)?$/,'')+'songs-upload.html')">⬆️ העלאת שירים</button></div>
+      </div>
+      <div class="card">
         <h2>⚙️ ניקוד ופרסים</h2>
         <div class="grid2" style="grid-template-columns:1fr 1fr 1fr">
           <label class="muted">יעד יומי<input id="sTarget" type="number"></label>
@@ -2172,7 +2178,7 @@ function renderSulam(force){
       const u = it.t==="min"?"לדקה":it.t==="neg"?"מינוס":it.t==="ch"?"רגיל/כוונה":"";
       return `<div class="app" style="padding:6px 0"><div style="font-size:22px;flex:none">${sie(it,34)}</div><div class="n"><b style="font-size:14px">${esc(it.n)}${it.hid?" (מוסתר)":""}</b><span class="muted">${u}</span></div>${inp}</div>`;
     }).join("");
-    renderPrizes(); try{ if(!SUL.editing) renderWheelEd(); }catch(e){}
+    renderPrizes(); try{ if(!SUL.editing) renderWheelEd(); }catch(e){} try{ const su=$("songsUrl"); if(su && document.activeElement!==su) su.value=(S.cfg||{}).songsUrl||""; }catch(e){}
   }
 }
 function todayStrOf(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -2186,6 +2192,12 @@ function renderPrizes(){
     ${p.k==="screen"?`<input type="number" style="width:62px;padding:6px" value="${p.m||30}" title="דקות" oninput="SUL.editing=true;SUL.set.prizes[${i}].m=+this.value"><span class="muted">ד׳</span>`:""}
     <button class="r sm" onclick="SUL.editing=true;SUL.set.prizes.splice(${i},1);renderPrizes()">🗑️</button></div>`).join("");
 }
+async function saveSongsUrl(){
+  const u = $("songsUrl").value.trim();
+  if(u && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) return toast("❌ הכתובת צריכה להתחיל ב-https://script.google.com/macros/s/ ולהיגמר ב-/exec");
+  await patchCfg({songsUrl: u}, u ? "✅ התיקייה מחוברת לנגן" : "התיקייה נותקה");
+}
+function openUrl(u){ location.href = u; }
 /* 🎡 גלגל המזל – עריכה מלאה (נשמר ב-s/set.wheel; הנגן משתמש בזה במקום ברירת המחדל) */
 const WH_DEF = [
   {l:"10 נקודות", p:10, w:22, e:"⭐", c:"#3b82f6"}, {l:"20 נקודות", p:20, w:20, e:"⭐", c:"#22c55e"},

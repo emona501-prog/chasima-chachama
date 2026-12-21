@@ -35,6 +35,14 @@
   .song .n{flex:1;font-size:14px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .song .i{color:var(--mut);font-size:12px;width:26px;text-align:center;flex:none}
   .muted{color:var(--mut);text-align:center;font-size:13px;padding:14px}
+  .tabs{display:flex;gap:6px;margin:6px 10px}
+  .tabs button{flex:1;border:0;padding:10px;border-radius:12px;background:var(--card);color:var(--mut);font-weight:800;font-size:14px}
+  .tabs button.on{background:linear-gradient(135deg,var(--acc2),#a78bfa);color:#fff}
+  .song .act{flex:none;border:0;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px;background:rgba(255,255,255,.1);color:var(--txt)}
+  .song .act.dl{background:linear-gradient(135deg,var(--acc),#ff9f43);color:#1b1300}
+  .song .ic{width:46px;height:46px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#2a1f5c,#4c3aa8)}
+  audio{width:100%;margin-top:8px;display:none}
+  .space{color:var(--mut);font-size:12px;text-align:center;padding:2px 0 6px}
   .ok{color:#4ade80;font-size:12px;text-align:center;padding:4px 0 10px}
   .ok a{color:var(--mut)}
 </style>
@@ -48,7 +56,8 @@
 <div id="login"></div>
 
 <div class="pw">
-  <div class="frame"><div id="pl"></div></div>
+  <div class="frame" id="frame"><div id="pl"></div></div>
+  <audio id="au" controls preload="auto"></audio>
   <div class="now"><div class="nt" id="nowT">טוען את השירים…</div></div>
   <div class="ctl">
     <button id="bSh" onclick="shuf()" title="ערבוב">🔀</button>
@@ -59,6 +68,8 @@
   </div>
 </div>
 
+<div class="tabs"><button id="tYt" class="on" onclick="setTab('yt')">▶ כל השירים</button><button id="tOff" onclick="setTab('off')">🎧 שמורים לאופליין</button></div>
+<div class="space" id="space"></div>
 <input class="srch" id="q" placeholder="חיפוש בשירים של אבא…" oninput="draw()">
 <div class="list" id="list"></div>
 <div id="acct"></div>
@@ -85,6 +96,7 @@ function drawLogin(){
 }
 
 function draw(){
+  if(TAB === "off") return drawOff();
   const q = $("q").value.trim();
   if(!ids.length){ $("list").innerHTML = `<p class="muted">${navigator.onLine ? "טוען את השירים מהערוץ…" : "אין אינטרנט כרגע 📡 – השירים יחזרו כשיהיה חיבור"}</p>`; return; }
   $("list").innerHTML = ids.map((id,i) => ({id,i})).filter(x => !q || ttl(x.id).includes(q)).map(x =>
@@ -126,12 +138,68 @@ function onStateChange(e){
     if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
   }
 }
-function playAt(i){ if(!ready) return; cur = i; P.playVideoAt(i); draw(); showNow(); }
-function pp(){ if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
-function nxt(d){ if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
+function playAt(i){ if(!ready) return; stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow(); }
+function pp(){ if(LOC) { const a = $("au"); a.paused ? a.play() : a.pause(); return; } if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
+function nxt(d){ if(LOC) return locNext(d); if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
 function shuf(){ if(!ready) return; sh = !sh; P.setShuffle(sh); $("bSh").classList.toggle("on", sh); }
 function loop(){ if(!ready) return; lp = !lp; P.setLoop(lp); $("bLp").classList.toggle("on", lp); }
 $("bLp").classList.toggle("on", lp);
+
+// ================= 🎧 שמורים לאופליין (מתיקיית הדרייב של אבא → כרטיס הזיכרון) =================
+const DRIVE_DEF = "";   // כתובת הסקריפט של התיקייה (אפשר גם מאפליקציית ההורים)
+let TAB = "yt", DRV = LS.get("drv", []), SV = [], DL = {}, LOC = null;
+const base = n => String(n||"").replace(/\.(mp3|m4a)$/i, "");
+const mb = b => (b/1048576).toFixed(1) + " MB";
+function driveUrl(){ try{ return (app() && app().cfgUrl()) || DRIVE_DEF; }catch(e){ return DRIVE_DEF; } }
+function loadSaved(){ try{ SV = JSON.parse(app().saved()); }catch(e){ SV = []; } }
+function drawSpace(){
+  if(TAB !== "off" || !app()){ $("space").textContent = ""; return; }
+  try{ const sp = JSON.parse(app().space()); const used = SV.reduce((a,x)=>a+x.s,0);
+    $("space").textContent = `${SV.length} שירים שמורים (${mb(used)}) · נשאר ${mb(sp.free||0)} ב${sp.sd?"כרטיס הזיכרון":"נגן"}`; }catch(e){}
+}
+window.gotDrive = txt => { try{ const d = JSON.parse(txt); if(d && d.ok && d.files){ DRV = d.files.filter(f => /\.(mp3|m4a)$/i.test(f.n)).sort((a,b)=>a.n.localeCompare(b.n,"he")); LS.set("drv", DRV); } }catch(e){} if(TAB==="off") draw(); };
+function refreshDrive(){ const u = driveUrl(); if(u && app() && navigator.onLine) try{ app().driveList(u); }catch(e){} }
+function setTab(t){
+  TAB = t; $("tYt").classList.toggle("on", t==="yt"); $("tOff").classList.toggle("on", t==="off");
+  if(t==="off"){ loadSaved(); refreshDrive(); }
+  drawSpace(); draw();
+}
+function offRows(){
+  const names = new Set(SV.map(x=>x.n)), rows = DRV.map(f => ({n:f.n, id:f.id, s:f.s, have:names.has(f.n)}));
+  SV.forEach(x => { if(!DRV.some(f=>f.n===x.n)) rows.push({n:x.n, s:x.s, have:true}); });
+  return navigator.onLine ? rows : rows.filter(r=>r.have);
+}
+function drawOff(){
+  const q = $("q").value.trim(), rows = offRows().filter(r => !q || base(r.n).includes(q));
+  if(!rows.length){
+    $("list").innerHTML = `<p class="muted">${!navigator.onLine ? "אין שירים שמורים בנגן עדיין.<br>כשיש אינטרנט – בוחרים כאן שירים ולוחצים ⬇️ שמור." : driveUrl() ? "טוען את השירים של אבא…" : "אבא עוד לא הכין שירים לאופליין 🙂"}</p>`; return;
+  }
+  $("list").innerHTML = rows.map(r => {
+    const k = esc(r.n).replace(/'/g,"&#39;"), cur = LOC === r.n, d = r.id && DL[r.id];
+    const btn = r.have ? `<button class="act" onclick="event.stopPropagation();delSong('${k}')">🗑️</button>`
+      : d != null ? `<button class="act">${d < 0 ? "⏳" : d + "%"}</button>`
+      : `<button class="act dl" onclick="event.stopPropagation();dlSong('${r.id}','${k}')">⬇️ שמור · ${mb(r.s||0)}</button>`;
+    return `<div class="song${cur?" cur":""}" ${r.have?`onclick="playLocal('${k}')"`:""}><div class="ic">${cur?"🔊":r.have?"🎧":"☁️"}</div><div class="n">${esc(base(r.n))}</div>${btn}</div>`;
+  }).join("");
+}
+function dlSong(id, n){
+  try{ const sp = JSON.parse(app().space()); const f = DRV.find(x=>x.id===id); if(f && sp.free && f.s > sp.free - 50*1048576) return alert("אין מספיק מקום בנגן – מחק קודם שיר שמור"); }catch(e){}
+  DL[id] = -1; draw(); try{ app().download(id, n); }catch(e){ delete DL[id]; draw(); }
+}
+window.dlProg = (id, p) => { DL[id] = p; if(TAB==="off") draw(); };
+window.dlDone = (id, ok) => { delete DL[id]; if(!ok) alert("ההורדה לא הצליחה – נסה שוב כשיש אינטרנט טוב"); loadSaved(); drawSpace(); if(TAB==="off") draw(); };
+function delSong(n){ if(!confirm("למחוק את \"" + base(n) + "\" מהנגן? (אפשר לשמור שוב אחר כך)")) return; if(LOC===n) stopLocal(); try{ app().del(n); }catch(e){} loadSaved(); drawSpace(); draw(); }
+function playLocal(n){
+  try{ if(ready && P.pauseVideo) P.pauseVideo(); }catch(e){}
+  const a = $("au"); LOC = n; a.src = app().localUrl(n); a.style.display = "block"; $("frame").style.display = "none";
+  a.play().catch(()=>{}); $("nowT").textContent = base(n); draw();
+}
+function stopLocal(){ const a = $("au"); if(!LOC) return; a.pause(); a.removeAttribute("src"); a.style.display = "none"; $("frame").style.display = ""; LOC = null; }
+function locNext(d){ const L = SV.map(x=>x.n).sort((a,b)=>a.localeCompare(b,"he")); if(!L.length) return; let i = L.indexOf(LOC); i = sh ? Math.floor(Math.random()*L.length) : (i + d + L.length) % L.length; playLocal(L[i]); }
+$("au").addEventListener("ended", () => { if(lp || sh) locNext(1); });
+$("au").addEventListener("play", () => $("bPl").textContent = "⏸");
+$("au").addEventListener("pause", () => $("bPl").textContent = "▶");
+if(!navigator.onLine){ setTab("off"); $("frame").style.display = "none"; }
 
 addEventListener("online", draw); addEventListener("offline", draw);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });

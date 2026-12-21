@@ -81,6 +81,16 @@ public class SongsActivity extends Activity {
                 return !allowTop(r.getUrl().toString());
             }
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (u.startsWith(page.replace("songs.html", "__local/"))) return serveLocal(Uri.decode(u.substring(u.indexOf("__local/") + 8)), r);
+                return null;
+            }
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame() && r.getUrl().toString().startsWith(page)) loadOffline();   // 📡 אין אינטרנט – העותק שבתוך האפליקציה
+            }
+            @Override
             public void onPageFinished(WebView v, String url) {
                 CookieManager.getInstance().flush();
                 // סיום התחברות: הגענו ליוטיוב → חוזרים למעטפת
@@ -101,6 +111,73 @@ public class SongsActivity extends Activity {
         });
         web.loadUrl(page);
     }
+
+    /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
+    private boolean offlineLoaded = false;
+    private void loadOffline() {
+        if (offlineLoaded) return; offlineLoaded = true;
+        try (java.io.InputStream in = getAssets().open("songs.html")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            web.loadDataWithBaseURL(page, bo.toString("UTF-8"), "text/html", "UTF-8", null);
+        } catch (Exception ignored) {}
+    }
+
+    // ================= 🎧 שירים לאופליין (בכרטיס הזיכרון) =================
+    private java.io.File songsDir() {
+        java.io.File[] ds = getExternalFilesDirs(android.os.Environment.DIRECTORY_MUSIC);
+        java.io.File d = null;
+        if (ds != null) { for (int i = ds.length - 1; i >= 0; i--) if (ds[i] != null) { d = ds[i]; break; } } // אחרון = כרטיס זיכרון אם יש
+        if (d == null) d = new java.io.File(getFilesDir(), "songs");
+        d.mkdirs();
+        return d;
+    }
+    private static String safeName(String n) { return n == null ? "" : n.replaceAll("[\\\\/:*?\"<>|]", "_").trim(); }
+
+    private android.webkit.WebResourceResponse serveLocal(String name, WebResourceRequest r) {
+        try {
+            java.io.File f = new java.io.File(songsDir(), safeName(name));
+            if (!f.isFile()) return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new java.io.ByteArrayInputStream(new byte[0]));
+            long len = f.length(), from = 0, to = len - 1;
+            String rg = r.getRequestHeaders() == null ? null : r.getRequestHeaders().get("Range");
+            java.util.Map<String, String> hd = new java.util.HashMap<>();
+            hd.put("Accept-Ranges", "bytes"); hd.put("Access-Control-Allow-Origin", "*");
+            String mime = name.toLowerCase(Locale.US).endsWith(".m4a") ? "audio/mp4" : "audio/mpeg";
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
+            if (rg != null && rg.startsWith("bytes=")) {
+                String[] a = rg.substring(6).split("-", -1);
+                if (!a[0].isEmpty()) from = Long.parseLong(a[0].trim());
+                if (a.length > 1 && !a[1].trim().isEmpty()) to = Math.min(len - 1, Long.parseLong(a[1].trim()));
+                raf.seek(from);
+                final long cnt = to - from + 1;
+                hd.put("Content-Range", "bytes " + from + "-" + to + "/" + len); hd.put("Content-Length", String.valueOf(cnt));
+                java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(raf.getFD()) {
+                    long left = cnt;
+                    @Override public int read() throws java.io.IOException { if (left <= 0) return -1; left--; return super.read(); }
+                    @Override public int read(byte[] b, int o, int l) throws java.io.IOException { if (left <= 0) return -1; int n = super.read(b, o, (int) Math.min(l, left)); if (n > 0) left -= n; return n; }
+                });
+                return new android.webkit.WebResourceResponse(mime, null, 206, "Partial Content", hd, in);
+            }
+            hd.put("Content-Length", String.valueOf(len));
+            return new android.webkit.WebResourceResponse(mime, null, 200, "OK", hd, new java.io.FileInputStream(raf.getFD()));
+        } catch (Exception e) { return null; }
+    }
+
+    private String httpGet(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        for (int i = 0; i < 5 && (code == 301 || code == 302 || code == 303 || code == 307); i++) {   // Apps Script מפנה לשרת אחר
+            String loc = c.getHeaderField("Location"); c.disconnect();
+            c = (HttpURLConnection) new URL(loc).openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(30000); code = c.getResponseCode();
+        }
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) { String l; while ((l = r.readLine()) != null) sb.append(l); }
+        c.disconnect();
+        return sb.toString();
+    }
+
+    private void js(String code) { runOnUiThread(() -> { try { web.evaluateJavascript(code, null); } catch (Exception ignored) {} }); }
 
     private void exitFull() {
         if (fullView != null) { fullHolder.removeView(fullView); fullView = null; }
@@ -198,6 +275,71 @@ public class SongsActivity extends Activity {
                 } catch (Exception ignored) {}
             }).start();
         }
+
+        /** כתובת הסקריפט של תיקיית הדרייב (אם אבא הגדיר באפליקציית ההורים) */
+        @JavascriptInterface public String cfgUrl() { return Cfg.cfg(SongsActivity.this).optString("songsUrl", ""); }
+
+        /** רשימת השירים בתיקיית הדרייב של אבא → window.gotDrive(json) */
+        @JavascriptInterface public void driveList(final String url) {
+            new Thread(() -> {
+                String res = "{\"ok\":false}";
+                try { if (url != null && url.startsWith("https://script.google.com/")) res = httpGet(url); } catch (Exception ignored) {}
+                final String out = JSONObject.quote(res);
+                js("window.gotDrive&&gotDrive(" + out + ")");
+            }).start();
+        }
+
+        /** אילו שירים כבר שמורים בנגן */
+        @JavascriptInterface public String saved() {
+            JSONArray a = new JSONArray();
+            java.io.File[] fs = songsDir().listFiles();
+            if (fs != null) for (java.io.File f : fs) if (f.isFile() && !f.getName().endsWith(".part")) {
+                try { a.put(new JSONObject().put("n", f.getName()).put("s", f.length())); } catch (Exception ignored) {}
+            }
+            return a.toString();
+        }
+
+        @JavascriptInterface public String space() {
+            java.io.File d = songsDir();
+            boolean sd = false;
+            try { sd = android.os.Environment.isExternalStorageRemovable(d); } catch (Exception ignored) {}
+            try { return new JSONObject().put("free", d.getUsableSpace()).put("sd", sd).toString(); } catch (Exception e) { return "{}"; }
+        }
+
+        /** ⬇️ שמירת שיר מהדרייב לאופליין → dlProg(id,pct) / dlDone(id,ok) */
+        @JavascriptInterface public void download(final String id, final String name) {
+            if (id == null || !id.matches("[A-Za-z0-9_-]{10,80}")) return;
+            new Thread(() -> {
+                java.io.File dir = songsDir(), part = new java.io.File(dir, safeName(name) + ".part"), fin = new java.io.File(dir, safeName(name));
+                boolean ok = false;
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL("https://drive.usercontent.google.com/download?export=download&confirm=t&id=" + id).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+                    int code = c.getResponseCode();
+                    String ct = c.getContentType() == null ? "" : c.getContentType();
+                    if (code == 200 && !ct.startsWith("text/html")) {
+                        long total = c.getContentLengthLong(), got = 0; int last = -1;
+                        try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+                            byte[] buf = new byte[32768]; int n;
+                            while ((n = in.read(buf)) > 0) {
+                                out.write(buf, 0, n); got += n;
+                                int pct = total > 0 ? (int) (got * 100 / total) : -1;
+                                if (pct != last && (pct % 5 == 0)) { last = pct; js("window.dlProg&&dlProg(" + JSONObject.quote(id) + "," + pct + ")"); }
+                            }
+                        }
+                        ok = got > 10000 && part.renameTo(fin);
+                    }
+                    c.disconnect();
+                } catch (Exception ignored) {}
+                if (!ok) part.delete();
+                js("window.dlDone&&dlDone(" + JSONObject.quote(id) + "," + ok + ")");
+            }).start();
+        }
+
+        /** 🗑️ מחיקת שיר שמור */
+        @JavascriptInterface public boolean del(String name) { return new java.io.File(songsDir(), safeName(name)).delete(); }
+
+        @JavascriptInterface public String localUrl(String name) { return page.replace("songs.html", "__local/") + Uri.encode(safeName(name)); }
 
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
     }

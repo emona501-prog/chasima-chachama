@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>העלאת שירים לאופליין – השירים של אבא</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<style>
+  :root{--bg:#0b1020;--card:#141b31;--line:rgba(255,255,255,.1);--txt:#eef2ff;--mut:#94a3b8;--acc:#f5b942}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#2a1f5c 0%,var(--bg) 60%);color:var(--txt);font-family:system-ui,"Segoe UI",Arial,sans-serif;min-height:100vh;padding:16px;max-width:760px;margin:auto}
+  h1{font-size:22px;margin:4px 0 2px;background:linear-gradient(90deg,var(--acc),#ffd98a);-webkit-background-clip:text;color:transparent}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+  .card h3{margin:0 0 8px;font-size:16px}
+  p,.mut{color:var(--mut);font-size:14px;line-height:1.55;margin:0 0 8px}
+  input[type=text],input[type=password]{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0e1428;color:var(--txt);font-size:14px;margin-bottom:8px;direction:ltr}
+  .btn{border:0;padding:12px 16px;border-radius:12px;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--acc),#ff9f43);color:#1b1300;cursor:pointer}
+  .btn.g{background:rgba(255,255,255,.1);color:var(--txt)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .it{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .it .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .it .s{flex:none;font-size:13px;color:var(--mut)}
+  .it .s.ok{color:#4ade80}.it .s.er{color:#f87171}
+  .bar{height:8px;border-radius:6px;background:#0e1428;overflow:hidden;margin:8px 0}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),#ff9f43);transition:width .3s}
+</style>
+</head>
+<body>
+<h1>⬆️ העלאת שירים לאופליין</h1>
+<p>בוחרים קבצי וידאו או שמע של השירים → הם הופכים ל-MP3 (קטן, כ-4MB לשיר) ועולים לתיקייה "השירים של אבא" בדרייב. אחרי זה נחמן יכול לשמור אותם לנגן ולשמוע בלי אינטרנט.</p>
+
+<div class="card" id="cfgCard">
+  <h3>🔗 חיבור לתיקייה (פעם אחת)</h3>
+  <input type="text" id="url" placeholder="https://script.google.com/macros/s/.../exec">
+  <input type="password" id="key" placeholder="קוד העלאה">
+  <button class="btn g" onclick="saveCfg()">💾 שמירה ובדיקה</button>
+  <div class="mut" id="cfgSt" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+  <h3>🎵 בחירת שירים</h3>
+  <div class="row">
+    <label class="btn">📁 בחירת קבצים<input type="file" id="files" multiple accept="video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.m4a,.wav" hidden></label>
+    <label class="btn g">🗂️ תיקייה שלמה<input type="file" id="dir" webkitdirectory multiple hidden></label>
+  </div>
+  <p class="mut" style="margin-top:8px">שירים שכבר נמצאים בתיקייה – מדלגים עליהם לבד.</p>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="mut" id="sum"></div>
+  <div id="list"></div>
+</div>
+
+<script>
+const LS = { get:(k,d)=>{ try{ return localStorage.getItem(k) ?? d; }catch(e){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} } };
+const $ = id => document.getElementById(id);
+const esc = s => String(s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const qs = new URLSearchParams(location.hash.slice(1));
+if(qs.get("u")) LS.set("su_url", qs.get("u"));
+if(qs.get("k")) LS.set("su_key", qs.get("k"));
+if(qs.get("u") || qs.get("k")) history.replaceState(null, "", location.pathname);
+$("url").value = LS.get("su_url",""); $("key").value = LS.get("su_key","");
+let EXIST = new Set();
+const clean = n => n.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, "_").trim() + ".mp3";
+
+async function listDrive(){
+  const u = LS.get("su_url","");
+  if(!u) return false;
+  const r = await fetch(u); const d = await r.json();
+  if(!d.ok) throw new Error("bad");
+  EXIST = new Set(d.files.map(f => f.n));
+  return d.files.length;
+}
+async function saveCfg(){
+  LS.set("su_url", $("url").value.trim()); LS.set("su_key", $("key").value.trim());
+  $("cfgSt").textContent = "בודק…";
+  try{ const n = await listDrive(); $("cfgSt").textContent = `✅ מחובר – בתיקייה יש ${n} שירים`; }
+  catch(e){ $("cfgSt").textContent = "❌ לא הצלחתי להתחבר – בדוק את הכתובת"; }
+}
+if(LS.get("su_url","")) listDrive().then(n => $("cfgSt").textContent = `✅ מחובר – בתיקייה יש ${n} שירים`).catch(()=>{});
+
+// ===== המרה ל-MP3 (בתוך הדפדפן, בלי להעלות לשום שרת אחר) =====
+async function toMp3(file){
+  if(/\.mp3$/i.test(file.name)) return new Uint8Array(await file.arrayBuffer());
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+  const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+  ctx.close();
+  const ch = Math.min(2, buf.numberOfChannels), enc = new lamejs.Mp3Encoder(ch, buf.sampleRate, 128);
+  const L = buf.getChannelData(0), R = ch > 1 ? buf.getChannelData(1) : null;
+  const i16 = f => { const o = new Int16Array(f.length); for(let i=0;i<f.length;i++){ const v = Math.max(-1, Math.min(1, f[i])); o[i] = v < 0 ? v*0x8000 : v*0x7FFF; } return o; };
+  const l16 = i16(L), r16 = R ? i16(R) : null, out = [], B = 1152;
+  for(let i = 0; i < l16.length; i += B){
+    const m = r16 ? enc.encodeBuffer(l16.subarray(i,i+B), r16.subarray(i,i+B)) : enc.encodeBuffer(l16.subarray(i,i+B));
+    if(m.length) out.push(m);
+    if(i % (B*400) === 0) await new Promise(r => setTimeout(r));   // לא לתקוע את הדפדפן
+  }
+  const e = enc.flush(); if(e.length) out.push(e);
+  const len = out.reduce((a,x)=>a+x.length,0), res = new Uint8Array(len); let o = 0;
+  out.forEach(x => { res.set(x, o); o += x.length; });
+  return res;
+}
+function b64(u8){ let s = ""; const C = 0x8000; for(let i=0;i<u8.length;i+=C) s += String.fromCharCode.apply(null, u8.subarray(i,i+C)); return btoa(s); }
+async function upload(name, u8){
+  const r = await fetch(LS.get("su_url",""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ k: LS.get("su_key",""), n: name, b64: b64(u8) }) });
+  const d = await r.json(); if(!d.ok) throw new Error(d.err || "upload");
+}
+
+async function run(files){
+  files = [...files].filter(f => /^(video|audio)\//.test(f.type) || /\.(mp4|webm|mkv|mov|mp3|m4a|wav|aac|ogg)$/i.test(f.name));
+  if(!files.length) return;
+  if(!LS.get("su_url","") || !LS.get("su_key","")) return alert("קודם מחברים את התיקייה (למעלה)");
+  try{ await listDrive(); }catch(e){}
+  $("list").innerHTML = files.map((f,i) => `<div class="it"><span class="n">${esc(clean(f.name).replace(/\.mp3$/,""))}</span><span class="s" id="s${i}">ממתין</span></div>`).join("");
+  let ok = 0, skip = 0, bad = 0;
+  for(let i = 0; i < files.length; i++){
+    const f = files[i], n = clean(f.name), st = $("s"+i);
+    $("bar").style.width = Math.round(i/files.length*100) + "%";
+    $("sum").textContent = `${i+1} מתוך ${files.length}…`;
+    if(EXIST.has(n)){ st.textContent = "כבר קיים ✓"; st.className = "s ok"; skip++; continue; }
+    try{
+      st.textContent = "🔄 ממיר…"; const mp3 = await toMp3(f);
+      st.textContent = `⬆️ מעלה (${(mp3.length/1048576).toFixed(1)}MB)…`; await upload(n, mp3);
+      st.textContent = "✅ עלה"; st.className = "s ok"; EXIST.add(n); ok++;
+    }catch(e){ st.textContent = "❌ נכשל"; st.className = "s er"; bad++; }
+  }
+  $("bar").style.width = "100%";
+  $("sum").textContent = `סיימנו: ${ok} עלו · ${skip} כבר היו · ${bad} נכשלו`;
+}
+$("files").onchange = e => run(e.target.files);
+$("dir").onchange = e => run(e.target.files);
+</script>
+</body>
+</html>
