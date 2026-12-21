@@ -54,6 +54,7 @@
 </header>
 
 <div id="login"></div>
+<div id="acct"></div>
 
 <div class="pw">
   <div class="frame" id="frame"><div id="pl"></div></div>
@@ -72,7 +73,6 @@
 <div class="space" id="space"></div>
 <input class="srch" id="q" placeholder="חיפוש בשירים של אבא…" oninput="draw()">
 <div class="list" id="list"></div>
-<div id="acct"></div>
 
 <script>
 const CH = "UCfhY4wxtlbP5RDRgmq10MzA", UP = "UU" + CH.slice(2);
@@ -115,7 +115,7 @@ window.onYouTubeIframeAPIReady = () => {
   P = new YT.Player("pl", {
     host: "https://www.youtube.com",
     playerVars: { listType: "playlist", list: UP, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, fs: 1, hl: "he", origin: location.origin },
-    events: { onReady, onStateChange }
+    events: { onReady, onStateChange, onError }
   });
 };
 function onReady(){
@@ -135,8 +135,17 @@ function onStateChange(e){
     // 🛡️ רק השירים של אבא – כל סרטון אחר מוחלף מיד בשיר הבא
     if(vid && ids.length && !ids.includes(vid)){ P.loadPlaylist({ listType: "playlist", list: UP, index: Math.max(0, cur + 1) }); return; }
     const i = P.getPlaylistIndex();
+    errN = 0;
     if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
   }
+}
+// שיר שלא זמין (פרטי / חסום / מצב מוגבל) – מדלגים לבא בתור, ולא נתקעים
+let errN = 0;
+function onError(e){
+  const i = P.getPlaylistIndex ? P.getPlaylistIndex() : cur;
+  $("nowT").textContent = "השיר הזה לא זמין כרגע – עובר לשיר הבא…";
+  if(++errN > 8){ errN = 0; $("nowT").textContent = "השירים לא נפתחים כרגע 😕 – נסה שוב מאוחר יותר"; return; }
+  setTimeout(() => { try{ (cur >= 0 || i >= 0) ? P.playVideoAt(Math.max(i, cur) + 1) : P.playVideoAt(0); }catch(x){} }, 1200);
 }
 function playAt(i){ if(!ready) return; stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow(); }
 function pp(){ if(LOC) { const a = $("au"); a.paused ? a.play() : a.pause(); return; } if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
