@@ -2353,7 +2353,7 @@ let CUR = "today";
 let VO_BUSY = false;
 function vSay(t){ try{ NB.say(t); }catch(e){} toast(t); }
 function voiceGo(){
-  if(!window.NB || !NB.voiceOk){ return toast("רק בנגן"); }
+  if(!NB || !NB.voiceOk){ return toast("צריך לעדכן את חסימה חכמה"); }
   if(!NB.voiceOk()){ return vSay("אין בנגן זיהוי דיבור. אבא יבדוק את זה"); }
   if(VO_BUSY) return;
   VO_BUSY = true; const b = document.getElementById("micB"); if(b) b.style.background = "#ef4444";
