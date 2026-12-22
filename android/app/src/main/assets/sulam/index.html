@@ -325,6 +325,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
     <div class="helpb" onclick="go('help')">📖<small>מדריך</small></div>
     <div class="helpb" onclick="go('bot')">🤖<small>שאל</small></div>
     <div class="helpb" onclick="try{NB.openSongs()}catch(e){toast('רק בנגן')}">🎵<small>שירים</small></div>
+    <div class="helpb" id="micB" onclick="voiceGo()">🎙️<small>פקודה</small></div>
     <div class="coin" onclick="go('kupa')"><span id="coinN">0</span><small>בקופה ⭐</small></div>
   </div>
   <main>
@@ -2348,6 +2349,53 @@ function sparkle(){ const r = $("lad").getBoundingClientRect(); burst(28, ()=>({
 
 /* ======================= ניווט ======================= */
 let CUR = "today";
+/* ================= 🎙️ פקודות קוליות ================= */
+let VO_BUSY = false;
+function vSay(t){ try{ NB.say(t); }catch(e){} toast(t); }
+function voiceGo(){
+  if(!window.NB || !NB.voiceOk){ return toast("רק בנגן"); }
+  if(!NB.voiceOk()){ return vSay("אין בנגן זיהוי דיבור. אבא יבדוק את זה"); }
+  if(VO_BUSY) return;
+  VO_BUSY = true; const b = document.getElementById("micB"); if(b) b.style.background = "#ef4444";
+  toast("🎙️ מקשיב… תגיד מה אתה רוצה"); NB.voice();
+  setTimeout(() => { VO_BUSY = false; if(b) b.style.background = ""; }, 12000);
+}
+window.onVoiceState = st => { if(st === "think") toast("🤔 רגע…"); };
+window.onVoice = r => {
+  VO_BUSY = false; const b = document.getElementById("micB"); if(b) b.style.background = "";
+  if(!r.ok){
+    if(r.err === "perm") return vSay("צריך לאשר את המיקרופון ולנסות שוב");
+    if(r.err === "none") return vSay("אין בנגן זיהוי דיבור");
+    if(r.err === "e7" || r.err === "e6") return vSay("לא שמעתי. נסה שוב");
+    if(r.err === "e2" || r.err === "e1") return vSay("אין אינטרנט לזיהוי דיבור");
+    return vSay("לא הצלחתי לשמוע (" + r.err + ")");
+  }
+  voiceCmd(r.texts || []);
+};
+function voiceCmd(texts){
+  const t = (texts[0] || "").trim(), all = texts.join(" | ");
+  const has = re => re.test(all);
+  // 💬 הודעה לאבא
+  const m = t.match(/(?:תשלח|שלח|תגיד|תכתוב|תודיע)(?: הודעה)? (?:ל|ל־)?אבא(?: ש| ש־| ש-)?\s*(.*)/);
+  if(m){ const msg = (m[1]||"").trim(); if(!msg) return vSay("מה לשלוח לאבא?"); try{ NB.chat("🎙️ " + msg); }catch(e){} vSay("שלחתי לאבא: " + msg); return; }
+  // 🎵 שירים
+  if(has(/(שיר|שירים|תשמיע|השמע|תנגן|נגן|מוזיקה|ניגון)/)){
+    const q = t.replace(/^(תשמיע|השמע|תנגן|נגן|שים|תשים|תפעיל|הפעל)( לי| את| לי את)?/,"").replace(/^ ?(את )?(ה)?(שיר|שירים|ניגון)( של| שנקרא)?/,"").trim();
+    vSay(q ? "מחפש את " + q : "פותח את השירים של אבא");
+    try{ NB.openSongsQ(q || "*"); }catch(e){ try{ NB.openSongs(); }catch(x){} }
+    return;
+  }
+  // 📖 ברסלב
+  if(has(/ברסלב|ליקוטי|לימוד/)){ vSay("פותח את ברסלב פרו"); try{ if(!NB.openBp("home")) vSay("ברסלב פרו לא מותקן"); }catch(e){} return; }
+  // ⭐ נקודות
+  if(has(/נקודות|ניקוד|כמה יש לי/)){ let n = 0; try{ n = balance(); }catch(e){} vSay("יש לך " + n + " נקודות"); return; }
+  if(has(/צ'?אט|אבא/)){ vSay("פותח את הצ'אט עם אבא"); go("chat"); return; }
+  // 🎡 גלגל / סולם
+  if(has(/קופה|פרס|פרסים|גלגל/)){ vSay("פותח את הקופה"); go("kupa"); return; }
+  if(has(/סדר היום|מה עכשיו|משימות|היום/)){ vSay("הנה סדר היום שלך"); go("today"); return; }
+  vSay("לא הבנתי. אפשר לומר: תשמיע לי שיר, כמה נקודות יש לי, או תשלח לאבא הודעה");
+}
+
 function go(v){
   CUR = v;
   if(CHATONLY && v !== "chat") v = "chat";

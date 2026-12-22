@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v5</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v6</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -70,6 +70,7 @@
     <button class="big" id="bPl" onclick="pp()">▶</button>
     <button onclick="nxt(1)">⏭</button>
     <button id="bLp" onclick="loop()" title="חזרה">🔁</button>
+    <button id="bMic" onclick="vGo()" title="פקודה קולית">🎙️</button>
   </div>
 </div>
 
@@ -258,6 +259,48 @@ window.gotCh = (u, o) => {
   drawChs();
 })();
 const _setTab = setTab; setTab = t => { _setTab(t); drawChs(); };
+
+// ================= 🎙️ פקודות קוליות במסך השירים =================
+function vSay(t){ try{ app().say(t); }catch(e){} $("nowT").textContent = t; }
+function vGo(){
+  if(!app() || !app().voiceOk) return;
+  if(!app().voiceOk()) return vSay("אין בנגן זיהוי דיבור");
+  $("bMic").classList.add("on"); $("nowT").textContent = "🎙️ מקשיב…"; try{ if(ready) P.pauseVideo(); }catch(e){} app().voice();
+}
+window.onVoice = r => {
+  $("bMic").classList.remove("on");
+  if(!r.ok) return vSay(r.err === "perm" ? "צריך לאשר מיקרופון ולנסות שוב" : r.err === "e7" || r.err === "e6" ? "לא שמעתי, נסה שוב" : "לא הצלחתי לשמוע");
+  songCmd(r.texts || []);
+};
+const nrm = t => String(t||"").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+function findSong(q){
+  const w = nrm(q).split(" ").filter(x => x.length > 1); if(!w.length) return -1;
+  let best = -1, sc = 0;
+  ids.forEach((id,i) => { const tt = nrm(ttl(id)); const s = w.filter(x => tt.includes(x)).length / w.length; if(s > sc){ sc = s; best = i; } });
+  return sc >= 0.5 ? best : -1;
+}
+function songCmd(texts){
+  const t = (texts[0]||"").trim(), all = texts.join(" | ");
+  if(/(הבא|תעביר|דלג)/.test(all)) return nxt(1);
+  if(/(הקודם|אחורה)/.test(all)) return nxt(-1);
+  if(/(עצור|תעצור|הפסק|שקט|די)/.test(all)){ try{ if(LOC) $("au").pause(); else P.pauseVideo(); }catch(e){} return vSay("עצרתי"); }
+  if(/^(תמשיך|המשך|נגן|תנגן)$/.test(t)){ try{ if(LOC) $("au").play(); else P.playVideo(); }catch(e){} return; }
+  if(/(ערבב|ערבוב|מעורבב|אקראי)/.test(all)){ if(!sh) shuf(); return nxt(1); }
+  if(/(סגור|יציאה|צא)/.test(all)) return closeMe();
+  const q = t.replace(/^(תשמיע|השמע|תנגן|נגן|שים|תשים|תפעיל|הפעל)( לי| את| לי את)?/,"").replace(/^ ?(את )?(ה)?(שיר|ניגון)( של| שנקרא)?/,"").trim();
+  for(const cand of [q, ...texts]){ const i = findSong(cand); if(i >= 0){ vSay("מנגן: " + ttl(ids[i])); return playAt(i); } }
+  vSay("לא מצאתי שיר כזה. נסה לומר חלק מהשם");
+}
+// פתיחה עם פקודה מהסולם ("תשמיע לי את…")
+(function autoQ(){
+  const q = new URLSearchParams(location.search).get("q"); if(!q) return;
+  let n = 0; const t = setInterval(() => {
+    if(!ready || !ids.length || (++n < 40 && ids.some(id => !T[id]) && q !== "*")) { if(n > 60) clearInterval(t); return; }
+    clearInterval(t);
+    if(q === "*") return playAt(0);
+    const i = findSong(q); if(i >= 0){ vSay("מנגן: " + ttl(ids[i])); playAt(i); } else { vSay("לא מצאתי, מנגן מההתחלה"); playAt(0); }
+  }, 500);
+})();
 
 addEventListener("online", draw); addEventListener("offline", draw);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });

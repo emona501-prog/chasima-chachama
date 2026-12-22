@@ -43,6 +43,8 @@ public class SongsActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullCb;
     private boolean loginMode = false;
     private String page;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsOk = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -111,7 +113,14 @@ public class SongsActivity extends Activity {
             @Override
             public void onHideCustomView() { exitFull(); }
         });
-        web.loadUrl(page + "?t=" + System.currentTimeMillis());   // תמיד הגרסה הכי חדשה של הדף
+        String q = getIntent().getStringExtra("q");
+        web.loadUrl(page + "?t=" + System.currentTimeMillis() + (q != null && !q.isEmpty() ? "&q=" + Uri.encode(q) : ""));
+        tts = new android.speech.tts.TextToSpeech(getApplicationContext(), st -> {
+            if (st != android.speech.tts.TextToSpeech.SUCCESS) return;
+            int r = tts.setLanguage(new Locale("he", "IL"));
+            if (r < 0) r = tts.setLanguage(new Locale("iw", "IL"));
+            ttsOk = r >= 0;
+        });   // תמיד הגרסה הכי חדשה של הדף
     }
 
     /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
@@ -400,6 +409,10 @@ public class SongsActivity extends Activity {
             }).start();
         }
 
+        @JavascriptInterface public boolean voiceOk() { return Voice.available(SongsActivity.this); }
+        @JavascriptInterface public void voice() { Voice.start(SongsActivity.this, web); }
+        @JavascriptInterface public void say(String t) { if (ttsOk && t != null) tts.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "s"); }
+
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
     }
 
@@ -413,6 +426,7 @@ public class SongsActivity extends Activity {
     @Override
     protected void onDestroy() {
         try { web.destroy(); } catch (Exception ignored) {}
+        try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
         super.onDestroy();
     }
 }

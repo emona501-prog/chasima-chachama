@@ -458,11 +458,22 @@ public class SulamActivity extends Activity {
 
         /** 🛡️ דלת סודית: פתיחת חסימה חכמה (גם כשהאייקון מוסתר) – שם עדיין צריך קוד הורה */
         @JavascriptInterface
-        public void openSongs() {
+        public void openSongs() { openSongsQ(""); }
+
+        /** 🎵 פתיחת השירים – ואם נאמר שם של שיר, מנגנים אותו */
+        @JavascriptInterface
+        public void openSongsQ(final String q) {
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(SulamActivity.this, SongsActivity.class)); } catch (Exception ignored) {}
+                try { startActivity(new android.content.Intent(SulamActivity.this, SongsActivity.class).putExtra("q", q == null ? "" : q)); } catch (Exception ignored) {}
             });
         }
+
+        /** 🎙️ פקודות קוליות */
+        @JavascriptInterface
+        public boolean voiceOk() { return Voice.available(SulamActivity.this); }
+
+        @JavascriptInterface
+        public void voice() { Voice.start(SulamActivity.this, web); }
 
         @JavascriptInterface
         public void openGuard() {
