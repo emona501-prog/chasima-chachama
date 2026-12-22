@@ -10,7 +10,7 @@ final class Dns {
     private Dns() {}
     static final String HOST = "family.adguard-dns.com";
     /** 🛡️ הסינון שאבא בחר. Control D משפחתי = חוסם תוכן למבוגרים בלי "מצב מוגבל" ביוטיוב */
-    static final String[] OK_HOSTS = {"family.adguard-dns.com", "family.freedns.controld.com", "dns.adguard-dns.com", "family.cloudflare-dns.com"};
+    static final String[] OK_HOSTS = {"family.adguard-dns.com", "family.freedns.controld.com", "dns.adguard-dns.com", "family.cloudflare-dns.com", "adult-filter-dns.cleanbrowsing.org"};
     static String host(Context c) {
         String h = Cfg.cfg(c).optString("dnsHost", "");
         for (String x : OK_HOSTS) if (x.equals(h)) return h;

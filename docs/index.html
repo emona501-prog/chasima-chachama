@@ -1154,7 +1154,7 @@ function renderDev(fromPoll){
     <button class="g" style="width:100%;margin-top:8px" onclick="devApply()">✅ החל בנגן</button>
     <div class="muted" style="margin-top:6px">${esc(st.devMsg||"")}${dv.vol ? ` · עכשיו בנגן: 🎵${dv.vol.m}% 📞${dv.vol.r}% ⏰${dv.vol.a}%${dv.ring===0?" · 🔕 מצב שקט":dv.ring===1?" · 📳 רטט":""}` : ""}</div>`;
 }
-const DNS_OPT = [["family.adguard-dns.com","AdGuard משפחתי – חוסם פרסומות + מבוגרים, מכריח מצב מוגבל ביוטיוב"],["family.freedns.controld.com","Control D משפחתי – חוסם מבוגרים, יוטיוב רגיל (לשירים ולערוצים המאושרים)"]];
+const DNS_OPT = [["family.adguard-dns.com","AdGuard משפחתי – חוסם פרסומות + מבוגרים, מכריח מצב מוגבל ביוטיוב"],["adult-filter-dns.cleanbrowsing.org","CleanBrowsing מבוגרים – חוסם מבוגרים, יוטיוב רגיל (לשירים ולערוצים)"],["family.freedns.controld.com","Control D משפחתי – מכריח מצב מוגבל חמור ביוטיוב"]];
 function dnsWant(){ return (S.cfg||{}).dnsHost || "family.adguard-dns.com"; }
 function adsBlockHtml(st){
   const d = st.dns, want = dnsWant();
