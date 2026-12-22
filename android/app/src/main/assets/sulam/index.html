@@ -2350,7 +2350,7 @@ function sparkle(){ const r = $("lad").getBoundingClientRect(); burst(28, ()=>({
 /* ======================= ניווט ======================= */
 let CUR = "today";
 /* ================= 🎙️ פקודות קוליות ================= */
-let VO_BUSY = false;
+var VO_BUSY = false;
 function vSay(t){ try{ NB.say(t); }catch(e){} toast(t); }
 function voiceGo(){
   if(!NB || !NB.voiceOk){ return toast("צריך לעדכן את חסימה חכמה"); }
