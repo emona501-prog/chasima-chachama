@@ -876,7 +876,7 @@ function vFile(e){ return typeof e === "string" ? e : e.f; }
 function say(txt, cat, file){
   if(!L.voice) return;
   if(!file && cat && VOICES && VOICES[cat] && VOICES[cat].length){
-    const m = VOICES[cat].find(e => typeof e === "object" && e.t === txt);
+    const m = VOICES[cat].find(e => typeof e === "object" && e.t === txt && !needName(e.t));
     file = m ? m.f : (VOICES[cat].some(e => typeof e === "object") ? "" : vFile(rnd(VOICES[cat])));
   }
   if(file){
@@ -885,10 +885,15 @@ function say(txt, cat, file){
   const clean = String(txt).replace(/[^\u0590-\u05FF\s!?,.'"״׳0-9-]/g, " ");
   try{ if(NB) NB.say(clean); else if(window.speechSynthesis){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(clean); u.lang = "he-IL"; speechSynthesis.speak(u); } }catch(e){}
 }
+// 🗣️ ילד אחר (דניאל…): הקלטה של אבא שאומרת "נחמן" → מקריאים את אותו משפט בקול עם השם שלו ("רבי נחמן" נשאר)
+const KID_RE = /(?<!רבי )נחמן( אשר)?/g;
+const needName = t => FIRST !== "נחמן" && new RegExp(KID_RE.source).test(String(t||""));
+const withName = t => String(t||"").replace(KID_RE, FIRST);
 function praise(cat){
   const vs = VOICES && VOICES[cat] && VOICES[cat].length ? VOICES[cat] : null;
-  const ve = vs && L.voice ? rnd(vs) : null;
-  const t = ve && typeof ve === "object" ? ve.t : rnd(PRAISE[cat] || PRAISE.small);
+  let ve = vs && L.voice ? rnd(vs) : null;
+  let t = ve && typeof ve === "object" ? ve.t : rnd(PRAISE[cat] || PRAISE.small);
+  if(ve && typeof ve === "object" && needName(ve.t)){ t = withName(ve.t); ve = null; }   // בלי ההקלטה – בקול מוקרא עם השם
   const b = $("bubble"); b.textContent = t; b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
   if($("miniLad").classList.contains("show")){ const m = $("mBub"); m.textContent = t; m.classList.add("show"); clearTimeout(m._t); m._t = setTimeout(()=>m.classList.remove("show"), 2800); }
   say(t, cat, ve ? vFile(ve) : "");
