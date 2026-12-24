@@ -106,14 +106,14 @@ final class Outbox {
                     String head = "🔐 3 ניסיונות שגויים של קוד הורה";
                     if (w.startsWith("bt|")) {
                         String[] pp = w.split("\\|", -1);
-                        head = "🎬 נחמן מקבל בבלוטות' קובץ צפייה / קובץ גדול: " + (pp.length > 1 ? pp[1] : "") + (pp.length > 2 && !pp[2].isEmpty() ? " (" + pp[2] + ")" : "")
+                        head = "🎬 " + Cfg.kid(c) + " מקבל בבלוטות' קובץ צפייה / קובץ גדול: " + (pp.length > 1 ? pp[1] : "") + (pp.length > 2 && !pp[2].isEmpty() ? " (" + pp[2] + ")" : "")
                                 + " · קפצה לו הודעה לדבר איתך קודם";
                     }
                     if (w.startsWith("uninstall")) {
                         String[] pp = w.split("\\|");
                         boolean soft = pp.length > 2 && "soft".equals(pp[2]);
-                        head = soft ? "⚠️ נחמן נכנס למסך שאפשר למחוק ממנו את חסימה חכמה – המסך נחסם (בלי עונש)" + (pp.length > 1 && !pp[1].isEmpty() ? " (" + pp[1] + ")" : "")
-                                : "🧱 נחמן ניסה למחוק את חסימה חכמה – נחסם" + (pp.length > 1 && !pp[1].isEmpty() ? " (" + pp[1] + ")" : "")
+                        head = soft ? "⚠️ " + Cfg.kid(c) + " נכנס למסך שאפשר למחוק ממנו את חסימה חכמה – המסך נחסם (בלי עונש)" + (pp.length > 1 && !pp[1].isEmpty() ? " (" + pp[1] + ")" : "")
+                                : "🧱 " + Cfg.kid(c) + " ניסה למחוק את חסימה חכמה – נחסם" + (pp.length > 1 && !pp[1].isEmpty() ? " (" + pp[1] + ")" : "")
                                 + (pp.length > 2 ? " · 😤 הנגן נחסם לשעה" : "");
                     }
                     String msg = head + " · " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(t)) + (late ? " (קרה כשהנגן היה בלי אינטרנט, " + new java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(new java.util.Date(t)) + ")" : "")

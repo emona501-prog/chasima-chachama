@@ -112,13 +112,16 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
       <input id="code" class="big" inputmode="numeric" maxlength="6" placeholder="000000">
       <div style="height:10px"></div>
       <button class="g" style="width:100%" onclick="doConnect()">חיבור</button>
+      <button class="ghost hide" id="addBack" style="width:100%;margin-top:8px" onclick="location.reload()">↩️ חזרה</button>
     </div>
     <div class="card hide" id="stepPin">
       <h2>2. קוד הורה</h2>
       <p class="muted">בחר קוד סודי (4 ספרות ומעלה). איתו נכנסים לתפריט ההורה בנגן עצמו.</p>
       <input id="newPin" class="big" inputmode="numeric" maxlength="8" placeholder="••••">
       <div style="height:10px"></div>
-      <input id="kidName" placeholder="שם הילד (לא חובה)">
+      <input id="kidName" placeholder="שם הילד (למשל: דניאל)">
+      <div style="height:8px"></div>
+      <select id="kidAv"><option value="">דמות: נחמן</option><option value="daniel">דמות: דניאל</option></select>
       <div style="height:10px"></div>
       <button class="g" style="width:100%" onclick="setFirstPin()">סיום</button>
     </div>
@@ -131,6 +134,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     <h1 id="title">🛡️ חסימה חכמה</h1>
     <span id="online" class="pill">…</span>
   </header>
+  <div id="kidBar" style="display:flex;gap:6px;overflow-x:auto;padding:6px 12px 2px"></div>
   <main>
     <!-- בית -->
     <div id="t-home">
@@ -519,6 +523,19 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
     </div>
 
     <div id="t-set" class="hide">
+      <div class="card">
+        <h2>👦 הילד בנגן הזה</h2>
+        <input id="kidNm" placeholder="שם הילד" onfocus="this.value=this.value||(S.cfg||{}).name||''">
+        <div style="height:8px"></div>
+        <select id="kidAvSel"><option value="">דמות: נחמן</option><option value="daniel">דמות: דניאל</option></select>
+        <div style="height:8px"></div>
+        <button class="g" style="width:100%" onclick="kidSave()">💾 שמירה</button>
+      </div>
+      <div class="card">
+        <h2>👩 הצ'אט של אמא (אייפון)</h2>
+        <div class="muted" style="font-size:13px;margin-bottom:8px">שולחים לאמא קישור. היא פותחת בספארי ומוסיפה למסך הבית – ומתכתבת עם כל הילדים שמחוברים כאן. אתה רואה את ההודעות שלה בצ'אט (ורוד).</div>
+        <div class="grid2"><button class="g" onclick="momShare()">📲 שליחה בוואטסאפ</button><button class="ghost" onclick="momCopy()">📋 העתקת קישור</button></div>
+      </div>
       <div class="card" id="devCard"></div>
       <div class="card">
         <h2>🧱 הגנה מפני מחיקה</h2>
@@ -682,6 +699,7 @@ async function doConnect(){
     if(!id) return toast("הקוד לא נמצא – בדוק שהנגן מחובר לאינטרנט");
     ID = id; localStorage.setItem("ch_id", id);
     const cfg = await fb("GET", `d/${id}/cfg`) || {};
+    kidsAdd(id, cfg.name || "", cfg.kidAv || "");
     if(cfg.pin){ start(); toast("✅ מחובר"); }
     else { $("stepCode").classList.add("hide"); $("stepPin").classList.remove("hide"); }
   }catch(e){ toast("❌ "+e.message); }
@@ -690,7 +708,9 @@ async function setFirstPin(){
   const pin = $("newPin").value.trim();
   if(!/^\d{4,8}$/.test(pin)) return toast("קוד של 4–8 ספרות");
   const days = {}; for(let d=0;d<7;d++) days[d]=[{f:"16:00",t:"19:00"}];
-  await patchCfg({pin, mode:"normal", until:0, sched:{on:false, days}, name: $("kidName").value.trim()});
+  const nm = $("kidName").value.trim(), av = ($("kidAv")||{}).value || "";
+  await patchCfg({pin, mode:"normal", until:0, sched:{on:false, days}, name: nm, kidAv: av});
+  kidsAdd(ID, nm, av);
   start(); toast("✅ הנגן מחובר! עכשיו סיים את השלבים בנגן");
 }
 /* 🔄 נגן שהותקן מחדש מקבל בחזרה את הזהות הקודמת (cfg/adopt) – כל הנתונים נשמרים בשרת */
@@ -735,6 +755,47 @@ function listen(node, q=""){
   es.addEventListener("patch", h("patch"));
   streams.push(es);
 }
+/* 👨‍👦‍👦 כמה ילדים – כל ילד עם נגן משלו (מחליפים בלחיצה למעלה) */
+function kidsGet(){ try{ return JSON.parse(localStorage.getItem("ch_kids") || "[]"); }catch(e){ return []; } }
+function kidsSet(L){ try{ localStorage.setItem("ch_kids", JSON.stringify(L)); }catch(e){} }
+function kidsAdd(id, n, av){ const L = kidsGet(); const x = L.find(k => k.id === id); if(x){ if(n) x.n = n; if(av !== undefined && av !== null) x.av = av; } else L.push({id, n: n || "", av: av || ""}); kidsSet(L); }
+function kidAvImg(av){ return av === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"; }
+function renderKidBar(){
+  const el = $("kidBar"); if(!el) return;
+  if(ID){ const c = S.cfg || {}; if(c.name || c.kidAv !== undefined) kidsAdd(ID, c.name || "", c.kidAv || ""); else kidsAdd(ID, "", undefined); }
+  const L = kidsGet();
+  el.innerHTML = L.map(k => `<button class="${k.id === ID ? "g" : "ghost"} sm" style="flex:none;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:999px" onclick="kidSwitch('${k.id}')"><img src="${kidAvImg(k.av)}" style="width:26px;height:26px;border-radius:50%">${esc(k.n || "ילד")}</button>`).join("")
+    + `<button class="ghost sm" style="flex:none;border-radius:999px" onclick="kidAddStart()">➕ ילד</button>`;
+}
+function kidSwitch(id){
+  if(id === ID) return;
+  localStorage.setItem("ch_id", id);
+  try{ if(window.ChasimaApp) ChasimaApp.setDevice(id); }catch(e){}
+  location.reload();
+}
+function kidAddStart(){
+  if(!confirm("לחבר נגן של ילד נוסף?\n\nבנגן החדש פותחים את חסימה חכמה ומקלידים כאן את 6 הספרות שמופיעות בו.")) return;
+  $("app").classList.add("hide"); $("connect").classList.remove("hide");
+  $("stepCode").classList.remove("hide"); $("stepPin").classList.add("hide"); $("code").value = "";
+  const b = $("addBack"); if(b) b.classList.remove("hide");
+}
+/* 👩 הצ'אט של אמא – קישור לאייפון שלה */
+function momLink(){
+  const L = kidsGet().filter(k => k.id);
+  return location.href.replace(/[^/]*([?#].*)?$/, "") + "mom.html#k=" + encodeURIComponent(L.map(k => [k.id, (k.n || "ילד").split(" ")[0].replace(/[:,]/g, ""), k.av || ""].join(":")).join(","));
+}
+function momShare(){
+  const u = momLink();
+  const txt = "💗 הצ'אט שלך עם הילדים:\n" + u + "\n\nפותחים בספארי ← כפתור השיתוף ⬆️ ← \"הוסף למסך הבית\" – ומאז זה כמו אפליקציה.";
+  location.href = "https://wa.me/?text=" + encodeURIComponent(txt);
+}
+function momCopy(){ const u = momLink(); try{ navigator.clipboard.writeText(u); toast("📋 הקישור הועתק"); }catch(e){ prompt("הקישור לצ'אט של אמא:", u); } }
+function kidSave(){
+  const n = $("kidNm").value.trim(), av = $("kidAvSel").value;
+  patchCfg({name: n, kidAv: av}, "✅ נשמר – יופיע בנגן אחרי פתיחה מחדש של הסולם");
+  kidsAdd(ID, n, av); renderKidBar();
+}
+
 function start(){
   $("connect").classList.add("hide"); $("app").classList.remove("hide");
   // בלי האזנות חיות: הדפדפן מרשה רק 6 חיבורים פתוחים לשרת, וההאזנות חסמו את השליחה (אישורים/הודעות)
@@ -744,6 +805,7 @@ function start(){
   setInterval(()=>{ renderStatus(); renderMode(); renderUsage(); renderSites(); }, 10000);
   setInterval(pollAll, 3000);   // מושכים נתונים כל 3 שניות
   $("devId").textContent = "מזהה נגן: " + ID;
+  renderKidBar(); setTimeout(renderKidBar, 2500);
   setTimeout(()=>{ renderStatus(); pollAll(); }, 1500);
   try{ initNet(); }catch(e){}
   setTimeout(checkSelfUpd, 4000); setInterval(checkSelfUpd, 15*60000);
@@ -1504,7 +1566,7 @@ let chatHtml = "", chatLast = "";
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות פרופיל, ✓✓
 window.CX = {
   me: "p", cls: "msg", mineStart: false, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
-  get names(){ return {p: "אבא", k: (S.cfg||{}).name || "נחמן"}; }, av: {p: "img/av_dad.png", k: "img/av_kid.png"},
+  get names(){ return {p: "אבא", m: "אמא", k: (S.cfg||{}).name || "נחמן"}; }, get av(){ return {p: "img/av_dad.png", m: "img/av_mom.png", k: (S.cfg||{}).kidAv === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"}; },
   msgs: () => S.chat || {}, req: (m, rel, b) => fb(m, `d/${ID}/${rel}`, b), hasPend: () => !!PEND,
   barBottom: () => 122, rerender: () => { chatHtml = ""; renderChat(); },
   canDel: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"), del: k => delChat(k),
@@ -2081,6 +2143,7 @@ const openSettings = m => patchCfg({settingsUntil: Date.now()+m*60000}, `⚙️ 
 function updateDevice(){ patchCfg({updateReq: Date.now()}, "📲 שלחתי לנגן לעדכן… (עד דקה)"); }
 
 function tab(t){
+  if(t === "set"){ try{ const c = S.cfg || {}; if(document.activeElement !== $("kidNm")) $("kidNm").value = c.name || ""; $("kidAvSel").value = c.kidAv || ""; }catch(e){} }
   if(!$("t-"+t)) t="home";
   try{ renderPtt(); }catch(e){}
   ["home","apps","chat","secure","time","sulam","set"].forEach(x=>$("t-"+x).classList.toggle("hide", x!==t));

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הצ'אט של אמא">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1e1b4b">
+<link rel="apple-touch-icon" href="img/av_mom.png">
+<link rel="icon" href="img/av_mom.png">
+<title>הצ'אט של אמא</title>
+<script src="config.js"></script>
+<style>
+  :root{--bg:#141332;--card:#1f1d4a;--line:rgba(255,255,255,.1);--txt:#f5f3ff;--mut:#a5a3c9;--pink:#ec4899;--blue:#3b82f6}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Segoe UI",Arial,sans-serif}
+  body{display:flex;flex-direction:column;height:100dvh}
+  header{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:linear-gradient(135deg,#3b1d5e,#1e1b4b);display:flex;align-items:center;gap:10px}
+  header img{width:42px;height:42px;border-radius:50%;border:2px solid #f9a8d4}
+  header b{font-size:18px;flex:1}
+  .tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:#1a1840;border-bottom:1px solid var(--line)}
+  .tabs button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:999px;padding:5px 12px 5px 6px;font-size:15px;font-weight:700}
+  .tabs button img{width:28px;height:28px;border-radius:50%}
+  .tabs button.on{border-color:var(--pink);background:rgba(236,72,153,.2)}
+  .tabs .bd{background:#ef4444;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px}
+  #list{flex:1;overflow-y:auto;padding:10px 8px;display:flex;flex-direction:column;gap:2px;-webkit-overflow-scrolling:touch}
+  .msg{max-width:78%;padding:9px 12px;border-radius:16px;font-size:16px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+  .msg.k{background:rgba(255,255,255,.14);border-bottom-right-radius:4px}
+  .msg.p{background:var(--blue);border-bottom-left-radius:4px}
+  .msg small{display:block;font-size:11px;opacity:.7;margin-top:3px}
+  .msg img.th{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:4px}
+  .msg audio,.msg video{width:230px;max-width:100%;display:block;margin:4px 0}
+  .msg .fl{display:flex;align-items:center;gap:8px;background:#0002;border-radius:10px;padding:7px;font-weight:700}
+  .muted{color:var(--mut);text-align:center;font-size:14px;padding:20px}
+  footer{display:flex;gap:6px;align-items:flex-end;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);background:#1a1840;border-top:1px solid var(--line)}
+  footer textarea{flex:1;resize:none;max-height:120px;min-height:42px;border-radius:21px;border:1px solid var(--line);background:var(--card);color:var(--txt);padding:10px 14px;font-size:16px;font-family:inherit}
+  footer button{flex:none;width:44px;height:44px;border-radius:50%;border:0;font-size:20px;background:var(--card);color:var(--txt)}
+  footer #send{background:var(--pink)}
+  .lb{position:fixed;inset:0;background:#000d;z-index:50;display:flex;align-items:center;justify-content:center}
+  .lb img{max-width:100%;max-height:100%}
+  .upl,.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#000c;color:#fff;padding:9px 16px;border-radius:12px;font-size:14px;z-index:60}
+  .ghost{background:#fff2;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:14px}
+  .y{background:#facc15;color:#1b1300;border:0;border-radius:9px;padding:5px 9px;font-weight:800}
+  .setup{padding:24px;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<header><img src="img/av_mom.png" alt=""><b>הצ'אט של אמא</b><button class="ghost" onclick="soundTest()" title="בדיקת צליל">🔔</button></header>
+<div class="tabs" id="tabs"></div>
+<div id="list"><p class="muted">טוען…</p></div>
+<footer>
+  <button id="att" onclick="document.getElementById('pick').click()">📷</button>
+  <input type="file" id="pick" accept="image/*,video/*" hidden onchange="sendFile(this.files[0]); this.value=''">
+  <textarea id="chatIn" rows="1" placeholder="הודעה…" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+  <button id="chatMicB" title="הודעה קולית">🎤</button>
+  <button id="send" onclick="sendText()">➤</button>
+</footer>
+
+<script>
+const DB = (window.DB_URL || "").replace(/\/+$/, "");
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
+function toast(t){ let e = document.querySelector(".toast"); if(!e){ e = document.createElement("div"); e.className = "toast"; document.body.appendChild(e); } e.textContent = t; clearTimeout(e._t); e._t = setTimeout(() => e.remove(), 2600); }
+window.toast = toast;
+
+/* ---- הילדים: מהקישור שאבא שלח (#k=ID:שם:דמות,ID2:…) – נשמר בטלפון ---- */
+(function(){
+  const m = location.hash.match(/k=([^&]+)/);
+  if(m){ try{ localStorage.setItem("mom_kids", decodeURIComponent(m[1])); }catch(e){} history.replaceState(null, "", location.pathname); }
+})();
+const KIDS = (localStorage.getItem("mom_kids") || "").split(",").map(x => x.split(":")).filter(x => x[0]).map(x => ({id: x[0], n: x[1] || "ילד", av: x[2] === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"}));
+let CUR = KIDS.length ? (localStorage.getItem("mom_cur") || KIDS[0].id) : "";
+if(CUR && !KIDS.some(k => k.id === CUR)) CUR = KIDS[0].id;
+const kid = () => KIDS.find(k => k.id === CUR) || {};
+const CHATS = {};                    // id → {key: msg}
+const SEEN = {};                     // id → chatSeen
+
+async function fb(method, path, body){
+  const r = await fetch(`${DB}/${path}.json`, {method, cache: "no-store", body: body === undefined ? undefined : JSON.stringify(body)});
+  if(!r.ok) throw new Error("אין חיבור (" + r.status + ")");
+  return r.json();
+}
+
+/* ---- חיבור למודול הצ'אט המשותף (chatx.js) ---- */
+window.CX = {
+  me: "m", cls: "msg", mineStart: false, input: "chatIn", sendBtn: "send", micBtn: "chatMicB",
+  get names(){ return {m: "אמא", p: "אבא", k: kid().n}; },
+  get av(){ return {m: "img/av_mom.png", p: "img/av_dad.png", k: kid().av}; },
+  msgs: () => CHATS[CUR] || {}, req: (m, rel, b) => fb(m, `d/${CUR}/${rel}`, b),
+  barBottom: () => 80, rerender: () => draw(false),
+  canDel: (k, m) => m.from === "m", del: async k => { try{ await fb("DELETE", `d/${CUR}/chat/${k}`); delete CHATS[CUR][k]; draw(false); }catch(e){ toast("❌ " + e.message); } },
+  canEdit: (k, m) => m.from === "m",
+  sendVoice: (blob, sec) => sendFile(blob, {v: 1, d: sec, name: "הודעה קולית.m4a"})
+};
+
+/* ---- קבצים (תמונות / הקלטות) ---- */
+const CHUNK = 380000, FCACHE = {};
+function upl(t){ let e = $("uplBox"); if(!t){ if(e) e.remove(); return; } if(!e){ e = document.createElement("div"); e.id = "uplBox"; e.className = "upl"; document.body.appendChild(e); } e.textContent = t; }
+async function fileGet(k){
+  if(FCACHE[k]) return FCACHE[k];
+  upl("⏳ טוען…");
+  const meta = await fb("GET", `d/${CUR}/files/${k}`); if(!meta){ upl(""); throw new Error("הקובץ נמחק"); }
+  let b64 = ""; for(let i = 0; i < meta.c; i++) b64 += (await fb("GET", `d/${CUR}/fc/${k}/${i}`)) || "";
+  upl(""); return (FCACHE[k] = {meta, b64});
+}
+function b64Blob(b64, mime){ const bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type: mime}); }
+function fileHtml(f){
+  const k = esc(f.k), m = f.m || "";
+  if(m.startsWith("image/")) return `<img class="th" src="${f.th ? esc(f.th) : ""}" alt="🖼️" onclick="fileView('${k}','img')">`;
+  if(m.startsWith("audio/")) return `<div class="fl" id="fl_${k}">🎵 ${esc(f.n)}<button class="y" onclick="fileView('${k}','audio')">▶️</button></div>`;
+  if(m.startsWith("video/")) return `<div class="fl" id="fl_${k}">🎬 ${esc(f.n)}<button class="y" onclick="fileView('${k}','video')">▶️</button></div>`;
+  return `<div class="fl">📎 ${esc(f.n)}</div>`;
+}
+async function fileView(k, kind){
+  try{
+    const {meta, b64} = await fileGet(k), url = URL.createObjectURL(b64Blob(b64, meta.m));
+    if(kind === "img"){ const d = document.createElement("div"); d.className = "lb"; d.innerHTML = `<img src="${url}"><button class="ghost" style="position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px">✕ סגור</button>`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+    const el = $("fl_" + k); if(el) el.outerHTML = kind === "audio" ? `<audio controls autoplay src="${url}"></audio>` : `<video controls autoplay playsinline src="${url}"></video>`;
+  }catch(e){ toast("❌ " + e.message); }
+}
+function readUrl(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+function shrink(url, max, q){ return new Promise(res => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", q)); }; im.onerror = () => res(null); im.src = url; }); }
+async function sendFile(f, ex){
+  if(!f || !CUR) return; ex = ex || {};
+  try{
+    upl(ex.v ? "🎤 שולחת…" : "⏳ מכינה…");
+    let url = await readUrl(f), mime = (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
+    if(mime.startsWith("image/") && !mime.includes("gif")){ const big = await shrink(url, 1600, .82); if(big){ url = big; mime = "image/jpeg"; name = name.replace(/\.\w+$/, "") + ".jpg"; } th = await shrink(url, 320, .6) || ""; }
+    if(f.size > 20 * 1024 * 1024) throw new Error("הקובץ גדול מדי");
+    const b64 = url.split(",")[1] || "", n = Math.ceil(b64.length / CHUNK), k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), size = Math.round(b64.length * 3 / 4);
+    await fb("PUT", `d/${CUR}/files/${k}`, Object.assign({n: name, m: mime, z: size, c: n, t: Date.now(), from: "m"}, ex.v ? {v: 1, d: ex.d} : {}));
+    for(let i = 0; i < n; i++){ await fb("PUT", `d/${CUR}/fc/${k}/${i}`, b64.slice(i * CHUNK, (i + 1) * CHUNK)); upl(`📤 שולחת… ${Math.round((i + 1) / n * 100)}%`); }
+    let cap = ""; if(!ex.v){ cap = $("chatIn").value.trim(); $("chatIn").value = ""; }
+    const msg = {from: "m", txt: cap, f: Object.assign({k, n: name, m: mime, z: size, th}, ex.v ? {v: 1, d: ex.d} : {}), t: {".sv": "timestamp"}};
+    const re = window.cxTakeRe && cxTakeRe(); if(re) msg.re = re;
+    await fb("POST", `d/${CUR}/chat`, msg);
+    upl(""); toast(ex.v ? "🎤 נשלח" : "✅ נשלח"); poll(true);
+  }catch(e){ upl(""); toast("❌ השליחה נכשלה: " + e.message); }
+}
+async function sendText(){
+  const el = $("chatIn"), t = el.value.trim(); if(!t || !CUR) return;
+  el.value = ""; el.style.height = "auto";
+  const msg = {from: "m", txt: t, t: {".sv": "timestamp"}};
+  const re = window.cxTakeRe && cxTakeRe(); if(re) msg.re = re;
+  try{ await fb("POST", `d/${CUR}/chat`, msg); poll(true); }catch(e){ el.value = t; toast("❌ " + e.message); }
+}
+$("chatIn").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && !/iPhone|iPad|Android/i.test(navigator.userAgent)){ e.preventDefault(); sendText(); } });
+
+/* ---- 🔔 צליל להודעה חדשה (כשהצ'אט פתוח) ---- */
+let AC = null;
+function acUnlock(){ try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){} }
+document.addEventListener("touchstart", acUnlock, {passive: true}); document.addEventListener("click", acUnlock);
+function ding(){
+  try{ acUnlock(); if(!AC) return; const t = AC.currentTime;
+    [880, 1320].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = "sine";
+      g.gain.setValueAtTime(0, t + i * .14); g.gain.linearRampToValueAtTime(.35, t + i * .14 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .14 + .35);
+      o.connect(g); g.connect(AC.destination); o.start(t + i * .14); o.stop(t + i * .14 + .4); });
+  }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
+}
+function soundTest(){ acUnlock(); ding(); toast("🔔 כך יישמע צליל של הודעה חדשה"); }
+
+/* ---- רשימה ---- */
+const LAST = {};       // id → המפתח האחרון שנקרא אצל אמא
+function unread(id){ const c = CHATS[id] || {}, r = localStorage.getItem("mom_read_" + id) || ""; return Object.keys(c).filter(k => k > r && c[k] && c[k].from !== "m").length; }
+function drawTabs(){
+  $("tabs").innerHTML = KIDS.map(k => { const u = k.id === CUR ? 0 : unread(k.id);
+    return `<button class="${k.id === CUR ? "on" : ""}" onclick="pickKid('${k.id}')"><img src="${k.av}" alt="">${esc(k.n)}${u ? `<span class="bd">${u}</span>` : ""}</button>`; }).join("");
+}
+function pickKid(id){ CUR = id; localStorage.setItem("mom_cur", id); draw(true); poll(true); }
+function draw(scroll){
+  drawTabs();
+  const L = $("list");
+  if(!CUR){ L.innerHTML = `<div class="setup">👋 שלום!<br>כדי להתחבר, צריך לפתוח את הקישור ששלח אבא מאפליקציית חסימה חכמה.</div>`; return; }
+  const c = CHATS[CUR] || {}, ks = Object.keys(c).sort().filter(k => !(window.cxHidden && cxHidden(k)));
+  const atBottom = L.scrollHeight - L.scrollTop - L.clientHeight < 80;
+  if(!ks.length){ L.innerHTML = `<p class="muted">עוד אין הודעות. כתבי משהו ל${esc(kid().n)} 💗</p>`; return; }
+  const seen = SEEN[CUR] || {};
+  let prev = "", h = "";
+  ks.forEach(k => { h += cxRow(k, c[k], prev, seen.k || "", seen.kd || ""); prev = c[k].from; });
+  L.innerHTML = h;
+  if(scroll || atBottom) L.scrollTop = L.scrollHeight;
+  if(ks.length && document.visibilityState === "visible") localStorage.setItem("mom_read_" + CUR, ks.at(-1));
+}
+let busy = false;
+async function poll(force){
+  if(busy || !KIDS.length) return; busy = true;
+  try{
+    for(const k of KIDS){
+      if(!force && k.id !== CUR && Math.random() < .5) continue;   // את הילד הפתוח בודקים תמיד
+      const [c, s] = await Promise.all([fb("GET", `d/${k.id}/chat?orderBy="$key"&limitToLast=120`), fb("GET", `d/${k.id}/chatSeen`).catch(() => null)]);
+      const old = CHATS[k.id], nw = c || {};
+      if(old){
+        const prevMax = Object.keys(old).sort().at(-1) || "";
+        if(Object.keys(nw).some(x => x > prevMax && nw[x] && nw[x].from !== "m")) ding();
+      }
+      CHATS[k.id] = nw; SEEN[k.id] = s || {};
+    }
+    draw(false);
+  }catch(e){ if(force) toast("⚠️ " + e.message); }
+  busy = false;
+}
+draw(true); poll(true);
+setInterval(() => { if(document.visibilityState === "visible") poll(false); }, 4000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") poll(true); });
+</script>
+<script src="chatx.js"></script>
+</body>
+</html>

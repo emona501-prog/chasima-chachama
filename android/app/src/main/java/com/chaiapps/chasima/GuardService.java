@@ -552,7 +552,7 @@ public class GuardService extends AccessibilityService {
         long now = System.currentTimeMillis();
         if (now - lastGuardAlert < 90000) return;
         lastGuardAlert = now;
-        final String msg = "⚠️ נחמן ניסה להיכנס להגדרות מוגנות: " + what + " · "
+        final String msg = "⚠️ " + Cfg.kid(this) + " ניסה להיכנס להגדרות מוגנות: " + what + " · "
                 + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now));
         io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", new JSONObject().put("alert", msg).toString()); } catch (Exception ignored) {} });
     }
@@ -606,7 +606,7 @@ public class GuardService extends AccessibilityService {
         main.post(() -> {
             try {
                 startActivity(new Intent(this, BannerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .putExtra("txt", "נחמן הצדיק, אתה בטוח שבא לך להיחשף לשטויות של העולם הזה?\nעדיף לדבר עם אבא לפני כן.\nאוהב אותך! ❤️"));
+                        .putExtra("txt", "" + Cfg.kid(this) + " הצדיק, אתה בטוח שבא לך להיחשף לשטויות של העולם הזה?\nעדיף לדבר עם אבא לפני כן.\nאוהב אותך! ❤️"));
             } catch (Exception ignored) {}
         });
     }
@@ -919,7 +919,7 @@ public class GuardService extends AccessibilityService {
         }
         if (km != null && km.isKeyguardLocked()) {
             locFixPending = true;
-            if (fromDad) locMsg("🔒 המסך של הנגן נעול – המיקום יידלק ברגע שנחמן יפתח את הנגן");
+            if (fromDad) locMsg("🔒 המסך של הנגן נעול – המיקום יידלק ברגע ש" + Cfg.kid(this) + " יפתח את הנגן");
             return;
         }
         lastLocFix = now; locFixUntil = now + 20000; locFixPending = false;
@@ -1250,11 +1250,12 @@ public class GuardService extends AccessibilityService {
         if (key.compareTo(last) <= 0) return;
         Cfg.p(this).edit().putString("chatSeen", key).apply();
         // ✓✓ "נמסר" – ההודעה של אבא הגיעה לנגן (גם אם עוד לא נקראה)
-        if ("p".equals(m.optString("from"))) io.execute(() -> { try { Fb.put("d/" + Cfg.deviceId(this) + "/chatSeen/kd", JSONObject.quote(key)); } catch (Exception ignored) {} });
+        final boolean mom = "m".equals(m.optString("from"));             // 👩 הודעה מאמא (מהאייפון שלה)
+        if ("p".equals(m.optString("from")) || mom) io.execute(() -> { try { Fb.put("d/" + Cfg.deviceId(this) + "/chatSeen/kd", JSONObject.quote(key)); } catch (Exception ignored) {} });
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
-        if (!"p".equals(m.optString("from"))) return;
+        if (!"p".equals(m.optString("from")) && !mom) return;
         final boolean quiet = m.optInt("q", 0) == 1 && !m.has("ptt");   // 🌙 הודעה שקטה מאבא
-        Notify.chat(this, quiet, m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")));
+        Notify.chat(this, quiet, (mom ? "👩 אמא: " : "") + (m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", ""))));
         // 💬 לא חוטפים אותו מהמשחק! רק בועה צפה עדינה – הילד נכנס רק אם הוא רוצה.
         if (getPackageName().equals(current) && currentCls.contains("SulamActivity")) return;  // כבר בצ'אט
         if (quiet) return;                                                                    // 🌙 בלי בועה – רק ההתראה השקטה

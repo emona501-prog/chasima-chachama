@@ -39,6 +39,13 @@ final class Cfg {
         return code;
     }
 
+    /** 👦 השם הפרטי של הילד בנגן הזה (מהגדרות אבא) – להודעות לאבא */
+    static String kid(Context c) {
+        String n = cfg(c).optString("name", "").trim();
+        if (n.isEmpty()) n = "נחמן";
+        return n.split(" ")[0];
+    }
+
     static JSONObject cfg(Context c) {
         try {
             return new JSONObject(p(c).getString("cfg", "{}"));

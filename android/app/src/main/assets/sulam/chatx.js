@@ -4,6 +4,8 @@
      cls:"cm"|"msg", mineStart:true|false, rerender(), canDel(k,m), del(k), sendVoice(blob, sec)} */
 (function(){
 const css = `
+.cxmom{background:linear-gradient(135deg,#db2777,#f472b6)!important;color:#fff!important}
+.cxmom small{color:rgba(255,255,255,.85)!important}
 .cxr{display:flex;align-items:flex-end;gap:6px;max-width:88%}
 .cxr.st{align-self:flex-start}.cxr.en{align-self:flex-end}
 .cxr>.cxb{max-width:none!important;align-self:auto!important;min-width:70px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -105,7 +107,7 @@ window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const canEd = mine && m.txt && !m.ptt && !m.once && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
   const edl = (m.ed ? ` · <i style="opacity:.75">נערך</i>` : "") + (m.q ? ` · <span title="נשלח בשקט">🌙</span>` : "");
-  const bub = `<div class="${c.cls} ${m.from==="p"?"p":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? cxLink(m.txt, m.from) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
+  const bub = `<div class="${c.cls} ${m.from==="p"?"p":m.from==="m"?"p cxmom":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? cxLink(m.txt, m.from) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
   const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
   const r = m.r || {}, rs = Object.keys(r).filter(x => r[x]);

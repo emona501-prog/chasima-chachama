@@ -361,7 +361,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 <div id="v-help" class="hide"><main>
   <div class="card guide">
     <h2>📖 המדריך שלי</h2>
-    <h3>נחמן, זה בשבילך</h3>
+    <h3><span class="kidN">נחמן</span>, זה בשבילך</h3>
     <p>בנינו לך אפליקציה שהיא שלך בלבד. כל דבר טוב שאתה עושה מעלה אותך שלב בסולם, וכל נקודה נכנסת לקופה ושווה פרסים וכסף אמיתי.</p>
     <p>זה לא מבחן ולא עונש. זה משחק שעוזר לך לראות כמה אתה מצליח – ולאבא לראות ולפרגן לך על כל צעד.</p>
     <h3>איך מסמנים</h3>
@@ -396,7 +396,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
     <h3>כמה שווה כל דבר</h3>
     <table id="ptsTable"></table>
     <h3>מאבא, מכל הלב</h3>
-    <p>נחמן, אתה לא צריך סולם כדי שאני אוהב אותך – אני אוהב אותך תמיד, בכל שלב. הסולם הוא רק דרך לראות יחד כמה אתה עולה.</p>
+    <p><span class="kidN">נחמן</span>, אתה לא צריך סולם כדי שאני אוהב אותך – אני אוהב אותך תמיד, בכל שלב. הסולם הוא רק דרך לראות יחד כמה אתה עולה.</p>
     <p>אני מחכה לראות אותך בפסגה. אין כמוך, נסיך! ❤️</p>
     <div class="sign">– אבא</div>
   </div>
@@ -474,7 +474,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   </div>
   <div class="card">
     <h2>📲 אייקון במסך הבית</h2>
-    <p class="muted">מוסיף את נחמן המלך 👑 למסך הבית של הנגן – לוחצים "הוסף" בחלון שקופץ.</p>
+    <p class="muted">מוסיף את <span class="kidN">נחמן</span> המלך 👑 למסך הבית של הנגן – לוחצים "הוסף" בחלון שקופץ.</p>
     <button class="y" style="width:100%" onclick="pinIcon()">👑 הוסף אייקון למסך הבית</button>
   </div>
   <div class="card">
@@ -521,7 +521,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   <a data-v="today" class="on" onclick="go('today')"><i>🪜</i>היום</a>
   <a data-v="cal" onclick="go('cal')"><i>📅</i>לוח</a>
   <a data-v="kupa" onclick="go('kupa')"><i>💰</i>קופה<span id="kupaBd" class="bd hide"></span></a>
-  <a data-v="chat" onclick="go('chat')"><i>💬</i>אבא<span id="chatBd" class="bd hide"></span></a>
+  <a data-v="chat" onclick="go('chat')"><i>💬</i>צ'אט<span id="chatBd" class="bd hide"></span></a>
   <a data-v="stats" onclick="go('stats')"><i>📊</i>הישגים</a>
   <a data-v="set" onclick="go('set')"><i>⚙️</i>הגדרות</a>
 </nav>
@@ -540,9 +540,17 @@ const LS = { get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return nul
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const NB = (()=>{ try{ return window.Sulam || null; }catch(e){ return null; } })();   // הגשר לאנדרואיד
+/* 👦 מי הילד בנגן הזה (נחמן / דניאל…) – מהגדרות אבא */
+const KIDC = (()=>{ try{ return JSON.parse(NB.kid()) || {}; }catch(e){ return {}; } })();
+const KIDN = () => (KIDC.name || "נחמן").split(" ")[0];
+const KIDAV = () => KIDC.av === "daniel" ? "img/av_daniel.png" : "img/av_kid.png";
+const IS_D = KIDC.prof === "d" || (!KIDC.prof && KIDC.av === "daniel");   // 🧒 סולם של ילד צעיר (דניאל)
+const KIMG = () => IS_D ? "img/kidD.png" : "img/kid.png";
 const ID = NB ? NB.id() : "demo";
 const KID = (NB && NB.kidName && NB.kidName()) || LS.get("kid") || "נחמן אשר";
 const FIRST = KID.split(" ")[0];
+document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".kidN").forEach(e => e.textContent = FIRST));
+setTimeout(() => document.querySelectorAll(".kidN").forEach(e => e.textContent = FIRST), 0);
 const nik = s => String(s||"").replace(/[֑-ׇ]/g, "");
 const pad = n => String(n).padStart(2,"0");
 const dk = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -567,7 +575,10 @@ const PR_DEF = {shacharit: PRLV(10,5,8,5,7), mincha: PRLV(7,4,6,4,4), arvit: PRL
 const PR_HINT = {z:"מתחילת התפילה", s:"מההתחלה עד הסוף", r:"בלי אף מילה באמצע", m:"ריכוז מלא – בלי לסמן ובלי להסתכל מסביב"};
 // 🎨 אייקוני תלת-מימד לסעיפים (ic/<id>.png) – אם אין, אימוג׳י
 const ICON_IDS = ["bed","tidy","shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
+const ICD_IDS = ["kibud","room","laundry","reading","tora","brachot","wake","sister","hasaga"];
 function ie(it, px){
+  if(IS_D && ICD_IDS.includes(it.id)) return `<img class="i3d" src="icd/${it.id}.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
+  if(it.id === "hasaga") return `<img class="i3d" src="icd/hasaga.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
   const id = /^talk_/.test(it.id) ? "talk" : it.id;
   return ICON_IDS.includes(id) ? `<img class="i3d" src="ic/${id}.png" alt="" style="width:${px||30}px;height:${px||30}px">` : (it.e || "⭐");
 }
@@ -603,6 +614,29 @@ const DEF_ITEMS = [
   {id:"kibud",     n:"כיבוד אב ואם", e:"👨‍👩‍👦", c:"midot", t:"chk", p:10},
   {id:"angry",     n:"התעצבנתי / דיברתי לא יפה", e:"😤", c:"midot", t:"neg", p:10},
 ];
+// 🧒 הסולם של דניאל (גיל 9)
+const DEF_ITEMS_D = [
+  {id:"wake",     n:"קמתי בבוקר כמו אריה 🦁", e:"🦁", c:"guf", t:"chk", p:10},
+  {id:"shacharit",n:"תפילת שחרית", e:"🌅", c:"tfila", t:"chk", p:10},
+  {id:"mincha",   n:"תפילת מנחה", e:"☀️", c:"tfila", t:"chk", p:6},
+  {id:"arvit",    n:"תפילת ערבית / קריאת שמע", e:"🌙", c:"tfila", t:"chk", p:6},
+  {id:"brachot",  n:"ברכות ראשונות ואחרונות", e:"🍎", c:"tfila", t:"chk", p:5},
+  {id:"bmz",      n:"ברכת המזון", e:"🍞", c:"tfila", t:"chk", p:5},
+  {id:"tora",     n:"לימוד תורה", e:"📖", c:"limud", t:"min", p:2, max:30},
+  {id:"sifrei",   n:"ספרי רבנו", e:"📘", c:"limud", t:"min", p:2, max:30},
+  {id:"reading",  n:"קריאה בספר", e:"📚", c:"limud", t:"min", p:1, max:30},
+  {id:"hitbo",    n:"התבודדות", e:"🌳", c:"avoda", t:"min", p:2, max:15},
+  {id:"hasaga",   n:"השגה יומית – לספר לאבא 💡", e:"💡", c:"avoda", t:"chk", p:10},
+  {id:"angry_w",  n:"התגברתי על הכעס", e:"💪", c:"midot", t:"chk", p:10},
+  {id:"angry",    n:"התעצבנתי / דיברתי לא יפה", e:"😤", c:"midot", t:"neg", p:5},
+  {id:"kibud",    n:"כיבוד הורים", e:"👨‍👩‍👦", c:"midot", t:"chk", p:10},
+  {id:"sister",   n:"שמרתי על אחותי הקטנה", e:"👧", c:"midot", t:"chk", p:10},
+  {id:"help",     n:"עזרתי בבית", e:"🧹", c:"midot", t:"chk", p:10},
+  {id:"room",     n:"סדר וארגון בחדר", e:"🛏️", c:"guf", t:"chk", p:10},
+  {id:"laundry",  n:"החזרתי כביסה למקום", e:"🧺", c:"guf", t:"chk", p:5},
+  {id:"shower",   n:"מקלחת", e:"🚿", c:"guf", t:"chk", p:10},
+  {id:"sleep",    n:"הלכתי לישון בזמן", e:"😴", c:"guf", t:"chk", p:10},
+];
 const DEF_PRIZES = [
   {id:"m5",  n:"5 ₪ לקופה", e:"🪙", cost:500, k:"money"},
   {id:"m20", n:"20 ₪ לקופה", e:"💵", cost:2000, k:"money"},
@@ -610,9 +644,11 @@ const DEF_PRIZES = [
   {id:"tr",  n:"ממתק / ארטיק", e:"🍦", cost:300, k:"gift"},
   {id:"big", n:"מתנה מיוחדת לבחירה", e:"🎁", cost:5000, k:"gift"},
 ];
-const DEF_SET = () => ({target:150, bonus:30, rate:100, bpPts:15, items:DEF_ITEMS, prizes:DEF_PRIZES, at:0});
+const DEF_SET = () => IS_D ? ({target:100, bonus:20, rate:100, bpPts:10, items:JSON.parse(JSON.stringify(DEF_ITEMS_D)), prizes:DEF_PRIZES, prof:"d", at:0})
+                            : ({target:150, bonus:30, rate:100, bpPts:15, items:DEF_ITEMS, prizes:DEF_PRIZES, at:0});
 function migratePr(set){
   let ch = false;
+  if(IS_D) return set;                       // לסולם של דניאל – בלי ההמרות של נחמן
   for(const it of set.items){ if(PR_DEF[it.id] && it.t !== "pr"){ it.t = "pr"; it.lv = JSON.parse(JSON.stringify(PR_DEF[it.id])); delete it.o; ch = true; } }
   if(!set.items.some(i => i.id === "bein_l")){
     const k = set.items.findIndex(x => x.id === "tehilim");
@@ -629,7 +665,10 @@ let D = load();
 function load(){
   let o = {};
   try{ o = JSON.parse(LS.get("sulam")||"{}"); }catch(e){}
-  if(!o.set) o.set = DEF_SET();
+  if(!o.set || (IS_D && o.set.prof !== "d")) o.set = DEF_SET();
+  if(IS_D){ o.days = o.days || {}; o.kupa = o.kupa || {}; o.msg = o.msg || {}; o.ideas = o.ideas || {}; o.box = o.box || {}; o.arch = o.arch || {}; return o; }   // 🧒 דניאל – בלי ההוספות של נחמן
+  // 💡 השגה יומית – לספר לאבא
+  if(o.set.items && !o.set.items.some(i=>i.id==="hasaga")){ const k = o.set.items.findIndex(x=>x.id==="hitbo"); o.set.items.splice(k<0 ? o.set.items.length : k+1, 0, {id:"hasaga", n:"השגה יומית – לספר לאבא 💡", e:"💡", c:"avoda", t:"chk", p:10}); o.set.at = Date.now(); }
   if(o.set.items && !o.set.items.some(i=>i.id==="take_chen")){ const i = o.set.items.findIndex(x=>x.c==="midot"); o.set.items.splice(i<0?o.set.items.length:i, 0, {id:"take_chen", n:"לקחתי את חן מהגן", e:"👧", c:"midot", t:"chk", p:15}, {id:"take_dan", n:"לקחתי את דניאל מהתלמוד תורה", e:"👦", c:"midot", t:"chk", p:15}); o.set.at = Date.now(); }
   // 🧺 סידור מיטה וארון + ארגון בגדים ונעליים – אחרי "סידרתי את החדר"
   if(o.set.items && !o.set.items.some(i=>i.id==="bed")){
@@ -717,7 +756,7 @@ async function pull(first){
   if(!NB) return;
   try{
     const set = await fb("GET","set");
-    if(set && (set.at||0) > (D.set.at||0)) { D.set = Object.assign(DEF_SET(), set); if(D.set.items) migratePr(D.set); renderAll(); }
+    if(set && (set.at||0) > (D.set.at||0) && !(IS_D && set.prof !== "d")) { D.set = Object.assign(DEF_SET(), set); if(D.set.items) migratePr(D.set); renderAll(); }
     else if(!set || (D.set.at||0) > (set.at||0)) enqueue("PUT","set", D.set);
     const kupa = await fb("GET","kupa") || {};
     const before = JSON.stringify(D.kupa);
@@ -902,7 +941,7 @@ function ladderSvg(){
 }
 function kidArt(){
   // תמונה של נחמן (אם קיימת בתיקייה img), אחרת דמות מצוירת
-  return `<img src="img/kid.png" onload="document.getElementById('kid').classList.add('photo')" onerror="this.replaceWith(kidSvgEl())" alt="">`;
+  return `<img src="${KIMG()}" onload="document.getElementById('kid').classList.add('photo')" onerror="this.replaceWith(kidSvgEl())" alt="">`;
 }
 function kidSvgEl(){
   const w = document.createElement("div");
@@ -939,7 +978,7 @@ function placeKid(st, anim){
   kid.classList.toggle("hang", st.brk.length > 0);
   // בראש הסולם – התמונה של הניצחון
   const im = kid.querySelector("img");
-  if(im){ const want = st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)){ im.onerror = null; im.src = want; } kid.classList.toggle("top", st.top); }
+  if(im){ const want = IS_D ? KIMG() : st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)){ im.onerror = null; im.src = want; } kid.classList.toggle("top", st.top); }
   if(anim){ kid.classList.remove("climb","joy"); void kid.offsetWidth; kid.classList.add(anim); setTimeout(()=>kid.classList.remove(anim), 3200); }
 }
 const stepFor = pts => Math.min(STEPS, Math.max(1, Math.floor(pts / (Math.max(10,+D.set.target||150)/STEPS)) || 1));
@@ -1058,6 +1097,7 @@ function wheelState(key){
   const day = D.days[key] || {v:{}}, v = day.v || {};
   const st = calc(key), target = Math.max(10, +D.set.target||150), miss = [];
   if(!st.top) miss.push({e:"🪜", n:`עוד ${Math.max(0, target - st.raw)} נקודות לראש הסולם`});
+  if(IS_D){ if(!v.shacharit) miss.push({e:"🌅", n:"תפילת שחרית"}); return {ok: !miss.length, miss, bad: [], spun: day.wh || null}; }
   if(!fullPrayer(v)) miss.push({e:"🙏", n:"תפילה אחת שלמה (📖)"});
   if(!v.take_chen && !v.take_dan) miss.push({e:"👧👦", n:"לקחת את חן או את דניאל"});
   return {ok: !miss.length, miss, bad: [], spun: day.wh || null};
@@ -1173,7 +1213,20 @@ function setVal(id, val, srcEl){
   else if(diff < 0){ SFX.bad(); }
   renderScore(anim);
 }
-function toggle(id){ const v = (D.days[VIEW]||{v:{}}).v||{}; setVal(id, v[id] ? 0 : true); }
+function toggle(id){
+  const v = (D.days[VIEW]||{v:{}}).v||{};
+  if(id === "hasaga" && !v[id]) return hasagaAsk();
+  setVal(id, v[id] ? 0 : true);
+}
+/* 💡 השגה יומית: כותבים מה הבנתי / הרגשתי היום – והולך לאבא בצ'אט */
+function hasagaAsk(){
+  modalForm("💡 ההשגה שלי היום", `<p class="muted" style="margin:0 0 8px">מה הבנת, הרגשת או חידשת היום? אבא ישמח לשמוע!</p><textarea class="inp" id="hsIn" rows="4" placeholder="היום הבנתי ש…" style="font-size:17px" oninput="window.HS_TXT=this.value"></textarea>`,
+    () => { const t = (window.HS_TXT || "").trim(); window.HS_TXT = ""; if(t.length < 3){ toast("כתוב קצת יותר 🙂"); return false; }
+      setVal("hasaga", true);
+      try{ NB.chat("💡 ההשגה של היום: " + t); }catch(e){}
+      toast("💡 נשלח לאבא! כל הכבוד"); });
+  setTimeout(()=>{ try{ $("hsIn").focus(); }catch(e){} }, 100);
+}
 function setLv(id, k){
   const v = (D.days[VIEW]||{v:{}}).v||{}, o = Object.assign({}, prObj(v[id]));
   if(o[k]){ delete o[k]; if(k === "b") for(const x in o) delete o[x]; }
@@ -1689,14 +1742,14 @@ async function chatLoad(scroll){
   if(CUR === "chat"){ LS.set("chatRead", Object.keys(CHAT).sort().at(-1) || ""); chatBadge(); chatT = setTimeout(()=>chatLoad(false), 4000); }
 }
 function chatBadge(){
-  const r = LS.get("chatRead") || "", n = Object.keys(CHAT).filter(k => k > r && (CHAT[k]||{}).from === "p").length;
+  const r = LS.get("chatRead") || "", n = Object.keys(CHAT).filter(k => k > r && /^[pm]$/.test((CHAT[k]||{}).from)).length;
   $("chatBd").textContent = n; $("chatBd").classList.toggle("hide", !n);
 }
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות, ✓✓
 var SEEN = {};   // עד איזו הודעה כל צד קרא
 window.CX = {
   me: "k", cls: "cm", mineStart: true, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
-  names: {k: "נחמן", p: "אבא"}, av: {k: "img/av_kid.png", p: "img/av_dad.png"},
+  names: {k: KIDN(), p: "אבא", m: "אמא"}, av: {k: KIDAV(), p: "img/av_dad.png", m: "img/av_mom.png"},
   msgs: () => CHAT, req: (m, rel, b) => fbD(m, rel, b), hasPend: () => !!PEND,
   barBottom: () => 128, rerender: () => renderChat(false),
   sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
@@ -1708,7 +1761,7 @@ window.CX = {
     if(mute === false){ pttMuteRefresh(); }
     else { try{ mute = !!(await fbD("GET", "cfg/pttMute")); window.PTT_MUTE = mute; }catch(e){ toast("❌ אין אינטרנט"); return false; } }
     if(mute){
-      try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PUT", "st/alert", "📻 נחמן מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})); }catch(e){}
+      try{ await fbD("PUT", "pttReq", {t: {".sv": "timestamp"}}); await fbD("PUT", "st/alert", "📻 " + FIRST + " מנסה לדבר איתך במכשיר הקשר (הוא מושתק) – " + new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})); }catch(e){}
       showModal('<div style="font-size:70px">📻</div>', "מכשיר הקשר כבוי כרגע", "שלחתי לאבא שאתה רוצה לדבר. כשאבא ישחרר – תוכל לשדר. בינתיים אפשר לכתוב או לשלוח 🎤 הודעה קולית.", "👍 בסדר", "");
       $("chatPttB").classList.add("muted");
       return false;
@@ -1827,7 +1880,7 @@ async function dealSend(){
 }
 // 📣 הסבר חד-פעמי על השינויים (תפילה בדרגות, לימוד בין מנחה לערבית, גלגל המזל)
 setTimeout(() => {
-  if(LS.get("chg_pr1")) return; LS.set("chg_pr1", "1");
+  if(IS_D || LS.get("chg_pr1")) return; LS.set("chg_pr1", "1");
   const html = `<div style="text-align:right;line-height:1.7">
     <b>🙏 תפילה – נקודות לפי דרגות</b> (אפשר לצבור כמה ביחד):<br>
     ✅ התפללתי · ⏰ <b>בזמן</b> – מתחילת התפילה · 📖 <b>שלמה</b> – מההתחלה עד הסוף · 🤐 <b>רצופה</b> – בלי אף מילה באמצע · 💯 <b>מאה אחוז</b> – ריכוז מלא, בלי לסמן ובלי להסתכל מסביב<br>
@@ -1875,7 +1928,7 @@ function renderChat(scroll){
   if(toSave.length > 1) $("chatList").insertAdjacentHTML("afterbegin", `<div style="position:sticky;top:6px;z-index:5;text-align:center;margin:6px 0"><button class="y" onclick="saveAllDad()">💾 לשמור את כל ${toSave.length} הקבצים שאבא שלח</button></div>`);
   if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60); else scrollTo(0, y);
   // ✓✓ – מסמנים לאבא שקראתי
-  const lastP = ks.filter(k => (CHAT[k]||{}).from === "p").at(-1) || "";
+  const lastP = ks.filter(k => /^[pm]$/.test((CHAT[k]||{}).from)).at(-1) || "";
   if(CUR === "chat" && lastP && lastP > (SEEN.k || "")){ SEEN.k = lastP; fbD("PUT", "chatSeen/k", lastP).catch(()=>{}); }
 }
 /* 📲 קובץ התקנה מאבא – מוריד ומתקין (מאושר מראש) */
@@ -2145,7 +2198,7 @@ function dchMark(k){
   if(o.ap === "kid"){ dchApply(); flyPlus(o.p, $("chalBox")); sparkle(); SFX.fix(); praise("big"); }
   else {
     toast("📩 נשלח לאבא לאישור – כשיאשר, הנקודות ייכנסו"); SFX.fix();
-    try{ fbD("PUT", "st/alert", "🎯 נחמן סימן שעמד במשימה (" + m + "/" + (o.n||1) + ") – מחכה לאישור שלך: " + String(o.txt||"").slice(0, 50)); }catch(e){}
+    try{ fbD("PUT", "st/alert", "🎯 " + FIRST + " סימן שעמד במשימה (" + m + "/" + (o.n||1) + ") – מחכה לאישור שלך: " + String(o.txt||"").slice(0, 50)); }catch(e){}
   }
   renderChal();
 }
@@ -2265,7 +2318,7 @@ function chalPop(){
     if(s && s.got === undefined && nowHM() >= (s.ph === "offer" ? slotsFor(new Date())[0] : "00:00") && !sn["dt" + s.ph + s.fk]){
       sn["dt" + s.ph + s.fk] = 1; LS.set("chalSeen", JSON.stringify(sn));
       const go = () => scrollTo({top: $("chalBox").offsetTop - 80, behavior:"smooth"});
-      if(s.ph === "offer") showModal(`<img src="img/dvar.jpg" style="height:180px;border-radius:18px">`, "נחמן הצדיק, רוצה בונוס לשבת?", DT_MSG, "💪 אני מכין!", "", go);
+      if(s.ph === "offer") showModal(`<img src="img/dvar.jpg" style="height:180px;border-radius:18px">`, FIRST + " הצדיק, רוצה בונוס לשבת?", DT_MSG, "💪 אני מכין!", "", go);
       else showModal(`<img src="img/dvar.jpg" style="height:180px;border-radius:18px">`, "שבוע טוב! 📜", "כמה דברי תורה אמרת בשבת?<br>סמן ותקבל את הבונוס.", "לסימון", "", go);
       return;
     } }
@@ -2423,7 +2476,7 @@ function miniInit(){
   $("miniLad").innerHTML = `<div class="mw">⚠️</div>
     <div class="ml"><svg viewBox="0 -40 80 230"><text x="40" y="4" font-size="16" text-anchor="middle">🏆</text>
     <rect x="13" y="12" width="5" height="172" rx="2.5" fill="#d6a35c"/><rect x="62" y="12" width="5" height="172" rx="2.5" fill="#d6a35c"/>${r}</svg>
-    <div class="mk" id="mK"><img src="img/kid.png" onerror="this.replaceWith(kidSvgEl())" alt=""></div></div>
+    <div class="mk" id="mK"><img src="${KIMG()}" onerror="this.replaceWith(kidSvgEl())" alt=""></div></div>
     <div class="mn" id="mN">0</div><div class="mo" id="mO"></div><div class="mp"><i id="mP"></i></div>`;
 }
 function renderMini(st){
@@ -2436,7 +2489,7 @@ function renderMini(st){
   const feet = k===0 ? 184 : MR(k);
   $("mK").style.bottom = ((190 - feet)/230*100) + "%";
   const im = $("mK").querySelector("img");
-  if(im){ const want = st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)) im.src = want; }
+  if(im){ const want = IS_D ? KIMG() : st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)) im.src = want; }
   $("mK").classList.toggle("top", st.top);
   $("miniLad").classList.toggle("hang", st.brk.length > 0);
 }
@@ -2492,7 +2545,7 @@ function greet(){
   const t = dk(new Date());
   if(LS.get("greet") !== t){ LS.set("greet", t); praise("morning"); }
 }
-if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal('<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את נחמן המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
+if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal('<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את " + FIRST + " המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
 if(location.hash === "#chat"){ setTimeout(()=>go("chat"), 50); }
 if(location.hash === "#chatonly"){ setTimeout(()=>chatOnly(true), 50); }
 else {

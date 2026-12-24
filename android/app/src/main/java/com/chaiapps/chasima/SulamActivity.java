@@ -468,6 +468,13 @@ public class SulamActivity extends Activity {
             });
         }
 
+        /** 👦 שם הילד ודמות (מהגדרות אבא) */
+        @JavascriptInterface
+        public String kid() {
+            org.json.JSONObject c = Cfg.cfg(SulamActivity.this);
+            try { return new org.json.JSONObject().put("name", c.optString("name", "")).put("av", c.optString("kidAv", "")).put("prof", c.optString("prof", "")).toString(); } catch (Exception e) { return "{}"; }
+        }
+
         /** 🎙️ פקודות קוליות */
         @JavascriptInterface
         public boolean voiceOk() { return Voice.available(SulamActivity.this); }

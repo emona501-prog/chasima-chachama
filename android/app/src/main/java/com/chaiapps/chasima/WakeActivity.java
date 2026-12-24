@@ -131,9 +131,9 @@ public class WakeActivity extends Activity {
         final android.content.Context a = getApplicationContext();
         final long t = System.currentTimeMillis();
         final String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(t));
-        final String msg = "up".equals(how) ? "⏰ נחמן קם! כיבה את השעון ב-" + hm + (s > 0 ? " (אחרי " + s + " נודניקים)" : "")
-                : "snooze".equals(how) ? "😴 נחמן לחץ נודניק (" + s + ") ב-" + hm
-                : "⚠️ השעון המעורר צלצל 10 דקות ונחמן לא כיבה (" + hm + ")";
+        final String msg = "up".equals(how) ? "⏰ " + Cfg.kid(this) + " קם! כיבה את השעון ב-" + hm + (s > 0 ? " (אחרי " + s + " נודניקים)" : "")
+                : "snooze".equals(how) ? "😴 " + Cfg.kid(this) + " לחץ נודניק (" + s + ") ב-" + hm
+                : "⚠️ השעון המעורר צלצל 10 דקות ו" + Cfg.kid(this) + " לא כיבה (" + hm + ")";
         new Thread(() -> {
             try {
                 JSONObject st = new JSONObject().put("wake", new JSONObject().put("t", t).put("how", how).put("snz", s).put("id", id))
