@@ -45,6 +45,7 @@ public class SongsActivity extends Activity {
     private String page;
     private android.speech.tts.TextToSpeech tts;
     private boolean ttsOk = false;
+    private boolean voiceWanted = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -409,8 +410,14 @@ public class SongsActivity extends Activity {
             }).start();
         }
 
+        /** 🎙️ האזנה רציפה לפקודות (שיר הבא / עצור / המשך…) – בלי כפתור */
         @JavascriptInterface public boolean voiceOk() { return Voice.available(SongsActivity.this); }
-        @JavascriptInterface public void voice() { Voice.start(SongsActivity.this, web); }
+        @JavascriptInterface public void voiceOn() { voiceWanted = true; Voice.startLoop(SongsActivity.this, web); }
+        @JavascriptInterface public void voiceOff() { voiceWanted = false; Voice.stopLoop(); }
+        /** 🔊 עוצמה: +1 / -1 */
+        @JavascriptInterface public void vol(int d) {
+            try { ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, d > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); } catch (Exception ignored) {}
+        }
         @JavascriptInterface public void say(String t) { if (ttsOk && t != null) tts.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "s"); }
 
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
@@ -421,6 +428,18 @@ public class SongsActivity extends Activity {
         if (fullView != null) { exitFull(); return; }
         if (loginMode) { loginMode = false; web.loadUrl(page); return; }
         super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() { super.onPause(); Voice.stopLoop(); }
+
+    @Override
+    protected void onResume() { super.onResume(); if (voiceWanted) Voice.startLoop(this, web); }
+
+    @Override
+    public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        super.onRequestPermissionsResult(rc, p, g);
+        if (rc == 7731 && g.length > 0 && g[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && voiceWanted) Voice.startLoop(this, web);
     }
 
     @Override

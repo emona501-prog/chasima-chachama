@@ -475,12 +475,7 @@ public class SulamActivity extends Activity {
             try { return new org.json.JSONObject().put("name", c.optString("name", "")).put("av", c.optString("kidAv", "")).put("prof", c.optString("prof", "")).toString(); } catch (Exception e) { return "{}"; }
         }
 
-        /** 🎙️ פקודות קוליות */
-        @JavascriptInterface
-        public boolean voiceOk() { return Voice.available(SulamActivity.this); }
 
-        @JavascriptInterface
-        public void voice() { Voice.start(SulamActivity.this, web); }
 
         @JavascriptInterface
         public void openGuard() {

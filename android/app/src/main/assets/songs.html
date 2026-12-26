@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v6</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v7</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -70,7 +70,7 @@
     <button class="big" id="bPl" onclick="pp()">▶</button>
     <button onclick="nxt(1)">⏭</button>
     <button id="bLp" onclick="loop()" title="חזרה">🔁</button>
-    <button id="bMic" onclick="vGo()" title="פקודה קולית">🎙️</button>
+    <button id="bMic" onclick="vToggle()" title="פקודות קוליות – פועל/כבוי">🎙️</button>
   </div>
 </div>
 
@@ -260,16 +260,23 @@ window.gotCh = (u, o) => {
 })();
 const _setTab = setTab; setTab = t => { _setTab(t); drawChs(); };
 
-// ================= 🎙️ פקודות קוליות במסך השירים =================
-function vSay(t){ try{ app().say(t); }catch(e){} $("nowT").textContent = t; }
-function vGo(){
-  if(!app() || !app().voiceOk) return;
-  if(!app().voiceOk()) return vSay("אין בנגן זיהוי דיבור");
-  $("bMic").classList.add("on"); $("nowT").textContent = "🎙️ מקשיב…"; try{ if(ready) P.pauseVideo(); }catch(e){} app().voice();
+// ================= 🎙️ פקודות קוליות – מקשיב כל הזמן כשמסך השירים פתוח (בלי כפתור) =================
+let VON = (localStorage.getItem("voiceOn") ?? "1") === "1";
+function vSay(t){ try{ app().say(t); }catch(e){} }
+function vMsg(t){ $("nowT").textContent = t; clearTimeout(window.__vm); window.__vm = setTimeout(showNow, 2500); }
+function vStart(){ if(!app() || !app().voiceOn) return; if(app().voiceOk && !app().voiceOk()){ $("bMic").style.display = "none"; return; } app().voiceOn(); $("bMic").classList.add("on"); }
+function vToggle(){
+  VON = !VON; localStorage.setItem("voiceOn", VON ? "1" : "0");
+  if(VON){ vStart(); vMsg("🎙️ מקשיב לפקודות: הבא · קודם · עצור · המשך"); }
+  else { try{ app().voiceOff(); }catch(e){} $("bMic").classList.remove("on"); vMsg("🎙️ הפקודות הקוליות כבויות"); }
 }
+window.onVoiceState = st => { if(st === "net") vMsg("📡 אין אינטרנט לפקודות קוליות"); };
 window.onVoice = r => {
-  $("bMic").classList.remove("on");
-  if(!r.ok) return vSay(r.err === "perm" ? "צריך לאשר מיקרופון ולנסות שוב" : r.err === "e7" || r.err === "e6" ? "לא שמעתי, נסה שוב" : "לא הצלחתי לשמוע");
+  if(!r.ok){
+    if(r.err === "perm") vMsg("🎙️ צריך לאשר מיקרופון");
+    if(r.err === "none"){ $("bMic").style.display = "none"; }
+    return;
+  }
   songCmd(r.texts || []);
 };
 const nrm = t => String(t||"").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -280,16 +287,19 @@ function findSong(q){
   return sc >= 0.5 ? best : -1;
 }
 function songCmd(texts){
-  const t = (texts[0]||"").trim(), all = texts.join(" | ");
-  if(/(הבא|תעביר|דלג)/.test(all)) return nxt(1);
-  if(/(הקודם|אחורה)/.test(all)) return nxt(-1);
-  if(/(עצור|תעצור|הפסק|שקט|די)/.test(all)){ try{ if(LOC) $("au").pause(); else P.pauseVideo(); }catch(e){} return vSay("עצרתי"); }
-  if(/^(תמשיך|המשך|נגן|תנגן)$/.test(t)){ try{ if(LOC) $("au").play(); else P.playVideo(); }catch(e){} return; }
-  if(/(ערבב|ערבוב|מעורבב|אקראי)/.test(all)){ if(!sh) shuf(); return nxt(1); }
-  if(/(סגור|יציאה|צא)/.test(all)) return closeMe();
-  const q = t.replace(/^(תשמיע|השמע|תנגן|נגן|שים|תשים|תפעיל|הפעל)( לי| את| לי את)?/,"").replace(/^ ?(את )?(ה)?(שיר|ניגון)( של| שנקרא)?/,"").trim();
-  for(const cand of [q, ...texts]){ const i = findSong(cand); if(i >= 0){ vSay("מנגן: " + ttl(ids[i])); return playAt(i); } }
-  vSay("לא מצאתי שיר כזה. נסה לומר חלק מהשם");
+  const all = " " + texts.join(" | ") + " ";
+  const has = re => re.test(all);
+  const pause = () => { try{ if(LOC) $("au").pause(); else P.pauseVideo(); }catch(e){} };
+  const play  = () => { try{ if(LOC) $("au").play(); else if(cur < 0) playAt(0); else P.playVideo(); }catch(e){} };
+  if(has(/(הבא|הבאה|תעביר|תדלג|דלג|קדימה|נקסט)/)){ vMsg("⏭ שיר הבא"); return nxt(1); }
+  if(has(/(קודם|הקודם|הקודמת|אחורה|תחזיר)/)){ vMsg("⏮ שיר קודם"); return nxt(-1); }
+  if(has(/(מההתחלה|מהתחלה|שוב|עוד פעם)/)){ try{ if(LOC) $("au").currentTime = 0; else P.seekTo(0, true); }catch(e){} vMsg("🔁 מההתחלה"); return; }
+  if(has(/(עצור|תעצור|עצירה|הפסק|תפסיק|סטופ|די |שקט|השהה|פאוז)/)){ pause(); vMsg("⏸ עצרתי"); return; }
+  if(has(/(המשך|תמשיך|נגן|תנגן|הפעל|תפעיל|פליי)/)){ play(); vMsg("▶️ ממשיך"); return; }
+  if(has(/(חזק|תגביר|הגבר|יותר חזק)/)){ try{ app().vol(1); app().vol(1); }catch(e){} vMsg("🔊 חזק יותר"); return; }
+  if(has(/(חלש|תנמיך|הנמך|יותר חלש|יותר בשקט)/)){ try{ app().vol(-1); app().vol(-1); }catch(e){} vMsg("🔉 חלש יותר"); return; }
+  if(has(/(ערבב|ערבוב|מעורבב|אקראי)/)){ if(!sh) shuf(); vMsg("🔀 ערבוב"); return nxt(1); }
+  // כל דיבור אחר (או המוזיקה עצמה) – מתעלמים בשקט
 }
 // פתיחה עם פקודה מהסולם ("תשמיע לי את…")
 (function autoQ(){
@@ -305,6 +315,7 @@ function songCmd(texts){
 addEventListener("online", draw); addEventListener("offline", draw);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });
 drawLogin(); draw(); showNow(); needTitles();
+if(VON) setTimeout(vStart, 1200); else $("bMic").classList.remove("on");
 </script>
 </body>
 </html>
