@@ -215,17 +215,22 @@ public class SongsActivity extends Activity {
         });
     }
 
-    /** רשימת הסרטונים של ערוץ (דף רשימת ההעלאות) → [{id,t}] */
-    private String fetchList(String ch) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he").openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(30000);
+    /** דף מיוטיוב כמו מדפדפן רגיל (כדי לקבל את כל הנתונים) */
+    private static String ytGet(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
         c.setRequestProperty("Accept-Language", "he-IL,he;q=0.9");
         c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI");
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) { String l; while ((l = r.readLine()) != null) sb.append(l); }
         c.disconnect();
-        String h = sb.toString();
+        return sb.toString();
+    }
+
+    /** רשימת הסרטונים של ערוץ (דף רשימת ההעלאות) → [{id,t}] */
+    private String fetchList(String ch) throws Exception {
+        String h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he");
         JSONArray out = new JSONArray();
         java.util.Set<String> seen = new java.util.HashSet<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:playlistVideoRenderer|lockupViewModel)\":\\{\"(?:videoId|contentId)\":\"([\\w-]{11})\"").matcher(h);
@@ -498,10 +503,14 @@ public class SongsActivity extends Activity {
                     String id = null, n = "";
                     java.util.regex.Matcher m0 = java.util.regex.Pattern.compile("/channel/(UC[\\w-]{22})").matcher(u);
                     if (m0.find()) id = m0.group(1);
-                    String html = httpGet(u.split("\\?")[0]);
+                    String html = ytGet(u.split("\\?")[0]);
                     if (id == null) {
                         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:externalId|channelId)\":\"(UC[\\w-]{22})\"").matcher(html);
                         if (m.find()) id = m.group(1);
+                    }
+                    if (id == null) {
+                        java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("(?:youtube\\.com/channel/|\"browseId\":\")(UC[\\w-]{22})").matcher(html);
+                        if (m2.find()) id = m2.group(1);
                     }
                     java.util.regex.Matcher t = java.util.regex.Pattern.compile("<meta property=\"og:title\" content=\"([^\"]*)\"").matcher(html);
                     if (t.find()) n = android.text.Html.fromHtml(t.group(1)).toString();
@@ -509,8 +518,10 @@ public class SongsActivity extends Activity {
                         String js = new JSONObject().put("id", id).put("n", n).toString();
                         Cfg.p(SongsActivity.this).edit().putString("ytch_" + u, js).apply();
                         js("window.gotCh&&gotCh(" + JSONObject.quote(u) + "," + js + ")");
+                        return;
                     }
                 } catch (Exception ignored) {}
+                js("window.gotCh&&gotCh(" + JSONObject.quote(u) + ",{fail:1})");
             }).start();
         }
 

@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v11</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v12</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -272,11 +272,12 @@ if(!navigator.onLine){ setTab("off"); $("frame").style.display = "none"; }
 // ================= 📺 ערוצים =================
 function drawChs(){
   const el = $("chs"); if(TAB !== "yt"){ el.innerHTML = ""; return; }
-  el.innerHTML = CHS.map((c,i) => !c.id ? "" : `<button class="${i===CI?"on":""}" onclick="pickCh(${i})">${esc(c.n || "ערוץ")}</button>`).join("")
+  el.innerHTML = CHS.map((c,i) => `<button class="${i===CI?"on":""}" onclick="pickCh(${i})">${c.id ? "" : c.fail ? "⚠️ " : "⏳ "}${esc(c.n || "ערוץ")}</button>`).join("")
     + (app() ? `<button onclick="askCh()">🙋 בקשת ערוץ</button>` : "");
 }
 function pickCh(i){
-  if(i === CI || !CHS[i] || !CHS[i].id) return;
+  if(i === CI || !CHS[i]) return;
+  if(!CHS[i].id){ CHS[i].fail = 0; drawChs(); vMsg("⏳ טוען את הערוץ…"); try{ app().resolve(CHS[i].u); }catch(e){} CHS[i].want = 1; return; }
   CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || [];
   stopLocal(); drawChs(); draw(); showNow();
   if(NAT) natList();
@@ -287,10 +288,12 @@ function askCh(){
   if(t && t.trim()){ try{ app().reqCh(t.trim()); alert("✅ הבקשה נשלחה לאבא"); }catch(e){} }
 }
 window.gotCh = (u, o) => {
-  const c = CHS.find(x => x.u === u); if(!c || !o || !o.id) return;
+  const c = CHS.find(x => x.u === u); if(!c || !o) return;
+  if(!o.id){ c.fail = 1; drawChs(); if(c.want){ c.want = 0; vMsg("⚠️ לא הצלחתי לפתוח את הערוץ – בדוק אינטרנט"); } return; }
   if(CHS.some(x => x !== c && x.id === o.id)){ CHS = CHS.filter(x => x !== c); }   // כפול – כבר קיים
-  else { c.id = o.id; if(!c.n) c.n = o.n; }
+  else { c.id = o.id; if(!c.n) c.n = o.n; c.fail = 0; }
   drawChs();
+  if(c.want){ c.want = 0; const i = CHS.indexOf(c); if(i >= 0) pickCh(i); }
 };
 (function loadChs(){
   Object.keys(IDS).forEach(k => { if(k !== CH) delete IDS[k]; });   // ערוץ שאבא הסיר – לא נשאר מאושר
