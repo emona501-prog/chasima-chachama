@@ -34,6 +34,7 @@
   .song img{width:104px;height:58px;object-fit:cover;border-radius:10px;flex:none;background:#222}
   .song .n{flex:1;font-size:14px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .song .i{color:var(--mut);font-size:12px;width:26px;text-align:center;flex:none}
+  .song .star{flex:none;border:0;background:none;font-size:22px;padding:4px;color:var(--acc)}
   .muted{color:var(--mut);text-align:center;font-size:13px;padding:14px}
   .tabs{display:flex;gap:6px;margin:6px 10px}
   .tabs button{flex:1;border:0;padding:10px;border-radius:12px;background:var(--card);color:var(--mut);font-weight:800;font-size:14px}
@@ -53,7 +54,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v14</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v15</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -112,15 +113,15 @@ function drawLogin(){
 function draw(){
   if(TAB === "off") return drawOff();
   const q = $("q").value.trim();
-  if(!ids.length){ $("list").innerHTML = `<p class="muted">${navigator.onLine ? "טוען את השירים מהערוץ…" : "אין אינטרנט כרגע 📡 – השירים יחזרו כשיהיה חיבור"}</p>`; return; }
+  if(!ids.length && CI >= 0){ $("list").innerHTML = `<p class="muted">${navigator.onLine ? "טוען את השירים מהערוץ…" : "אין אינטרנט כרגע 📡 – השירים יחזרו כשיהיה חיבור"}</p>`; return; }
   // 🐢 נגן חלש: מציגים רק חלק מהרשימה (עוד נטען בגלילה) – אחרת ערוץ עם אלפי שיעורים תוקע את הנגן
   const all = ids.map((id,i) => ({id,i})).filter(x => !q || ttl(x.id).includes(q));
   if(cur >= SHOW && !q) SHOW = cur + 20;
   const L = all.slice(0, SHOW);
   $("list").innerHTML = (L.map(x =>
     `<div class="song${x.i===cur?" cur":""}" onclick="playAt(${x.i})"><span class="i">${x.i===cur?"🔊":x.i+1}</span>
-      <img loading="lazy" src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(x.id))}</div></div>`).join("")
-    || `<p class="muted">לא נמצא שיר כזה</p>`)
+      <img loading="lazy" src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(x.id))}</div>${NAT ? `<button class="star" onclick="event.stopPropagation();favT('${x.id}')">${isFav(x.id) ? "★" : "☆"}</button>` : ""}</div>`).join("")
+    || `<p class="muted">${CI < 0 ? "עוד אין מועדפים ⭐<br>לוחצים ☆ ליד שיר או שיעור כדי לשמור אותו כאן" : "לא נמצא שיר כזה"}</p>`)
     + (all.length > SHOW ? `<button class="btn" style="margin:6px 0 20px;background:var(--card);color:var(--txt)" onclick="more()">⬇️ עוד (${all.length - SHOW} נוספים)</button>` : "");
   needTitles();
 }
@@ -171,7 +172,7 @@ function onStateChange(e){
   }
 }
 // ===== ▶ נגן דף-הצפייה (מצב האפליקציה) =====
-function natList(){ const c = CHS[CI]; if(NAT && c && c.id) try{ app().list(c.id); }catch(e){} }
+function natList(){ if(CI < 0) return; const c = CHS[CI]; if(NAT && c && c.id) try{ app().list(c.id); }catch(e){} }
 window.gotList = (ch, arr, add) => {
   if(add){   // ➕ עוד חלק מהרשימה
     if(!arr || !arr.length) return;
@@ -202,6 +203,7 @@ function natNext(d){
   natPlay(i);
 }
 window.onPb = o => {
+  if(o.p && !NPLAY && /^⏳/.test($("nowT").textContent)) showNow();
   NPLAY = !!o.p; $("bPl").textContent = o.p ? "⏸" : "▶";
   if(o.e && endedFor !== cur){ endedFor = cur; natNext(1); }
 };
@@ -292,8 +294,28 @@ if(!navigator.onLine){ setTab("off"); $("frame").style.display = "none"; }
 // ================= 📺 ערוצים =================
 function drawChs(){
   const el = $("chs"); if(TAB !== "yt"){ el.innerHTML = ""; return; }
-  el.innerHTML = CHS.map((c,i) => `<button class="${i===CI?"on":""}" onclick="pickCh(${i})">${c.id ? "" : c.fail ? "⚠️ " : "⏳ "}${esc(c.n || "ערוץ")}</button>`).join("")
+  el.innerHTML = (NAT ? `<button class="${CI<0?"on":""}" onclick="pickFav()">⭐ מועדפים</button>` : "") + CHS.map((c,i) => `<button class="${i===CI?"on":""}" onclick="pickCh(${i})">${c.id ? "" : c.fail ? "⚠️ " : "⏳ "}${esc(c.n || "ערוץ")}</button>`).join("")
     + (app() ? `<button onclick="askCh()">🙋 בקשת ערוץ</button>` : "");
+}
+// ================= ⭐ מועדפים – שיעורים ושירים לצפייה חוזרת =================
+let FAV = LS.get("fav", []);   // [{id, ch, t}]
+const okCh = () => new Set(CHS.filter(c => c.id).map(c => c.id));
+const favList = () => { const ok = okCh(); return FAV.filter(f => ok.has(f.ch)); };   // ערוץ שאבא הסיר – גם המועדפים שלו נעלמים
+const isFav = id => FAV.some(f => f.id === id);
+function favT(id){
+  const i = FAV.findIndex(f => f.id === id);
+  if(i >= 0){ FAV.splice(i, 1); vMsg("☆ הוסר מהמועדפים"); }
+  else { const c = CI >= 0 ? CHS[CI].id : (FAV.find(f => f.id === id) || {}).ch; if(!c) return; FAV.unshift({id, ch: c, t: T[id] || ""}); vMsg("⭐ נשמר במועדפים"); }
+  LS.set("fav", FAV);
+  if(CI < 0){ ids = favList().map(f => f.id); if(cur >= ids.length) cur = -1; }
+  draw();
+}
+function pickFav(){
+  if(CI < 0) return;
+  CI = -1; cur = -1; SHOW = 60; scrollTo(0, 0);
+  favList().forEach(f => { if(f.t && !T[f.id]) T[f.id] = f.t; });
+  ids = favList().map(f => f.id);
+  stopLocal(); drawChs(); draw(); showNow();
 }
 function pickCh(i){
   if(i === CI || !CHS[i]) return;
