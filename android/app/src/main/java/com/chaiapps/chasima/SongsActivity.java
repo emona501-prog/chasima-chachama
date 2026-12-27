@@ -233,15 +233,22 @@ public class SongsActivity extends Activity {
         String h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he");
         JSONArray out = new JSONArray();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:playlistVideoRenderer|lockupViewModel)\":\\{\"(?:videoId|contentId)\":\"([\\w-]{11})\"").matcher(h);
-        java.util.regex.Pattern tp = java.util.regex.Pattern.compile("\"(?:title\":\\{\"runs\":\\[\\{\"text|content)\":\"((?:[^\"\\\\]|\\\\.)*)\"");
+        java.util.regex.Pattern tp = java.util.regex.Pattern.compile("\"title\":\\{\"runs\":\\[\\{\"text\":\"((?:[^\"\\\\]|\\\\.)*)\"");
+        // כל מזהה סרטון בדף, לפי הסדר (עמיד לשינויים במבנה הדף של יוטיוב)
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:videoId|contentId)\":\"([\\w-]{11})\"").matcher(h);
         while (m.find()) {
             String id = m.group(1);
             if (!seen.add(id)) continue;
             String t = "";
-            java.util.regex.Matcher tm = tp.matcher(h.substring(m.end(), Math.min(h.length(), m.end() + 4000)));
+            java.util.regex.Matcher tm = tp.matcher(h.substring(m.end(), Math.min(h.length(), m.end() + 2500)));
             if (tm.find()) try { t = new JSONArray("[\"" + tm.group(1) + "\"]").getString(0); } catch (Exception ignored) {}
             out.put(new JSONObject().put("id", id).put("t", t));
+        }
+        // גיבוי: ה-RSS של הערוץ (15 האחרונים)
+        if (out.length() == 0) {
+            String x = ytGet("https://www.youtube.com/feeds/videos.xml?channel_id=" + ch);
+            java.util.regex.Matcher e = java.util.regex.Pattern.compile("<yt:videoId>([\\w-]{11})</yt:videoId>.*?<title>([^<]*)</title>", java.util.regex.Pattern.DOTALL).matcher(x);
+            while (e.find()) if (seen.add(e.group(1))) out.put(new JSONObject().put("id", e.group(1)).put("t", android.text.Html.fromHtml(e.group(2)).toString()));
         }
         return out.toString();
     }
