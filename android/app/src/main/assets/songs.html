@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v9</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v10</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -127,7 +127,7 @@ window.onYouTubeIframeAPIReady = () => {
   const f = document.createElement("iframe");
   f.id = "pl"; f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture"; f.allowFullscreen = true;
   f.referrerPolicy = "strict-origin-when-cross-origin";
-  f.src = "https://www.youtube.com/embed/videoseries?list=" + UP + "&enablejsapi=1&playsinline=1&rel=0&iv_load_policy=3&hl=he&origin=" + encodeURIComponent(location.origin);
+  f.src = "https://www.youtube-nocookie.com/embed/videoseries?list=" + UP + "&enablejsapi=1&playsinline=1&rel=0&iv_load_policy=3&hl=he&origin=" + encodeURIComponent(location.origin);
   f.style.cssText = "width:100%;height:100%;border:0";
   $("pl").replaceWith(f);
   P = new YT.Player("pl", { events: { onReady, onStateChange, onError } });
