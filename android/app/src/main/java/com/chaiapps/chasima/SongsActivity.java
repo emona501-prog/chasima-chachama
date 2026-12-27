@@ -108,6 +108,8 @@ public class SongsActivity extends Activity {
                 if (r.isForMainFrame() && r.getUrl().toString().startsWith(page)) loadOffline();   // 📡 אין אינטרנט – העותק שבתוך האפליקציה
             }
             @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { recreate(); return true; }
+            @Override
             public void onPageFinished(WebView v, String url) {
                 CookieManager.getInstance().flush();
                 // סיום התחברות: הגענו ליוטיוב → חוזרים למעטפת
@@ -198,6 +200,7 @@ public class SongsActivity extends Activity {
                 return true;                                            // ❌ כל קישור אחר – חסום
             }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { pvGuard(url); }
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { recreate(); return true; }   // 🐢 בלי קריסה בנגן חלש
             @Override public void onPageFinished(WebView v, String url) {
                 CookieManager.getInstance().flush();
                 v.evaluateJavascript(PV_JS, null);
@@ -286,7 +289,10 @@ public class SongsActivity extends Activity {
             int before = out.length();
             tok = parseChunk(r, out, seen);
             if (out.length() == before) break;
-            js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
+            JSONArray add = new JSONArray();
+            for (int i = before; i < out.length(); i++) add.put(out.get(i));
+            js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + add + ",1)");   // רק החלק החדש
+            Thread.sleep(400);
         }
     }
 
