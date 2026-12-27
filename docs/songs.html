@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v8</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v9</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -123,11 +123,14 @@ function needTitles(){ const miss = ids.filter(id => !T[id]); if(miss.length && 
 // ===== נגן יוטיוב – רק רשימת ההעלאות של הערוץ =====
 const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
 window.onYouTubeIframeAPIReady = () => {
-  P = new YT.Player("pl", {
-    host: "https://www.youtube.com",
-    playerVars: { listType: "playlist", list: UP, rel: 0, playsinline: 1, iv_load_policy: 3, modestbranding: 1, fs: 1, hl: "he", origin: location.origin },
-    events: { onReady, onStateChange, onError }
-  });
+  // הנגן נבנה כמו קישור ההטמעה הרגיל של יוטיוב (videoseries) – בדיוק מה שעובד גם בדפדפן
+  const f = document.createElement("iframe");
+  f.id = "pl"; f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture"; f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = "https://www.youtube.com/embed/videoseries?list=" + UP + "&enablejsapi=1&playsinline=1&rel=0&iv_load_policy=3&hl=he&origin=" + encodeURIComponent(location.origin);
+  f.style.cssText = "width:100%;height:100%;border:0";
+  $("pl").replaceWith(f);
+  P = new YT.Player("pl", { events: { onReady, onStateChange, onError } });
 };
 function onReady(){
   ready = true; P.setLoop(lp); pollList();
