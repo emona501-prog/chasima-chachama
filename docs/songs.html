@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v7</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v8</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -64,6 +64,7 @@
   <div class="frame" id="frame"><div id="pl"></div></div>
   <audio id="au" controls preload="auto"></audio>
   <div class="now"><div class="nt" id="nowT">טוען את השירים…</div></div>
+  <div id="vSt" style="font-size:12px;opacity:.75;text-align:center;margin:2px 0 4px;min-height:15px"></div>
   <div class="ctl">
     <button id="bSh" onclick="shuf()" title="ערבוב">🔀</button>
     <button onclick="nxt(-1)">⏮</button>
@@ -264,19 +265,33 @@ const _setTab = setTab; setTab = t => { _setTab(t); drawChs(); };
 let VON = (localStorage.getItem("voiceOn") ?? "1") === "1";
 function vSay(t){ try{ app().say(t); }catch(e){} }
 function vMsg(t){ $("nowT").textContent = t; clearTimeout(window.__vm); window.__vm = setTimeout(showNow, 2500); }
-function vStart(){ if(!app() || !app().voiceOn) return; if(app().voiceOk && !app().voiceOk()){ $("bMic").style.display = "none"; return; } app().voiceOn(); $("bMic").classList.add("on"); }
+function vSt(t){ const e = $("vSt"); if(e) e.textContent = t; }
+function vStart(){
+  if(!app()){ vSt("🎙️ פקודות קוליות עובדות רק בתוך האפליקציה בנגן"); return; }
+  if(!app().voiceOn){ vSt("⚠️ כדי שהפקודות הקוליות יעבדו צריך לעדכן את האפליקציה בנגן (גרסה 3.2.0 ומעלה)"); return; }
+  if(app().voiceOk && !app().voiceOk()){ vSt("⚠️ בנגן הזה אין שירות זיהוי דיבור של גוגל – הפקודות הקוליות לא יכולות לעבוד"); return; }
+  vSt("🎙️ מפעיל מיקרופון…"); app().voiceOn(); $("bMic").classList.add("on");
+}
 function vToggle(){
   VON = !VON; localStorage.setItem("voiceOn", VON ? "1" : "0");
   if(VON){ vStart(); vMsg("🎙️ מקשיב לפקודות: הבא · קודם · עצור · המשך"); }
-  else { try{ app().voiceOff(); }catch(e){} $("bMic").classList.remove("on"); vMsg("🎙️ הפקודות הקוליות כבויות"); }
+  else { try{ app().voiceOff(); }catch(e){} $("bMic").classList.remove("on"); vSt("🎙️ כבוי"); vMsg("🎙️ הפקודות הקוליות כבויות"); }
 }
-window.onVoiceState = st => { if(st === "net") vMsg("📡 אין אינטרנט לפקודות קוליות"); };
+const V_ERR = {1:"תקלת רשת",2:"תקלת רשת",3:"המיקרופון תפוס",4:"שרת הדיבור לא עונה",5:"תקלה פנימית",8:"שירות הדיבור עסוק",9:"אין הרשאת מיקרופון",11:"שרת הדיבור לא זמין",12:"עברית לא נתמכת בשירות הדיבור",13:"עברית לא הורדה לשירות הדיבור"};
+window.onVoiceState = st => {
+  if(st === "listen") vSt("🎙️ מקשיב… (אמור: הבא · קודם · עצור · המשך)");
+  else if(st === "speech") vSt("🎙️ שומע…");
+  else if(st === "net") vSt("📡 אין חיבור לשרת הדיבור של גוגל – בדוק אינטרנט / סינון DNS");
+  else if(st === "x") vSt("⚠️ המיקרופון לא נפתח");
+  else if(/^e\d+$/.test(st)){ const c = +st.slice(1); if(c !== 6 && c !== 7) vSt("⚠️ " + (V_ERR[c] || "תקלה") + " (קוד " + c + ")"); }
+};
 window.onVoice = r => {
   if(!r.ok){
-    if(r.err === "perm") vMsg("🎙️ צריך לאשר מיקרופון");
-    if(r.err === "none"){ $("bMic").style.display = "none"; }
+    if(r.err === "perm") vSt("🎙️ צריך לאשר מיקרופון – לחץ \"אישור\" בחלונית");
+    if(r.err === "none") vSt("⚠️ בנגן הזה אין שירות זיהוי דיבור של גוגל – הפקודות הקוליות לא יכולות לעבוד");
     return;
   }
+  vSt("🎙️ שמעתי: \"" + ((r.texts || [])[0] || "") + "\"");
   songCmd(r.texts || []);
 };
 const nrm = t => String(t||"").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();

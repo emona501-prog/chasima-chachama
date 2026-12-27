@@ -72,11 +72,12 @@ final class Voice {
                 rec = SpeechRecognizer.createSpeechRecognizer(act);
                 rec.setRecognitionListener(new RecognitionListener() {
                     @Override public void onReadyForSpeech(Bundle b) { js("window.onVoiceState&&onVoiceState('listen')"); }
-                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onBeginningOfSpeech() { js("window.onVoiceState&&onVoiceState('speech')"); }
                     @Override public void onRmsChanged(float v) {}
                     @Override public void onBufferReceived(byte[] b) {}
                     @Override public void onEndOfSpeech() {}
                     @Override public void onError(int e) {
+                        js("window.onVoiceState&&onVoiceState('e" + e + "')");
                         // 7 = לא זוהה, 6 = שקט – רגיל לגמרי בהאזנה רציפה. ממשיכים להקשיב.
                         if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { loop = false; mute(false); send(false, null, "perm"); return; }
                         if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER) errs++;
@@ -105,7 +106,7 @@ final class Voice {
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, act.getPackageName());
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
             rec.startListening(i);
-        } catch (Exception e) { next(1500); }
+        } catch (Exception e) { js("window.onVoiceState&&onVoiceState('x')"); next(1500); }
     }
 
     private static void next(long ms) { if (loop) H.postDelayed(Voice::listen, ms); }
