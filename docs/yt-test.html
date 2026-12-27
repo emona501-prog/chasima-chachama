@@ -1,0 +1,14 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בדיקת נגן</title><style>body{background:#111;color:#fff;font-family:system-ui;margin:12px}h3{margin:18px 0 6px}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000}</style></head><body>
+<h2>בדיקה – איזה נגן מתנגן?</h2><p>לחץ ▶ בכל אחד ותגיד לי את המספרים שעובדים.</p>
+<script>
+const L="UUfhY4wxtlbP5RDRgmq10MzA", O=encodeURIComponent(location.origin);
+const V=[
+ ["1","https://www.youtube.com/embed/videoseries?list="+L,""],
+ ["2","https://www.youtube.com/embed/videoseries?list="+L+"&enablejsapi=1&origin="+O,""],
+ ["3","https://www.youtube-nocookie.com/embed/videoseries?list="+L,""],
+ ["4","https://www.youtube.com/embed/videoseries?list="+L,"no-referrer"],
+ ["5","https://www.youtube.com/embed?listType=playlist&list="+L,"strict-origin-when-cross-origin"]
+];
+for(const [n,u,r] of V){ document.write('<h3>נגן '+n+'</h3><iframe src="'+u+'" '+(r?'referrerpolicy="'+r+'" ':'')+'allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>'); }
+</script></body></html>
