@@ -228,29 +228,66 @@ public class SongsActivity extends Activity {
         return sb.toString();
     }
 
-    /** רשימת הסרטונים של ערוץ (דף רשימת ההעלאות) → [{id,t}] */
-    private String fetchList(String ch) throws Exception {
-        String h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he");
-        JSONArray out = new JSONArray();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        java.util.regex.Pattern tp = java.util.regex.Pattern.compile("\"title\":\\{\"runs\":\\[\\{\"text\":\"((?:[^\"\\\\]|\\\\.)*)\"");
-        // כל מזהה סרטון בדף, לפי הסדר (עמיד לשינויים במבנה הדף של יוטיוב)
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:videoId|contentId)\":\"([\\w-]{11})\"").matcher(h);
+    private static final java.util.regex.Pattern P_ID = java.util.regex.Pattern.compile("\"(?:videoId|contentId)\"\\s*:\\s*\"([\\w-]{11})\"");
+    private static final java.util.regex.Pattern P_TT = java.util.regex.Pattern.compile("\"title\"\\s*:\\s*\\{\\s*\"runs\"\\s*:\\s*\\[\\s*\\{\\s*\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+    private static final java.util.regex.Pattern P_CT = java.util.regex.Pattern.compile("\"continuationCommand\"\\s*:\\s*\\{\\s*\"token\"\\s*:\\s*\"([^\"]+)\"");
+
+    /** מוסיף את הסרטונים שבקטע (JSON/HTML) לרשימה; מחזיר את טוקן ההמשך האחרון (או null) */
+    private static String parseChunk(String h, JSONArray out, java.util.Set<String> seen) throws Exception {
+        java.util.regex.Matcher m = P_ID.matcher(h);
         while (m.find()) {
             String id = m.group(1);
             if (!seen.add(id)) continue;
             String t = "";
-            java.util.regex.Matcher tm = tp.matcher(h.substring(m.end(), Math.min(h.length(), m.end() + 2500)));
+            java.util.regex.Matcher tm = P_TT.matcher(h.substring(m.end(), Math.min(h.length(), m.end() + 3000)));
             if (tm.find()) try { t = new JSONArray("[\"" + tm.group(1) + "\"]").getString(0); } catch (Exception ignored) {}
             out.put(new JSONObject().put("id", id).put("t", t));
         }
-        // גיבוי: ה-RSS של הערוץ (15 האחרונים)
-        if (out.length() == 0) {
+        String tok = null;
+        java.util.regex.Matcher c = P_CT.matcher(h);
+        while (c.find()) tok = c.group(1);
+        return tok;
+    }
+
+    private static String ytPost(String url, String body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setDoOutput(true); c.setRequestMethod("POST");
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
+        c.setRequestProperty("Accept-Language", "he-IL,he;q=0.9");
+        try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) { String l; while ((l = r.readLine()) != null) sb.append(l); }
+        c.disconnect();
+        return sb.toString();
+    }
+
+    /** כל הסרטונים של ערוץ (דף רשימת ההעלאות + דפי המשך). כל דף נשלח מיד לדף השירים */
+    private void fetchList(String ch) throws Exception {
+        String h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he");
+        JSONArray out = new JSONArray();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        String tok = parseChunk(h, out, seen);
+        if (out.length() == 0) {   // גיבוי: ה-RSS של הערוץ (15 האחרונים)
             String x = ytGet("https://www.youtube.com/feeds/videos.xml?channel_id=" + ch);
             java.util.regex.Matcher e = java.util.regex.Pattern.compile("<yt:videoId>([\\w-]{11})</yt:videoId>.*?<title>([^<]*)</title>", java.util.regex.Pattern.DOTALL).matcher(x);
             while (e.find()) if (seen.add(e.group(1))) out.put(new JSONObject().put("id", e.group(1)).put("t", android.text.Html.fromHtml(e.group(2)).toString()));
         }
-        return out.toString();
+        js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
+        // ➕ המשך הרשימה (יוטיוב נותן כ-100 בכל פעם)
+        java.util.regex.Matcher km = java.util.regex.Pattern.compile("\"INNERTUBE_API_KEY\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
+        java.util.regex.Matcher vm = java.util.regex.Pattern.compile("\"INNERTUBE_CLIENT_VERSION\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
+        String key = km.find() ? km.group(1) : null, ver = vm.find() ? vm.group(1) : "2.20241201.00.00";
+        for (int page = 0; tok != null && page < 40; page++) {
+            String body = new JSONObject()
+                .put("context", new JSONObject().put("client", new JSONObject().put("clientName", "WEB").put("clientVersion", ver).put("hl", "he").put("gl", "IL")))
+                .put("continuation", tok).toString();
+            String r = ytPost("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false" + (key != null ? "&key=" + key : ""), body);
+            int before = out.length();
+            tok = parseChunk(r, out, seen);
+            if (out.length() == before) break;
+            js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
+        }
     }
 
     /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
@@ -562,9 +599,7 @@ public class SongsActivity extends Activity {
         @JavascriptInterface public void list(final String ch) {
             if (ch == null || !ch.matches("UC[\\w-]{22}")) return;
             new Thread(() -> {
-                String r = "[]";
-                try { r = fetchList(ch); } catch (Exception ignored) {}
-                js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + r + ")");
+                try { fetchList(ch); } catch (Exception e) { js("window.gotList&&gotList(" + JSONObject.quote(ch) + ",[])"); }
             }).start();
         }
 
