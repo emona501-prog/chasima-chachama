@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v10</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v11</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -90,6 +90,9 @@ const allowed = () => { const a = new Set(); Object.values(IDS).forEach(l => l.f
 const LS = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
              set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const app = () => window.YTB || null;
+// ▶ באפליקציה החדשה: מנגנים דרך דף הצפייה הרגיל של יוטיוב (נגן מעל הדף), לא דרך הטמעה
+const NAT = (() => { try{ return !!(window.YTB && YTB.nat && YTB.nat()); }catch(e){ return false; } })();
+let NPLAY = false, endedFor = -1;
 let ids = IDS[CH] || LS.get("ids", []), T = LS.get("titles", {}), P = null, cur = -1, sh = false, lp = true, ready = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -121,7 +124,8 @@ window.gotTitles = m => { Object.assign(T, m); LS.set("titles", T); draw(); show
 function needTitles(){ const miss = ids.filter(id => !T[id]); if(miss.length && app()) try{ app().titles(JSON.stringify(miss)); }catch(e){} }
 
 // ===== נגן יוטיוב – רק רשימת ההעלאות של הערוץ =====
-const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
+if(NAT){ $("frame").style.display = "none"; }
+else { const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag); }
 window.onYouTubeIframeAPIReady = () => {
   // הנגן נבנה כמו קישור ההטמעה הרגיל של יוטיוב (videoseries) – בדיוק מה שעובד גם בדפדפן
   const f = document.createElement("iframe");
@@ -155,6 +159,35 @@ function onStateChange(e){
     if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
   }
 }
+// ===== ▶ נגן דף-הצפייה (מצב האפליקציה) =====
+function natList(){ const c = CHS[CI]; if(NAT && c && c.id) try{ app().list(c.id); }catch(e){} }
+window.gotList = (ch, arr) => {
+  if(!arr || !arr.length){ if(CHS[CI] && CHS[CI].id === ch && !ids.length){ $("list").innerHTML = `<p class="muted">לא הצלחתי לטעון את הסרטונים של הערוץ 😕<br>בדוק אינטרנט ונסה שוב</p>`; } return; }
+  IDS[ch] = arr.map(x => x.id); arr.forEach(x => { if(x.t) T[x.id] = x.t; });
+  LS.set("idsAll", IDS); LS.set("titles", T);
+  if(CHS[CI] && CHS[CI].id === ch){ ids = IDS[ch]; draw(); showNow(); }
+  if(window.__autoQ) window.__autoQ();
+};
+function natPlay(i){
+  if(!ids[i]) return; stopLocal(); cur = i; endedFor = -1;
+  try{ app().play(ids[i], JSON.stringify([...allowed(), ...ids])); }catch(e){}
+  draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"});
+}
+function natNext(d){
+  if(!ids.length) return;
+  if(cur < 0) return natPlay(0);
+  let i = sh ? Math.floor(Math.random() * ids.length) : cur + d;
+  if(i >= ids.length){ if(!lp) return; i = 0; }
+  if(i < 0) i = ids.length - 1;
+  natPlay(i);
+}
+window.onPb = o => {
+  NPLAY = !!o.p; $("bPl").textContent = o.p ? "⏸" : "▶";
+  if(o.e && endedFor !== cur){ endedFor = cur; natNext(1); }
+};
+window.onPbNow = id => { const i = ids.indexOf(id); if(i >= 0 && i !== cur){ cur = i; endedFor = -1; draw(); showNow(); } };
+window.onPbBlocked = () => { $("nowT").textContent = "🔒 רק השירים שאבא אישר"; setTimeout(showNow, 1500); if(cur >= 0) natPlay(cur); };
+
 // שיר שלא זמין (פרטי / חסום / מצב מוגבל) – מדלגים לבא בתור, ולא נתקעים
 let errN = 0;
 function onError(e){
@@ -164,14 +197,16 @@ function onError(e){
   if(++errN > 8){ errN = 0; $("nowT").textContent = "השירים לא נפתחים כרגע 😕 (קוד " + e.data + ")"; return; }
   setTimeout(() => { try{ (cur >= 0 || i >= 0) ? P.playVideoAt(Math.max(i, cur) + 1) : P.playVideoAt(0); }catch(x){} }, 1200);
 }
-function playAt(i){ if(!ready){ $("nowT").textContent = "הנגן של יוטיוב עוד לא נטען… (" + (window.YT ? "1" : "0") + ")"; return; } stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow();
+function playAt(i){ if(NAT) return natPlay(i); if(!ready){ $("nowT").textContent = "הנגן של יוטיוב עוד לא נטען… (" + (window.YT ? "1" : "0") + ")"; return; } stopLocal(); cur = i; P.playVideoAt(i); draw(); showNow();
   clearTimeout(window.__chk); window.__chk = setTimeout(() => { try{ const st = P.getPlayerState(); if(st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.PAUSED) $("nowT").textContent = "השיר לא מתחיל (מצב " + st + ")" + dnsNote(); }catch(e){} }, 8000);
 }
 function dnsNote(){ try{ const d = app() && app().ytDns(); return d === "strict" ? " · ⚠️ הסינון מכריח מצב מוגבל חמור ביוטיוב" : d === "moderate" ? " · ⚠️ הסינון מכריח מצב מוגבל ביוטיוב" : d === "free" ? " · סינון יוטיוב: רגיל" : ""; }catch(e){ return ""; } }
-function pp(){ if(LOC) { const a = $("au"); a.paused ? a.play() : a.pause(); return; } if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
-function nxt(d){ if(LOC) return locNext(d); if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
-function shuf(){ if(!ready) return; sh = !sh; P.setShuffle(sh); $("bSh").classList.toggle("on", sh); }
-function loop(){ if(!ready) return; lp = !lp; P.setLoop(lp); $("bLp").classList.toggle("on", lp); }
+function pp(){ if(LOC) { const a = $("au"); a.paused ? a.play() : a.pause(); return; }
+  if(NAT){ if(cur < 0) return natPlay(0); try{ app().pc(NPLAY ? "pause" : "play"); }catch(e){} return; }
+  if(!ready) return; const st = P.getPlayerState(); if(st === YT.PlayerState.PLAYING) P.pauseVideo(); else if(cur < 0) playAt(0); else P.playVideo(); }
+function nxt(d){ if(LOC) return locNext(d); if(NAT) return natNext(d); if(!ready) return; if(cur < 0) return playAt(0); d > 0 ? P.nextVideo() : P.previousVideo(); }
+function shuf(){ if(NAT){ sh = !sh; $("bSh").classList.toggle("on", sh); return; } if(!ready) return; sh = !sh; P.setShuffle(sh); $("bSh").classList.toggle("on", sh); }
+function loop(){ if(NAT){ lp = !lp; $("bLp").classList.toggle("on", lp); return; } if(!ready) return; lp = !lp; P.setLoop(lp); $("bLp").classList.toggle("on", lp); }
 $("bLp").classList.toggle("on", lp);
 
 // ================= 🎧 שמורים לאופליין (מתיקיית הדרייב של אבא → כרטיס הזיכרון) =================
@@ -223,10 +258,11 @@ window.dlDone = (id, ok) => { delete DL[id]; if(!ok) alert("ההורדה לא ה
 function delSong(n){ if(!confirm("למחוק את \"" + base(n) + "\" מהנגן? (אפשר לשמור שוב אחר כך)")) return; if(LOC===n) stopLocal(); try{ app().del(n); }catch(e){} loadSaved(); drawSpace(); draw(); }
 function playLocal(n){
   try{ if(ready && P.pauseVideo) P.pauseVideo(); }catch(e){}
+  if(NAT) try{ app().pvHide(); }catch(e){}
   const a = $("au"); LOC = n; a.src = app().localUrl(n); a.style.display = "block"; $("frame").style.display = "none";
   a.play().catch(()=>{}); $("nowT").textContent = base(n); draw();
 }
-function stopLocal(){ const a = $("au"); if(!LOC) return; a.pause(); a.removeAttribute("src"); a.style.display = "none"; $("frame").style.display = ""; LOC = null; }
+function stopLocal(){ const a = $("au"); if(!LOC) return; a.pause(); a.removeAttribute("src"); a.style.display = "none"; if(!NAT) $("frame").style.display = ""; LOC = null; }
 function locNext(d){ const L = SV.map(x=>x.n).sort((a,b)=>a.localeCompare(b,"he")); if(!L.length) return; let i = L.indexOf(LOC); i = sh ? Math.floor(Math.random()*L.length) : (i + d + L.length) % L.length; playLocal(L[i]); }
 $("au").addEventListener("ended", () => { if(lp || sh) locNext(1); });
 $("au").addEventListener("play", () => $("bPl").textContent = "⏸");
@@ -243,7 +279,8 @@ function pickCh(i){
   if(i === CI || !CHS[i] || !CHS[i].id) return;
   CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || [];
   stopLocal(); drawChs(); draw(); showNow();
-  if(ready){ P.cuePlaylist({ listType: "playlist", list: UP }); pollList(); }
+  if(NAT) natList();
+  else if(ready){ P.cuePlaylist({ listType: "playlist", list: UP }); pollList(); }
 }
 function askCh(){
   const t = prompt("איזה ערוץ תרצה? (שם הערוץ או של הרב)\nהבקשה תגיע לאבא");
@@ -307,11 +344,11 @@ function findSong(q){
 function songCmd(texts){
   const all = " " + texts.join(" | ") + " ";
   const has = re => re.test(all);
-  const pause = () => { try{ if(LOC) $("au").pause(); else P.pauseVideo(); }catch(e){} };
-  const play  = () => { try{ if(LOC) $("au").play(); else if(cur < 0) playAt(0); else P.playVideo(); }catch(e){} };
+  const pause = () => { try{ if(LOC) $("au").pause(); else if(NAT) app().pc("pause"); else P.pauseVideo(); }catch(e){} };
+  const play  = () => { try{ if(LOC) $("au").play(); else if(cur < 0) playAt(0); else if(NAT) app().pc("play"); else P.playVideo(); }catch(e){} };
   if(has(/(הבא|הבאה|תעביר|תדלג|דלג|קדימה|נקסט)/)){ vMsg("⏭ שיר הבא"); return nxt(1); }
   if(has(/(קודם|הקודם|הקודמת|אחורה|תחזיר)/)){ vMsg("⏮ שיר קודם"); return nxt(-1); }
-  if(has(/(מההתחלה|מהתחלה|שוב|עוד פעם)/)){ try{ if(LOC) $("au").currentTime = 0; else P.seekTo(0, true); }catch(e){} vMsg("🔁 מההתחלה"); return; }
+  if(has(/(מההתחלה|מהתחלה|שוב|עוד פעם)/)){ try{ if(LOC) $("au").currentTime = 0; else if(NAT) app().pc("seek0"); else P.seekTo(0, true); }catch(e){} vMsg("🔁 מההתחלה"); return; }
   if(has(/(עצור|תעצור|עצירה|הפסק|תפסיק|סטופ|די |שקט|השהה|פאוז)/)){ pause(); vMsg("⏸ עצרתי"); return; }
   if(has(/(המשך|תמשיך|נגן|תנגן|הפעל|תפעיל|פליי)/)){ play(); vMsg("▶️ ממשיך"); return; }
   if(has(/(חזק|תגביר|הגבר|יותר חזק)/)){ try{ app().vol(1); app().vol(1); }catch(e){} vMsg("🔊 חזק יותר"); return; }
@@ -323,7 +360,7 @@ function songCmd(texts){
 (function autoQ(){
   const q = new URLSearchParams(location.search).get("q"); if(!q) return;
   let n = 0; const t = setInterval(() => {
-    if(!ready || !ids.length || (++n < 40 && ids.some(id => !T[id]) && q !== "*")) { if(n > 60) clearInterval(t); return; }
+    if((!ready && !NAT) || !ids.length || (++n < 40 && ids.some(id => !T[id]) && q !== "*")) { if(n > 60) clearInterval(t); return; }
     clearInterval(t);
     if(q === "*") return playAt(0);
     const i = findSong(q); if(i >= 0){ vSay("מנגן: " + ttl(ids[i])); playAt(i); } else { vSay("לא מצאתי, מנגן מההתחלה"); playAt(0); }
@@ -332,7 +369,7 @@ function songCmd(texts){
 
 addEventListener("online", draw); addEventListener("offline", draw);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) drawLogin(); });
-drawLogin(); draw(); showNow(); needTitles();
+drawLogin(); draw(); showNow(); if(NAT) natList(); else needTitles();
 if(VON) setTimeout(vStart, 1200); else $("bMic").classList.remove("on");
 </script>
 </body>

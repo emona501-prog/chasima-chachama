@@ -38,6 +38,10 @@ import java.util.Locale;
 public class SongsActivity extends Activity {
 
     private WebView web;
+    /** ▶ נגן: דף הצפייה הרגיל של יוטיוב (לא הטמעה) – נעול רק לסרטונים מאושרים */
+    private WebView pv;
+    private final java.util.Set<String> okIds = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private String curId = null;
     private FrameLayout root, fullHolder;
     private View fullView;
     private WebChromeClient.CustomViewCallback fullCb;
@@ -58,7 +62,15 @@ public class SongsActivity extends Activity {
         web = new WebView(this);
         // 🔒 אסור שהסיסמה של אבא תישמר בחשבון של הילד ("לשמור סיסמה ב-Google?")
         if (android.os.Build.VERSION.SDK_INT >= 26) web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        pv = new WebView(this);
+        pv.setBackgroundColor(Color.BLACK);
+        pv.setVisibility(View.GONE);
+        int pw = getResources().getDisplayMetrics().widthPixels;
+        col.addView(pv, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pw * 9 / 16));
+        col.addView(web, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fullHolder = new FrameLayout(this);
         fullHolder.setBackgroundColor(Color.BLACK);
         fullHolder.setVisibility(View.GONE);
@@ -114,6 +126,7 @@ public class SongsActivity extends Activity {
             @Override
             public void onHideCustomView() { exitFull(); }
         });
+        setupPlayer(ua);
         String q = getIntent().getStringExtra("q");
         web.loadUrl(page + "?t=" + System.currentTimeMillis() + (q != null && !q.isEmpty() ? "&q=" + Uri.encode(q) : ""));
         tts = new android.speech.tts.TextToSpeech(getApplicationContext(), st -> {
@@ -122,6 +135,110 @@ public class SongsActivity extends Activity {
             if (r < 0) r = tts.setLanguage(new Locale("iw", "IL"));
             ttsOk = r >= 0;
         });   // תמיד הגרסה הכי חדשה של הדף
+    }
+
+    // ================= ▶ נגן דף-הצפייה (עוקף את חסימת ההטמעה של יוטיוב) =================
+    private static final String PV_JS =
+        "(function(){if(!window.__cc){window.__cc=1;" +
+        "var st=document.createElement('style');st.textContent='ytm-mobile-topbar-renderer,header,#header-bar,ytm-pivot-bar-renderer,.mobile-topbar-header,ytm-companion-slot,.ytm-autonav-bar{display:none!important}html,body{overflow:hidden!important;background:#000!important}';" +
+        "document.documentElement.appendChild(st);" +
+        "setInterval(function(){scrollTo(0,0);var v=document.querySelector('video');if(!v)return;" +
+        "if(window.__want==='play'&&v.paused&&!v.ended)v.play().catch(function(){});" +
+        "PB.st(v.paused?0:1,v.ended?1:0,Math.floor(v.currentTime||0),Math.floor(v.duration||0));},700);}" +
+        "})()";
+
+    private static String vidOf(String url) {
+        try {
+            Uri u = Uri.parse(url); String h = host(url);
+            if (!(h.equals("youtube.com") || h.endsWith(".youtube.com"))) return null;
+            String p = u.getPath() == null ? "" : u.getPath();
+            if (p.startsWith("/watch")) return u.getQueryParameter("v");
+            if (p.startsWith("/shorts/")) return p.substring(8).split("/")[0];
+            return null;
+        } catch (Exception e) { return null; }
+    }
+
+    /** הסרטון שנפתח לא מאושר / יציאה לדף אחר → חוזרים, והדף עובר לשיר הבא */
+    private void pvGuard(String url) {
+        String id = vidOf(url);
+        if (id != null && okIds.contains(id)) {
+            if (!id.equals(curId)) { curId = id; js("window.onPbNow&&onPbNow(" + JSONObject.quote(id) + ")"); }
+            return;
+        }
+        if (url.startsWith("about:")) return;
+        try { pv.stopLoading(); } catch (Exception ignored) {}
+        js("window.onPbBlocked&&onPbBlocked()");
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface", "ClickableViewAccessibility"})
+    private void setupPlayer(String ua) {
+        if (android.os.Build.VERSION.SDK_INT >= 26) pv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        WebSettings s = pv.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setUserAgentString(ua);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(pv, true);
+        pv.setVerticalScrollBarEnabled(false);
+        pv.setHorizontalScrollBarEnabled(false);
+        pv.setOnTouchListener((v, e) -> e.getAction() == android.view.MotionEvent.ACTION_MOVE);   // בלי גלילה לסרטונים מומלצים
+        pv.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void st(int playing, int ended, int t, int d) {
+                js("window.onPb&&onPb({p:" + playing + ",e:" + ended + ",t:" + t + ",d:" + d + "})");
+            }
+        }, "PB");
+        pv.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (!r.isForMainFrame()) return false;
+                String id = vidOf(r.getUrl().toString());
+                if (id != null && okIds.contains(id)) return false;
+                js("window.onPbBlocked&&onPbBlocked()");
+                return true;                                            // ❌ כל קישור אחר – חסום
+            }
+            @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { pvGuard(url); }
+            @Override public void onPageFinished(WebView v, String url) {
+                CookieManager.getInstance().flush();
+                v.evaluateJavascript(PV_JS, null);
+            }
+        });
+        pv.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean user, Message m) { return false; }
+            @Override public void onShowCustomView(View view, CustomViewCallback cb) {
+                fullView = view; fullCb = cb;
+                fullHolder.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                fullHolder.setVisibility(View.VISIBLE);
+            }
+            @Override public void onHideCustomView() { exitFull(); }
+            @Override public void onProgressChanged(WebView v, int p) { if (p > 60) v.evaluateJavascript(PV_JS, null); }
+        });
+    }
+
+    /** רשימת הסרטונים של ערוץ (דף רשימת ההעלאות) → [{id,t}] */
+    private String fetchList(String ch) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he").openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
+        c.setRequestProperty("Accept-Language", "he-IL,he;q=0.9");
+        c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI");
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) { String l; while ((l = r.readLine()) != null) sb.append(l); }
+        c.disconnect();
+        String h = sb.toString();
+        JSONArray out = new JSONArray();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:playlistVideoRenderer|lockupViewModel)\":\\{\"(?:videoId|contentId)\":\"([\\w-]{11})\"").matcher(h);
+        java.util.regex.Pattern tp = java.util.regex.Pattern.compile("\"(?:title\":\\{\"runs\":\\[\\{\"text|content)\":\"((?:[^\"\\\\]|\\\\.)*)\"");
+        while (m.find()) {
+            String id = m.group(1);
+            if (!seen.add(id)) continue;
+            String t = "";
+            java.util.regex.Matcher tm = tp.matcher(h.substring(m.end(), Math.min(h.length(), m.end() + 4000)));
+            if (tm.find()) try { t = new JSONArray("[\"" + tm.group(1) + "\"]").getString(0); } catch (Exception ignored) {}
+            out.put(new JSONObject().put("id", id).put("t", t));
+        }
+        return out.toString();
     }
 
     /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
@@ -420,6 +537,44 @@ public class SongsActivity extends Activity {
         }
         @JavascriptInterface public void say(String t) { if (ttsOk && t != null) tts.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "s"); }
 
+        /** ▶ נגן דף-הצפייה קיים בגרסה הזאת */
+        @JavascriptInterface public boolean nat() { return true; }
+
+        /** רשימת הסרטונים של ערוץ → window.gotList(ch, [{id,t}]) */
+        @JavascriptInterface public void list(final String ch) {
+            if (ch == null || !ch.matches("UC[\\w-]{22}")) return;
+            new Thread(() -> {
+                String r = "[]";
+                try { r = fetchList(ch); } catch (Exception ignored) {}
+                js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + r + ")");
+            }).start();
+        }
+
+        /** ניגון סרטון מאושר. ok = כל המזהים המאושרים (JSON) */
+        @JavascriptInterface public void play(final String id, final String ok) {
+            if (id == null || !id.matches("[\\w-]{11}")) return;
+            try { JSONArray a = new JSONArray(ok); okIds.clear(); for (int i = 0; i < a.length(); i++) okIds.add(a.optString(i)); } catch (Exception ignored) {}
+            okIds.add(id);
+            runOnUiThread(() -> {
+                curId = id;
+                pv.setVisibility(View.VISIBLE);
+                pv.loadUrl("https://m.youtube.com/watch?v=" + id + "&hl=he");
+                pv.postDelayed(() -> pv.evaluateJavascript("window.__want='play'", null), 1500);
+            });
+        }
+
+        /** play / pause / seek0 */
+        @JavascriptInterface public void pc(final String c) {
+            final String code = "play".equals(c) ? "window.__want='play';var v=document.querySelector('video');v&&v.play();"
+                : "pause".equals(c) ? "window.__want='pause';var v=document.querySelector('video');v&&v.pause();"
+                : "seek0".equals(c) ? "var v=document.querySelector('video');if(v){v.currentTime=0;}" : null;
+            if (code != null) runOnUiThread(() -> pv.evaluateJavascript(code, null));
+        }
+
+        @JavascriptInterface public void pvHide() {
+            runOnUiThread(() -> { pv.evaluateJavascript("window.__want='pause';var v=document.querySelector('video');v&&v.pause();", null); pv.setVisibility(View.GONE); });
+        }
+
         @JavascriptInterface public void close() { runOnUiThread(SongsActivity.this::finish); }
     }
 
@@ -445,6 +600,7 @@ public class SongsActivity extends Activity {
     @Override
     protected void onDestroy() {
         try { web.destroy(); } catch (Exception ignored) {}
+        try { pv.destroy(); } catch (Exception ignored) {}
         try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
         super.onDestroy();
     }
