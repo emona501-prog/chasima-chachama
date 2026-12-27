@@ -42,7 +42,7 @@ final class Voice {
             act = a; web = w;
             if (!available(a)) { send(false, null, "none"); return; }
             if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 7731);
+                // לא מקפיצים חלונית במסך השירים (לחיצה על "דחה" חוסמת את המיקרופון גם לצ'אט) – אבא מאשר פעם אחת
                 send(false, null, "perm");
                 return;
             }

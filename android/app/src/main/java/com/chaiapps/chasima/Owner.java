@@ -29,6 +29,8 @@ final class Owner {
             d.addUserRestriction(a, UserManager.DISALLOW_FACTORY_RESET);
             d.addUserRestriction(a, UserManager.DISALLOW_DEBUGGING_FEATURES);
             d.addUserRestriction(a, UserManager.DISALLOW_ADD_USER);
+            // 🎤 מיקרופון להודעות קוליות / ווקי-טוקי / פקודות – מאושר תמיד, בלי חלונית
+            d.setPermissionGrantState(a, c.getPackageName(), android.Manifest.permission.RECORD_AUDIO, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
         } catch (Exception ignored) {}
     }
 
