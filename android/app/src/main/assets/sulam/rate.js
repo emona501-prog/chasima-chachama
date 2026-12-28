@@ -33,7 +33,7 @@ window.lvlHistory = function(){
   return h;
 };
 window.lvlRate = function(key){
-  if(key < START) return 100;
+  if(IS_D || key < START) return 100;            // הדרגות הן רק בסולם של נחמן
   let r = LEVELS[0]; for(const x of lvlHistory()) if(x.from <= key) r = LEVELS[x.i];
   return r;
 };
@@ -54,6 +54,17 @@ window.specialPts = function(key){
 window.lvlBonus = function(key){
   const r = lvlRate(key); if(r >= 100) return 0;
   return Math.round(specialPts(key) * (100 / r - 1));
+};
+/** 🪙 סימון ליד משימה ששווה יותר: כמה הדרגה מוסיפה, או מה חסר כדי שתוסיף */
+window.lvlTag = function(it, v, key){
+  const r = lvlRate(key); if(r >= 100) return "";
+  const pr = PRAY.find(x => x[0] === it.id), st = SPECIAL_MIN.includes(it.id); if(!pr && !st) return "";
+  const x = v[it.id], ok = st ? itemPts(it, x) > 0 : prayOk(v, pr[0], pr[1]);
+  if(ok) return `<span class="lvt">🪙 עוד +${Math.round(itemPts(it, x) * (100 / r - 1))} לקופה</span>`;
+  if(st) return `<span class="lvt">🪙 ${r} = ₪1</span>`;
+  if(v[pr[1]]) return `<span class="lvt" style="opacity:.6">🪙 דיברת באמצע – בלי תוספת הדרגה</span>`;
+  const o = prObj(x), miss = [["z","⏰ בזמן"],["r","🤐 רצופה"],["m","💯 מאה אחוז"]].filter(a => !o[a[0]]).map(a => a[1]).join(" + ");
+  return `<span class="lvt">🪙 שווה יותר (${r} = ₪1) עם ${miss || "✅ התפללתי"}</span>`;
 };
 window.lvlInfo = function(){
   const today = dk(new Date()), h = lvlHistory(), cur = h[h.length-1], r = LEVELS[cur.i];
@@ -76,11 +87,13 @@ window.toggleOT = function(pid){
 /* ---------- 🪙 כרטיס "הדרגה שלי" בקופה ---------- */
 window.renderLvl = function(){
   const el = $("lvlCard"); if(!el) return;
+  if(IS_D){ el.classList.add("hide"); return; }
   const L = lvlInfo();
   const steps = LEVELS.map((x, i) => `<div class="lv ${i===L.i?"on":""} ${i<L.i?"ok":""}"><b>${x}</b><small>${i===0?"התחלה":i===LEVELS.length-1?"🏆 היעד":""}</small></div>`).join("<i>←</i>");
   el.innerHTML = `<h2>🪙 הדרגה שלי <small class="muted" style="font-size:12px">לקראת ההילולה של רבי נתן</small></h2>
     <div class="lvrow">${steps}</div>
-    <p style="margin:8px 0 4px">עכשיו: <b style="color:#fde68a">${L.r} נקודות = ₪1</b> על לימוד בספרי רבנו ותפילה בכוונה ⏰ בזמן</p>
+    <p style="margin:8px 0 4px">עכשיו: <b style="color:#fde68a">${L.r} נקודות = ₪1</b> על הדברים האלה:</p>
+    <div class="lvl2">📖 ליקוטי מוהר"ן · ליקוטי הלכות · ליקוטי תפילות<br>🙏 שחרית, מנחה וערבית – כשסימנת גם ⏰ בזמן, 🤐 רצופה ו-💯 מאה אחוז, ולא דיברת באמצע<br><span class="muted">כל שאר המשימות: 100 נקודות = ₪1</span></div>
     ${L.done ? `<p class="muted">🎉 התוכנית הסתיימה בי' טבת – הדרגה שלך נשארת!</p>` :
       `<p class="muted">📊 הממוצע השבוע: <b style="color:#fff">${L.avg}%</b> ${L.avg >= 80 ? "– בדרך לדרגה הבאה! 🚀" : L.avg < 60 ? "– זהירות, צריך להתחזק 💪" : "– עוד קצת ל-80%!"}<br>
       🗓️ בדיקה הבאה: מוצאי שבת · עוד ${L.daysLeft} ימים להילולה (י' טבת)</p>`}
@@ -114,7 +127,7 @@ window.lvlAnn = function(full){
     <p>מהיום, כל <b>90 נקודות = ₪1</b> (במקום 100) – על הדברים הכי חשובים:</p>
     <ul>
       <li>📖 <b>לימוד בספרי רבנו</b> – ליקוטי מוהר"ן, ליקוטי הלכות וליקוטי תפילות</li>
-      <li>🙏 <b>תפילה בכוונה 🔥</b> – שהגעת אליה <b>בזמן ⏰</b> (יש כפתור חדש ליד כל תפילה) ו<b>בלי דיבורים</b></li>
+      <li>🙏 <b>תפילה בכוונה 🔥</b> – שהגעת אליה <b>בזמן ⏰</b> ו<b>בלי דיבורים</b>. בסולם מסמנים: ⏰ בזמן, 🤐 רצופה ו-💯 מאה אחוז</li>
     </ul>
     <p>כל שאר המשימות נשארות כרגיל – 100 נקודות לשקל.</p>
     <h3>📈 איך עולים בדרגה?</h3>

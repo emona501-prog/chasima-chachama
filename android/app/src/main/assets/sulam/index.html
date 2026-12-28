@@ -305,6 +305,8 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 .bm .chip{display:inline-block;margin:3px 2px;cursor:pointer}
 #botIn{background:rgba(255,255,255,.1);border:1px solid var(--line);color:#fff;border-radius:14px;padding:10px 12px;font-size:15px}
 .otb{border:1px dashed #fde68a99!important}.otb.on{background:#f59e0b!important;color:#111!important;border-style:solid!important}
+.lvt{display:block;margin-top:3px;color:#fde68a!important;font-size:12px;font-weight:700}
+.lvl2{margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(253,230,138,.09);line-height:1.75;font-size:14px}
 .lvrow{display:flex;align-items:center;justify-content:center;gap:4px}.lvrow i{opacity:.5;font-style:normal}
 .lv{display:flex;flex-direction:column;align-items:center;min-width:54px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
 .lv b{font-size:20px}.lv small{font-size:10px;opacity:.75}.lv.on{background:linear-gradient(135deg,#f59e0b,#ec4899);border-color:#fde68a;transform:scale(1.08)}.lv.ok{opacity:.55}
@@ -1081,7 +1083,7 @@ function renderTable(){
       }
       const tap = (it.t==="chk"||it.t==="neg") ? `onclick="toggle('${it.id}')"` : "";
       h += `<div class="it ${on?"on":""} ${bad?"bad":""} ${it.t==="ch"||it.t==="pr"?"chi":""}" id="it_${it.id}" ${ro?"style='pointer-events:none'":""} ${tap}>
-        <div class="ic">${ie(it, 44)}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span></div>${ctl}</div>`;
+        <div class="ic">${ie(it, 44)}</div><div class="nm"><b>${esc(it.n)}</b><span>${sub}</span>${window.lvlTag ? lvlTag(it, v, VIEW) : ""}</div>${ctl}</div>`;
     }
     h += `</div>`;
   }
