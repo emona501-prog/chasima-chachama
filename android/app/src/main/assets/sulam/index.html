@@ -444,6 +444,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
   <div class="bal"><div class="n" id="balN">0</div><div class="s" id="balS"></div></div>
   <div class="card" id="lvlCard"></div>
   <div class="card"><h2>🎁 חנות הפרסים</h2><div class="prizes" id="prizes"></div></div>
+  <div class="card"><h2>🧮 איך מגיעים לסכום</h2><div class="hist" id="balP"></div></div>
   <div class="card"><h2>📜 מה קרה בקופה</h2><div class="hist" id="hist"></div></div>
 </main></div>
 
@@ -745,7 +746,7 @@ let lastSum = "";
 function writeSum(){
   const t = dk(new Date()), st = calc(t), days = {};
   for(let i=0;i<14;i++){ const k = dk(new Date(Date.now()-i*864e5)); if(D.days[k]){ const c = calc(k); days[k] = {sc:c.total, pct:c.pct, top:c.top}; } }
-  const sum = {bal: balance(), days, today:{k:t, v:(st.day.v||{}), ex:(st.day.ex||{}), wh:(st.day.wh||null), whOk:wheelState(t).ok, lvl:(()=>{ try{ const L = lvlInfo(); return {r:L.r, avg:L.avg, tot:L.total}; }catch(e){ return null; } })(), sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
+  const sum = {bal: balance(), parts: balParts(), days, today:{k:t, v:(st.day.v||{}), ex:(st.day.ex||{}), wh:(st.day.wh||null), whOk:wheelState(t).ok, lvl:(()=>{ try{ const L = lvlInfo(); return {r:L.r, avg:L.avg, tot:L.total}; }catch(e){ return null; } })(), sc:st.total, pct:st.pct, step:st.step, top:st.top, brk:st.brk.length}};
   const j = JSON.stringify(sum); if(j === lastSum) return; lastSum = j;
   sum.at = Date.now(); enqueue("PUT", "sum", sum);
 }
@@ -821,7 +822,11 @@ function itemPts(it, v){
 }
 // 🙏 ערך תפילה: {b,z,s,r,m}. (ערך ישן: 1 = התפללתי, 2 = בכוונה)
 function prObj(v){ if(v && typeof v === "object") return v; return +v===2 ? {b:1,m:1} : +v>0 ? {b:1} : {}; }
-function prPts(it, v){ const o = prObj(v); if(!o.b) return 0; return (it.lv||[]).reduce((a,l) => a + (o[l.k] ? (+l.p||0) : 0), 0); }
+// ימים שסומנו לפני המעבר לדרגות תפילה (16.12) – נשארים בניקוד המקורי שלהם
+const PR_OLD = {shacharit:[0,10,20], mincha:[0,8,15], arvit:[0,8,15]};
+function prPts(it, v){
+  if(!IS_D && typeof v !== "object" && PR_OLD[it.id]) return PR_OLD[it.id][+v||0] || 0;
+  const o = prObj(v); if(!o.b) return 0; return (it.lv||[]).reduce((a,l) => a + (o[l.k] ? (+l.p||0) : 0), 0); }
 function itemOn(it, v){ return it.t==="neg" ? !!v : (it.t==="min"||it.t==="ch"||it.t==="pr") ? itemPts(it, v) > 0 : !!v; }
 const fullPrayer = v => ["shacharit","mincha","arvit"].some(id => { const o = prObj(v[id]); return o.b && o.s; });
 function calc(key){
@@ -851,12 +856,15 @@ function gradeOf(p){
   if(p>0)   return ["✨ כל צעד חשוב", 1];
   return ["☀️ יום חדש מחכה לך", 0];
 }
-function balance(){
-  let b = 0; const today = dk(new Date());
-  for(const k in D.days) if(k <= today){ b += calc(k).total; try{ b += lvlBonus(k); }catch(e){} }
-  for(const k in D.kupa){ const x = D.kupa[k]; if(x.k==="gift"){ if(!(x.day && D.days[x.day] && x.day <= today)) b += (+x.pts||0); } else if(x.k==="redeem" && x.st!=="no") b -= (+x.pts||0); }
-  return Math.round(b);
+/** פירוט הקופה: d=ימים, l=תוספת הדרגה, g=מתנות שלא נספרו בתוך יום, r=פדיונות */
+function balParts(){
+  const o = {d:0, l:0, g:0, r:0, n:0}, today = dk(new Date());
+  for(const k in D.days) if(k <= today){ const t = calc(k).total; o.d += t; if(t) o.n++; try{ o.l += lvlBonus(k); }catch(e){} }
+  for(const k in D.kupa){ const x = D.kupa[k]; if(x.k==="gift"){ if(!(x.day && D.days[x.day] && x.day <= today)) o.g += (+x.pts||0); } else if(x.k==="redeem" && x.st!=="no") o.r += (+x.pts||0); }
+  for(const k in o) o[k] = Math.round(o[k]);
+  return o;
 }
+function balance(){ const o = balParts(); return o.d + o.l + o.g - o.r; }
 
 /* ======================= קול וצלילים ======================= */
 const PRAISE = {
@@ -1539,6 +1547,13 @@ function renderKupa(){
   const b = balance(), rate = Math.max(1, +D.set.rate||100);
   $("balN").textContent = b.toLocaleString("he-IL") + " ⭐";
   $("balS").textContent = `שווה ${(b/rate).toLocaleString("he-IL",{maximumFractionDigits:1})} ₪ · ${rate} נקודות = ₪1`;
+  const bp = balParts(), n = x => Math.abs(x).toLocaleString("he-IL");
+  const row = (e, t, s, v) => `<div class="h"><span class="e">${e}</span><div class="x">${t}<small>${s}</small></div><span class="p ${v<0?"min":"plus2"}"><bdi dir="ltr">${v<0?"−":"+"}${n(v)}</bdi></span></div>`;
+  $("balP").innerHTML = row("🪜", "כל הימים בסולם", `${bp.n} ימים, כולל בונוס פסגה, גלגל המזל ומתנות שנכנסו לאותו יום`, bp.d)
+    + (IS_D ? "" : row("🪙", "תוספת הדרגה", "על לימוד בספרי רבנו ותפילה בכוונה, בזמן ובלי דיבורים", bp.l))
+    + row("🎁", "מתנות מאבא", "שלא נכנסו לנקודות של יום", bp.g)
+    + row("🛍️", "פרסים שביקשת", "כולל מה שמחכה לאישור", -bp.r)
+    + `<div class="h"><span class="e">💰</span><div class="x"><b>סך הכול בקופה</b></div><span class="p"><bdi dir="ltr">${b.toLocaleString("he-IL")}</bdi></span></div>`;
   $("prizes").innerHTML = (D.set.prizes||[]).map(p => {
     const pc = Math.min(100, Math.round(b/p.cost*100));
     return `<div class="pz"><div class="e">${p.e}</div><b>${esc(p.n)}</b><div class="cst">${p.cost.toLocaleString("he-IL")} ⭐</div>
@@ -1549,14 +1564,14 @@ function renderKupa(){
   const ev = [];
   for(const k in D.kupa){ const x = D.kupa[k]; ev.push({t: x.t||0, x}); }
   const today = dk(new Date());
-  for(const k of Object.keys(D.days).sort().slice(-30)){ if(k>today) continue; const st = calc(k); if(st.total) ev.push({t: fromDk(k).getTime()+72e6, day:k, st}); }
+  for(const k of Object.keys(D.days).sort().slice(-30)){ if(k>today) continue; const st = calc(k); let lb = 0; try{ lb = lvlBonus(k); }catch(e){} if(st.total) ev.push({t: fromDk(k).getTime()+72e6, day:k, st, lb}); }
   ev.sort((a,b)=>b.t-a.t);
   const pend = Object.values(D.kupa).filter(x=>x.k==="redeem" && x.st==="wait").length;
   $("kupaBd").classList.toggle("hide", !pend); $("kupaBd").textContent = pend;
   $("hist").innerHTML = ev.slice(0,40).map(e => {
-    if(e.day){ const h = heb(fromDk(e.day)); return `<div class="h"><span class="e">${e.st.top?'<img src="ic/trophy.png" style="width:26px;height:26px">':"🪜"}</span><div class="x">יום ${GDAY[fromDk(e.day).getDay()]} ${esc(h.s.split(" ").slice(0,2).join(" "))}<small>${gradeOf(e.st.pct)[0]}</small></div><span class="p plus2"><bdi dir="ltr">+${e.st.total}</bdi></span></div>`; }
+    if(e.day){ const h = heb(fromDk(e.day)); return `<div class="h"><span class="e">${e.st.top?'<img src="ic/trophy.png" style="width:26px;height:26px">':"🪜"}</span><div class="x">יום ${GDAY[fromDk(e.day).getDay()]} ${esc(h.s.split(" ").slice(0,2).join(" "))}<small>${gradeOf(e.st.pct)[0]}${e.lb ? ` · 🪙 כולל +${e.lb} מהדרגה` : ""}</small></div><span class="p plus2"><bdi dir="ltr">+${e.st.total + e.lb}</bdi></span></div>`; }
     const x = e.x, when = new Date(x.t||0).toLocaleDateString("he-IL");
-    if(x.k==="gift") return `<div class="h"><span class="e">🎁</span><div class="x">מתנה מאבא${x.txt?": "+esc(x.txt):""}<small>${when}</small></div><span class="p ${x.pts>=0?"plus2":"min"}"><bdi dir="ltr">${x.pts>=0?"+":""}${x.pts}</bdi></span></div>`;
+    if(x.k==="gift") return `<div class="h"><span class="e">🎁</span><div class="x">מתנה מאבא${x.txt?": "+esc(x.txt):""}<small>${when}${x.day && D.days[x.day] ? " · כבר כלול בנקודות של היום" : ""}</small></div><span class="p ${x.pts>=0?"plus2":"min"}"><bdi dir="ltr">${x.pts>=0?"+":""}${x.pts}</bdi></span></div>`;
     return `<div class="h"><span class="e">${x.e||"🎁"}</span><div class="x">${esc(x.n)}<small>${when} · <span class="st ${x.st}">${x.st==="wait"?(x.kind==="wheel"?"⏳ אבא יביא לך":"⏳ מחכה לאבא"):x.st==="ok"?(x.kind==="wheel"?"✅ קיבלת":"✅ אושר"):"✖️ לא אושר (הנקודות חזרו)"}</span></small></div>${x.pts?`<span class="p min"><bdi dir="ltr">−${x.pts}</bdi></span>`:""}</div>`;
   }).join("") || `<p class="muted">עוד אין כלום – מתחילים לטפס! 🪜</p>`;
 }

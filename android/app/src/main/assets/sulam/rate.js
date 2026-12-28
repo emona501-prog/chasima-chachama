@@ -37,12 +37,17 @@ window.lvlRate = function(key){
   let r = LEVELS[0]; for(const x of lvlHistory()) if(x.from <= key) r = LEVELS[x.i];
   return r;
 };
+/** תפילה בכוונה, בזמן ובלי דיבורים. סימון ישן: 2 + "בזמן"; סימון חדש (16.12): ⏰ z · 🤐 r · 💯 m */
+function prayOk(v, pid, tid){
+  const x = v[pid]; if(!x || v[tid]) return false;
+  return typeof x === "object" ? !!(x.b && x.z && x.r && x.m) : (+x === 2 && !!v[pid+"_ot"]);
+}
 /** נקודות שנספרות בשער המיוחד */
 window.specialPts = function(key){
   const day = D.days[key] || {}, v = day.v || {};
   let p = 0;
   for(const id of SPECIAL_MIN){ const it = items().find(x=>x.id===id); if(it) p += itemPts(it, v[id]); }
-  for(const [pid, tid] of PRAY){ const it = items().find(x=>x.id===pid); if(it && +v[pid] === 2 && v[pid+"_ot"] && !v[tid]) p += itemPts(it, 2); }
+  for(const [pid, tid] of PRAY){ const it = items().find(x=>x.id===pid); if(it && prayOk(v, pid, tid)) p += itemPts(it, v[pid]); }
   return p;
 };
 /** תוספת הנקודות מהדרגה (כדי שהכל יישאר ב-100 נקודות = ₪1) */
