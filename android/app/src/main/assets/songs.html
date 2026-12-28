@@ -34,6 +34,8 @@
   .song img{width:104px;height:58px;object-fit:cover;border-radius:10px;flex:none;background:#222}
   .song .n{flex:1;font-size:14px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .song .i{color:var(--mut);font-size:12px;width:26px;text-align:center;flex:none}
+  #vbox{position:relative;overflow-anchor:none}
+  .song.v{position:absolute;left:0;right:0;height:76px;margin:0;contain:strict}
   .song .star{flex:none;border:0;background:none;font-size:22px;padding:4px;color:var(--acc)}
   .muted{color:var(--mut);text-align:center;font-size:13px;padding:14px}
   .tabs{display:flex;gap:6px;margin:6px 10px}
@@ -54,7 +56,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v15</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v16</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -114,25 +116,57 @@ function draw(){
   if(TAB === "off") return drawOff();
   const q = $("q").value.trim();
   if(!ids.length && CI >= 0){ $("list").innerHTML = `<p class="muted">${navigator.onLine ? "טוען את השירים מהערוץ…" : "אין אינטרנט כרגע 📡 – השירים יחזרו כשיהיה חיבור"}</p>`; return; }
-  // 🐢 נגן חלש: מציגים רק חלק מהרשימה (עוד נטען בגלילה) – אחרת ערוץ עם אלפי שיעורים תוקע את הנגן
-  const all = ids.map((id,i) => ({id,i})).filter(x => !q || ttl(x.id).includes(q));
-  if(cur >= SHOW && !q) SHOW = cur + 20;
-  const L = all.slice(0, SHOW);
-  $("list").innerHTML = (L.map(x =>
-    `<div class="song${x.i===cur?" cur":""}" onclick="playAt(${x.i})"><span class="i">${x.i===cur?"🔊":x.i+1}</span>
-      <img loading="lazy" src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(x.id))}</div>${NAT ? `<button class="star" onclick="event.stopPropagation();favT('${x.id}')">${isFav(x.id) ? "★" : "☆"}</button>` : ""}</div>`).join("")
-    || `<p class="muted">${CI < 0 ? "עוד אין מועדפים ⭐<br>לוחצים ☆ ליד שיר או שיעור כדי לשמור אותו כאן" : "לא נמצא שיר כזה"}</p>`)
-    + (all.length > SHOW ? `<button class="btn" style="margin:6px 0 20px;background:var(--card);color:var(--txt)" onclick="more()">⬇️ עוד (${all.length - SHOW} נוספים)</button>` : "");
-  needTitles();
+  VL = []; ids.forEach((id,i) => { if(!q || ttl(id).includes(q)) VL.push(i); });
+  const L = $("list");
+  if(!VL.length){ L.innerHTML = `<p class="muted">${CI < 0 ? "עוד אין מועדפים ⭐<br>לוחצים ☆ ליד שיר או שיעור כדי לשמור אותו כאן" : q && !isFull() ? "🔍 מחפש בכל הערוץ…" : "לא נמצא שיר כזה"}</p>`; needMore(); return; }
+  let b = $("vbox"); if(!b){ L.innerHTML = `<div id="vbox"></div>`; b = $("vbox"); VN = new Map(); }
+  b.style.height = VL.length * RH + "px";
+  vPaint(true);
 }
-let SHOW = 60;
-function more(){ SHOW += 60; draw(); }
-addEventListener("scroll", () => { if(TAB === "yt" && innerHeight + scrollY > document.body.scrollHeight - 400 && ids.length > SHOW){ clearTimeout(window.__mo); window.__mo = setTimeout(more, 150); } }, {passive: true});
+/* 🐢 רשימה "חלון": בזיכרון נמצאות רק השורות שעל המסך (ועוד כמה מעל ומתחת).
+   כשגוללים – הבאות נטענות והקודמות נמחקות מהזיכרון, גם בערוץ עם אלפי שיעורים. */
+const RH = 82, PAD = 5;               // גובה שורה, שורות עודפות בכל צד
+let VL = [], VN = new Map(), vRaf = 0;
+function vRow(i){ const id = ids[i];
+  return `<span class="i">${i===cur?"🔊":i+1}</span><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(id))}</div>${NAT ? `<button class="star" onclick="event.stopPropagation();favT('${id}')">${isFav(id) ? "★" : "☆"}</button>` : ""}`; }
+function vRange(){ const t = $("vbox").getBoundingClientRect().top;
+  return [Math.max(0, Math.floor(-t / RH) - PAD), Math.min(VL.length, Math.ceil((innerHeight - t) / RH) + PAD)]; }
+function vPaint(all){
+  const b = $("vbox"); if(!b || TAB === "off") return;
+  const [a, z] = vRange();
+  for(const [p, n] of VN) if(p < a || p >= z){ const im = n.querySelector("img"); if(im) im.removeAttribute("src"); n.remove(); VN.delete(p); }
+  for(let p = a; p < z; p++){
+    let n = VN.get(p); if(n && !all) continue;
+    const i = VL[p], h = vRow(i);
+    if(!n){ n = document.createElement("div"); n.style.top = p * RH + "px"; b.appendChild(n); VN.set(p, n); }
+    if(n._h !== h){ n.innerHTML = h; n._h = h; n.onclick = () => playAt(i); }
+    n.className = "song v" + (i === cur ? " cur" : "");
+  }
+  clearTimeout(window.__nt); window.__nt = setTimeout(needTitles, 350);
+  needMore();
+}
+addEventListener("scroll", () => { if(!vRaf) vRaf = requestAnimationFrame(() => { vRaf = 0; vPaint(); }); }, {passive: true});
+addEventListener("resize", () => vPaint());
+/** גלילה לשיר שמתנגן, רק אם הוא לא על המסך */
+function toCur(){ const p = VL.indexOf(cur), b = $("vbox"); if(p < 0 || !b) return;
+  const y = b.getBoundingClientRect().top + p * RH, top = document.querySelector(".pw").offsetHeight;
+  if(y < top || y + RH > innerHeight) scrollBy(0, y - top - 8); }
+/* ➕ עוד שיעורים מהערוץ – רק כשמתקרבים לסוף הרשימה (או כשמחפשים) */
+const FULL = LS.get("fullCh", {}); let moreBusy = "", moreAt = 0;
+const chId = () => CI >= 0 && CHS[CI] ? CHS[CI].id : "";
+function isFull(){ const c = chId(); return !c || !NAT || !app().more || !!FULL[c]; }
+function needMore(){
+  const c = chId(); if(isFull() || !LISTED[c] || moreBusy || Date.now() < moreAt || TAB === "off") return;
+  const near = $("vbox") && VL.length ? vRange()[1] > VL.length - 25 : true;
+  if(!near && !$("q").value.trim() && cur < ids.length - 10) return;
+  moreBusy = c; try{ app().more(c); }catch(e){ moreBusy = ""; }
+}
+const LISTED = {};                    // ערוצים שהדף הראשון שלהם כבר הגיע
 function showNow(){ $("nowT").textContent = cur >= 0 ? ttl(ids[cur]) : (ids.length ? "בחר שיר מהרשימה 👇" : "טוען את השירים…"); }
 
 window.gotTitles = m => { Object.assign(T, m); saveSoon(); clearTimeout(window.__gt); window.__gt = setTimeout(() => { draw(); showNow(); }, 400); };
 const ASKED = new Set();
-function needTitles(){ const miss = ids.slice(0, SHOW).filter(id => !T[id] && !ASKED.has(id)); if(!miss.length || !app()) return; miss.forEach(id => ASKED.add(id)); try{ app().titles(JSON.stringify(miss)); }catch(e){} }
+function needTitles(){ const vis = $("vbox") && VL.length ? VL.slice(...vRange()).map(i => ids[i]) : ids.slice(0, 20), miss = vis.filter(id => !T[id] && !ASKED.has(id)); if(!miss.length || !app()) return; miss.forEach(id => ASKED.add(id)); try{ app().titles(JSON.stringify(miss)); }catch(e){} }
 function saveSoon(){ clearTimeout(window.__sv); window.__sv = setTimeout(() => { LS.set("idsAll", IDS); LS.set("titles", T); }, 2500); }
 
 // ===== נגן יוטיוב – רק רשימת ההעלאות של הערוץ =====
@@ -168,29 +202,37 @@ function onStateChange(e){
     if(vid && ids.length && !ids.includes(vid) && !allowed().has(vid)){ P.loadPlaylist({ listType: "playlist", list: UP, index: Math.max(0, cur + 1) }); return; }
     const i = P.getPlaylistIndex();
     errN = 0;
-    if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"}); }
+    if(i >= 0 && i !== cur){ cur = i; draw(); showNow(); toCur(); }
   }
 }
 // ===== ▶ נגן דף-הצפייה (מצב האפליקציה) =====
 function natList(){ if(CI < 0) return; const c = CHS[CI]; if(NAT && c && c.id) try{ app().list(c.id); }catch(e){} }
-window.gotList = (ch, arr, add) => {
+window.gotList = (ch, arr, add, done) => {
   if(add){   // ➕ עוד חלק מהרשימה
-    if(!arr || !arr.length) return;
+    if(moreBusy === ch) moreBusy = "";
+    if(done){ FULL[ch] = 1; LS.set("fullCh", FULL); }
+    if(!arr){ moreAt = Date.now() + 5000; return; }
+    if(!arr.length){ if(CHS[CI] && CHS[CI].id === ch) draw(); return; }
     const have = new Set(IDS[ch] || []); IDS[ch] = (IDS[ch] || []).concat(arr.map(x => x.id).filter(id => !have.has(id)));
     arr.forEach(x => { if(x.t) T[x.id] = x.t; }); saveSoon();
-    if(CHS[CI] && CHS[CI].id === ch){ ids = IDS[ch]; clearTimeout(window.__dl); window.__dl = setTimeout(draw, 600); }
+    if(CHS[CI] && CHS[CI].id === ch){ ids = IDS[ch]; clearTimeout(window.__dl); window.__dl = setTimeout(draw, 300); }
     return;
   }
   if(!arr || !arr.length){ if(CHS[CI] && CHS[CI].id === ch && !ids.length){ $("list").innerHTML = `<p class="muted">לא הצלחתי לטעון את הסרטונים של הערוץ 😕<br>בדוק אינטרנט ונסה שוב</p>`; } return; }
-  IDS[ch] = arr.map(x => x.id); arr.forEach(x => { if(x.t) T[x.id] = x.t; });
+  // מחברים את החדשים לרשימה השמורה – בלי להוריד שוב את כל הערוץ בכל כניסה
+  const fresh = arr.map(x => x.id), fs = new Set(fresh), old = IDS[ch] || []; let last = -1;
+  old.forEach((id, i) => { if(fs.has(id)) last = i; });
+  IDS[ch] = last < 0 ? fresh : fresh.concat(old.slice(last + 1));
+  if(last < 0 && FULL[ch]){ delete FULL[ch]; LS.set("fullCh", FULL); }
+  arr.forEach(x => { if(x.t) T[x.id] = x.t; }); LISTED[ch] = 1;
   saveSoon();
-  if(CHS[CI] && CHS[CI].id === ch){ ids = IDS[ch]; draw(); showNow(); }
+  if(CHS[CI] && CHS[CI].id === ch){ const now = cur >= 0 ? ids[cur] : ""; ids = IDS[ch]; if(now) cur = ids.indexOf(now); draw(); showNow(); }
   if(window.__autoQ) window.__autoQ();
 };
 function natPlay(i){
   if(!ids[i]) return; stopLocal(); cur = i; endedFor = -1;
-  try{ app().play(ids[i], JSON.stringify([...allowed(), ...ids])); }catch(e){}
-  draw(); showNow(); const el = document.querySelector(".song.cur"); if(el) el.scrollIntoView({block: "nearest"});
+  try{ app().play(ids[i], JSON.stringify([...allowed()])); }catch(e){}
+  draw(); showNow(); toCur();
   clearTimeout(window.__np); const me = cur;
   window.__np = setTimeout(() => { if(cur === me && !NPLAY) $("nowT").textContent = "⏳ זה לא נפתח… אפשר לנסות שוב או לבחור אחר" + dnsNote(); }, 15000);
 }
@@ -312,7 +354,7 @@ function favT(id){
 }
 function pickFav(){
   if(CI < 0) return;
-  CI = -1; cur = -1; SHOW = 60; scrollTo(0, 0);
+  CI = -1; cur = -1; scrollTo(0, 0);
   favList().forEach(f => { if(f.t && !T[f.id]) T[f.id] = f.t; });
   ids = favList().map(f => f.id);
   stopLocal(); drawChs(); draw(); showNow();
@@ -320,7 +362,7 @@ function pickFav(){
 function pickCh(i){
   if(i === CI || !CHS[i]) return;
   if(!CHS[i].id){ CHS[i].fail = 0; drawChs(); vMsg("⏳ טוען את הערוץ…"); try{ app().resolve(CHS[i].u); }catch(e){} CHS[i].want = 1; return; }
-  CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || []; SHOW = 60; scrollTo(0, 0);
+  CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || []; scrollTo(0, 0);
   stopLocal(); drawChs(); draw(); showNow();
   if(NAT) natList();
   else if(ready){ P.cuePlaylist({ listType: "playlist", list: UP }); pollList(); }

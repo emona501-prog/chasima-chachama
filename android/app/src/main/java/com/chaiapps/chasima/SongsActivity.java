@@ -142,7 +142,7 @@ public class SongsActivity extends Activity {
     // ================= ▶ נגן דף-הצפייה (עוקף את חסימת ההטמעה של יוטיוב) =================
     private static final String PV_JS =
         "(function(){if(!window.__cc){window.__cc=1;" +
-        "var st=document.createElement('style');st.textContent='ytm-mobile-topbar-renderer,header,#header-bar,ytm-pivot-bar-renderer,.mobile-topbar-header,ytm-companion-slot,.ytm-autonav-bar{display:none!important}html,body{overflow:hidden!important;background:#000!important}';" +
+        "var st=document.createElement('style');st.textContent='ytm-mobile-topbar-renderer,header,#header-bar,ytm-pivot-bar-renderer,.mobile-topbar-header,ytm-companion-slot,.ytm-autonav-bar,ytm-item-section-renderer[section-identifier=related-items],ytm-comments-entry-point-header-renderer{display:none!important}html,body{overflow:hidden!important;background:#000!important}';" +
         "document.documentElement.appendChild(st);" +
         "setInterval(function(){scrollTo(0,0);var v=document.querySelector('video');if(!v)return;" +
         "if(window.__want==='play'&&v.paused&&!v.ended)v.play().catch(function(){});" +
@@ -176,6 +176,7 @@ public class SongsActivity extends Activity {
     private void setupPlayer(String ua) {
         if (android.os.Build.VERSION.SDK_INT >= 26) pv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings s = pv.getSettings();
+        s.setBlockNetworkImage(true);              // 🐢 בלי תמונות של סרטונים מומלצים (מוסתרים ממילא) – חוסך זיכרון
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -276,24 +277,31 @@ public class SongsActivity extends Activity {
             java.util.regex.Matcher e = java.util.regex.Pattern.compile("<yt:videoId>([\\w-]{11})</yt:videoId>.*?<title>([^<]*)</title>", java.util.regex.Pattern.DOTALL).matcher(x);
             while (e.find()) if (seen.add(e.group(1))) out.put(new JSONObject().put("id", e.group(1)).put("t", android.text.Html.fromHtml(e.group(2)).toString()));
         }
-        js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
-        // ➕ המשך הרשימה (יוטיוב נותן כ-100 בכל פעם)
         java.util.regex.Matcher km = java.util.regex.Pattern.compile("\"INNERTUBE_API_KEY\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
         java.util.regex.Matcher vm = java.util.regex.Pattern.compile("\"INNERTUBE_CLIENT_VERSION\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
-        String key = km.find() ? km.group(1) : null, ver = vm.find() ? vm.group(1) : "2.20241201.00.00";
-        for (int page = 0; tok != null && page < 40; page++) {
+        if (km.find()) ytKey = km.group(1);
+        if (vm.find()) ytVer = vm.group(1);
+        nextTok.put(ch, tok == null ? "" : tok);
+        js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
+    }
+
+    private volatile String ytKey = null, ytVer = "2.20241201.00.00";
+    /** טוקן ההמשך של כל ערוץ ("" = הגענו לסוף) */
+    private final java.util.Map<String, String> nextTok = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** ➕ עוד דף אחד (כ-100) – רק כשנחמן מתקרב לסוף הרשימה, כדי לא להעמיס על הנגן */
+    private void fetchMore(String ch) throws Exception {
+        String tok = nextTok.get(ch);
+        if (tok == null) throw new Exception("not loaded");
+        JSONArray add = new JSONArray();
+        if (!tok.isEmpty()) {
             String body = new JSONObject()
-                .put("context", new JSONObject().put("client", new JSONObject().put("clientName", "WEB").put("clientVersion", ver).put("hl", "he").put("gl", "IL")))
+                .put("context", new JSONObject().put("client", new JSONObject().put("clientName", "WEB").put("clientVersion", ytVer).put("hl", "he").put("gl", "IL")))
                 .put("continuation", tok).toString();
-            String r = ytPost("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false" + (key != null ? "&key=" + key : ""), body);
-            int before = out.length();
-            tok = parseChunk(r, out, seen);
-            if (out.length() == before) break;
-            JSONArray add = new JSONArray();
-            for (int i = before; i < out.length(); i++) add.put(out.get(i));
-            js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + add + ",1)");   // רק החלק החדש
-            Thread.sleep(400);
+            String nt = parseChunk(ytPost("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false" + (ytKey != null ? "&key=" + ytKey : ""), body), add, new java.util.HashSet<>());
+            nextTok.put(ch, nt == null || add.length() == 0 || nt.equals(tok) ? "" : nt);
         }
+        js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + add + ",1," + (nextTok.get(ch).isEmpty() ? 1 : 0) + ")");
     }
 
     /** 📡 בלי אינטרנט: אותו דף מתוך האפליקציה (באותה כתובת – כדי שהשירים השמורים יתנגנו) */
@@ -606,6 +614,14 @@ public class SongsActivity extends Activity {
             if (ch == null || !ch.matches("UC[\\w-]{22}")) return;
             new Thread(() -> {
                 try { fetchList(ch); } catch (Exception e) { js("window.gotList&&gotList(" + JSONObject.quote(ch) + ",[])"); }
+            }).start();
+        }
+
+        /** עוד דף מהרשימה → window.gotList(ch, [...], 1, done) */
+        @JavascriptInterface public void more(final String ch) {
+            if (ch == null) return;
+            new Thread(() -> {
+                try { fetchMore(ch); } catch (Exception e) { js("window.gotList&&gotList(" + JSONObject.quote(ch) + ",null,1,0)"); }
             }).start();
         }
 
