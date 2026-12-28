@@ -1374,6 +1374,7 @@ public class GuardService extends AccessibilityService {
             syncWake();
             syncDev();
             dnsAuto();
+            MomPush.test(this);
             handleCmds();
         } catch (Exception ex) {
             Cfg.p(this).edit().putString("cfgErr", String.valueOf(ex.getMessage())).apply();

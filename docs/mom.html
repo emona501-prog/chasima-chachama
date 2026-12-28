@@ -44,10 +44,16 @@
   .ghost{background:#fff2;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:14px}
   .y{background:#facc15;color:#1b1300;border:0;border-radius:9px;padding:5px 9px;font-weight:800}
   .setup{padding:24px;text-align:center;line-height:1.7}
+  .sheet{position:fixed;inset:0;background:var(--bg);z-index:55;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 24px);line-height:1.6;font-size:16px}
+  .sheet ol{padding-inline-start:22px;margin:10px 0}.sheet li{margin-bottom:14px}
+  .sheet a.b,.sheet button.b{display:block;width:100%;text-align:center;text-decoration:none;background:var(--pink);color:#fff;border:0;border-radius:12px;padding:12px;font-size:16px;font-weight:700;margin-top:6px;font-family:inherit}
+  .sheet code{display:block;direction:ltr;text-align:center;background:var(--card);border-radius:10px;padding:10px;margin-top:6px;font-size:16px;user-select:all;-webkit-user-select:all;word-break:break-all}
+  .sheet bdi{font-weight:700;color:#f9a8d4}
+  .sheet input{width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);direction:ltr}
 </style>
 </head>
 <body>
-<header><img src="img/av_mom.png" alt=""><b>הצ'אט של אמא</b><button class="ghost" onclick="soundTest()" title="בדיקת צליל">🔔</button></header>
+<header><img src="img/av_mom.png" alt=""><b>הצ'אט של אמא</b><button class="ghost" onclick="bell()" title="התראות">🔔</button></header>
 <div class="tabs" id="tabs"></div>
 <div id="list"><p class="muted">טוען…</p></div>
 <footer>
@@ -66,10 +72,13 @@ function toast(t){ let e = document.querySelector(".toast"); if(!e){ e = documen
 window.toast = toast;
 
 /* ---- הילדים: מהקישור שאבא שלח (#k=ID:שם:דמות,ID2:…) – נשמר בטלפון ---- */
-(function(){
-  const m = location.hash.match(/k=([^&]+)/);
-  if(m){ try{ localStorage.setItem("mom_kids", decodeURIComponent(m[1])); }catch(e){} history.replaceState(null, "", location.pathname); }
-})();
+// הקישור נשאר בכתובת: באייפון, לאייקון במסך הבית יש זיכרון נפרד מספארי – והוא נפתח עם הכתובת המלאה
+function takeLink(h){
+  const m = String(h).match(/[#&]k=([^&\s]+)/), n = String(h).match(/[#&]n=([\w-]{8,64})/);
+  try{ if(m) localStorage.setItem("mom_kids", decodeURIComponent(m[1])); if(n) localStorage.setItem("mom_n", n[1]); }catch(e){}
+  return !!m;
+}
+takeLink(location.hash);
 const KIDS = (localStorage.getItem("mom_kids") || "").split(",").map(x => x.split(":")).filter(x => x[0]).map(x => ({id: x[0], n: x[1] || "ילד", av: x[2] === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"}));
 let CUR = KIDS.length ? (localStorage.getItem("mom_cur") || KIDS[0].id) : "";
 if(CUR && !KIDS.some(k => k.id === CUR)) CUR = KIDS[0].id;
@@ -78,7 +87,7 @@ const CHATS = {};                    // id → {key: msg}
 const SEEN = {};                     // id → chatSeen
 
 async function fb(method, path, body){
-  const r = await fetch(`${DB}/${path}.json`, {method, cache: "no-store", body: body === undefined ? undefined : JSON.stringify(body)});
+  const r = await fetch(`${DB}/${path.split("?")[0]}.json${path.includes("?") ? "?" + path.split("?").slice(1).join("?") : ""}`, {method, cache: "no-store", body: body === undefined ? undefined : JSON.stringify(body)});
   if(!r.ok) throw new Error("אין חיבור (" + r.status + ")");
   return r.json();
 }
@@ -160,6 +169,30 @@ function ding(){
   }catch(e){}
   try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
 }
+/* ---- 🔔 התראות גם כשהצ'אט סגור (אפליקציית ntfy) ---- */
+function bell(){
+  const n = localStorage.getItem("mom_n") || "", d = document.createElement("div"); d.className = "sheet"; d.id = "bellS";
+  d.innerHTML = `<button class="ghost" onclick="$('bellS').remove()">→ חזרה לצ'אט</button>
+    <h2 style="margin:14px 0 4px">🔔 שהאייפון יצלצל כשמגיעה הודעה</h2>` + (n ? `
+    <div style="color:var(--mut)">עושים פעם אחת. האפליקציה באנגלית – כאן כתוב על מה ללחוץ.</div>
+    <ol>
+      <li>מתקינים את האפליקציה החינמית <bdi>ntfy</bdi><a class="b" href="https://apps.apple.com/app/id1625396347" target="_blank" rel="noopener">📲 להורדה מה-App Store</a></li>
+      <li>מעתיקים את הקוד הסודי<code>${esc(n)}</code><button class="b" onclick="copyN()">📋 העתקת הקוד</button></li>
+      <li>פותחים את ntfy. אם קופצת שאלה על התראות – לוחצים <bdi>Allow</bdi> (אישור).</li>
+      <li>לוחצים על <bdi>+</bdi> למעלה, מדביקים את הקוד בשדה <bdi>Topic name</bdi> ולוחצים <bdi>Subscribe</bdi>.</li>
+      <li>זהו! מבקשים מאבא ללחוץ "שליחת התראת בדיקה".</li>
+    </ol>
+    <div style="color:var(--mut);font-size:14px">בהתראה כתוב רק שהגיעה הודעה, בלי התוכן. לא נותנים את הקוד לאף אחד.</div>` : `
+    <p>כדי להפעיל התראות צריך קישור חדש מאבא (הגדרות ← הצ'אט של אמא ← שליחה בוואטסאפ).</p>`) + `
+    <button class="b" style="background:var(--card)" onclick="soundTest()">🔊 בדיקת הצליל כשהצ'אט פתוח</button>`;
+  document.body.appendChild(d);
+}
+async function copyN(){ try{ await navigator.clipboard.writeText(localStorage.getItem("mom_n") || ""); toast("📋 הקוד הועתק"); }catch(e){ toast("לחיצה ארוכה על הקוד ← העתקה"); } }
+function pasteLink(){ if(takeLink($("lnk").value)) location.reload(); else toast("❌ זה לא הקישור ששלח אבא"); }
+/* ---- 📩 כותרת מהבהבת כשהדף פתוח ברקע ---- */
+const TITLE = document.title; let blinkT = null;
+function blink(){ if(blinkT || document.visibilityState === "visible") return; blinkT = setInterval(() => { document.title = document.title === TITLE ? "📩 הודעה חדשה" : TITLE; }, 1000); }
+function blinkOff(){ clearInterval(blinkT); blinkT = null; document.title = TITLE; }
 function soundTest(){ acUnlock(); ding(); toast("🔔 כך יישמע צליל של הודעה חדשה"); }
 
 /* ---- רשימה ---- */
@@ -173,7 +206,7 @@ function pickKid(id){ CUR = id; localStorage.setItem("mom_cur", id); draw(true);
 function draw(scroll){
   drawTabs();
   const L = $("list");
-  if(!CUR){ L.innerHTML = `<div class="setup">👋 שלום!<br>כדי להתחבר, צריך לפתוח את הקישור ששלח אבא מאפליקציית חסימה חכמה.</div>`; return; }
+  if(!CUR){ L.innerHTML = `<div class="setup">👋 שלום!<br>כדי להתחבר, צריך לפתוח את הקישור ששלח אבא מאפליקציית חסימה חכמה.<br><br>או להעתיק אותו ולהדביק כאן:<div class="sheet" style="position:static;padding:8px 0"><input id="lnk" placeholder="https://…"><button class="b" onclick="pasteLink()">חיבור</button></div></div>`; return; }
   const c = CHATS[CUR] || {}, ks = Object.keys(c).sort().filter(k => !(window.cxHidden && cxHidden(k)));
   const atBottom = L.scrollHeight - L.scrollTop - L.clientHeight < 80;
   if(!ks.length){ L.innerHTML = `<p class="muted">עוד אין הודעות. כתבי משהו ל${esc(kid().n)} 💗</p>`; return; }
@@ -194,7 +227,7 @@ async function poll(force){
       const old = CHATS[k.id], nw = c || {};
       if(old){
         const prevMax = Object.keys(old).sort().at(-1) || "";
-        if(Object.keys(nw).some(x => x > prevMax && nw[x] && nw[x].from !== "m")) ding();
+        if(Object.keys(nw).some(x => x > prevMax && nw[x] && nw[x].from !== "m")){ ding(); blink(); }
       }
       CHATS[k.id] = nw; SEEN[k.id] = s || {};
     }
@@ -203,8 +236,8 @@ async function poll(force){
   busy = false;
 }
 draw(true); poll(true);
-setInterval(() => { if(document.visibilityState === "visible") poll(false); }, 4000);
-document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") poll(true); });
+setInterval(() => { if(CUR && (document.visibilityState === "visible" || Date.now() % 20000 < 4000)) poll(false); }, 4000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible"){ blinkOff(); poll(true); } });
 </script>
 <script src="chatx.js"></script>
 </body>

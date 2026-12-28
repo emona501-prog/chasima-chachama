@@ -528,6 +528,10 @@ public class SulamActivity extends Activity {
                             || (q.equals(me + "cfg/deal") && "GET".equals(method)) || q.equals(me + "deal/prop"));
                     if (!okPath) throw new Exception("נתיב לא מורשה");
                     res = Fb.raw(method, path, body == null || body.isEmpty() ? null : body);
+                    if ("POST".equals(method) && q.equals(me + "chat") && body != null) {   // 🔔 התראה לאמא
+                        final android.content.Context a = getApplicationContext();
+                        new Thread(() -> MomPush.onChat(a, body)).start();
+                    }
                 } catch (Exception e) { ok = 0; res = String.valueOf(e.getMessage()); }
                 final String js = "window.__scb&&__scb(" + JSONObject.quote(cbId) + "," + ok + "," + JSONObject.quote(res == null ? "" : res) + ")";
                 runOnUiThread(() -> { try { web.evaluateJavascript(js, null); } catch (Exception ignored) {} });
