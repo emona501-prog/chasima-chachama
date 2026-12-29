@@ -40,7 +40,7 @@ window.lvlRate = function(key){
 /** תפילה בכוונה, בזמן ובלי דיבורים. סימון ישן: 2 + "בזמן"; סימון חדש (16.12): ⏰ z · 🤐 r · 💯 m */
 function prayOk(v, pid, tid){
   const x = v[pid]; if(!x || v[tid]) return false;
-  return typeof x === "object" ? !!(x.b && x.z && x.r && x.m) : (+x === 2 && !!v[pid+"_ot"]);
+  return typeof x === "object" ? !!(x.b && !x.l && x.z && x.r && x.m) : (+x === 2 && !!v[pid+"_ot"]);
 }
 /** נקודות שנספרות בשער המיוחד */
 window.specialPts = function(key){
@@ -63,6 +63,7 @@ window.lvlTag = function(it, v, key){
   if(ok) return `<span class="lvt">🪙 עוד +${Math.round(itemPts(it, x) * (100 / r - 1))} לקופה</span>`;
   if(st) return `<span class="lvt">🪙 ${r} = ₪1</span>`;
   if(v[pr[1]]) return `<span class="lvt" style="opacity:.6">🪙 דיברת באמצע – בלי תוספת הדרגה</span>`;
+  if(prObj(x).x) return ""; if(prObj(x).l) return `<span class="lvt" style="opacity:.6">🪙 אחרי הזמן – בלי תוספת הדרגה</span>`;
   const o = prObj(x), miss = [["z","⏰ בזמן"],["r","🤐 רצופה"],["m","💯 מאה אחוז"]].filter(a => !o[a[0]]).map(a => a[1]).join(" + ");
   return `<span class="lvt">🪙 שווה יותר (${r} = ₪1) עם ${miss || "✅ התפללתי"}</span>`;
 };
@@ -144,6 +145,14 @@ window.lvlAnn = function(full){
   $("modal").innerHTML = `<div class="modal"><div class="box" style="max-height:88vh;overflow:auto">${full ? long : short}</div></div>`;
   if(!full){ try{ celebrate(); }catch(e){} }
 };
+/* ---------- 🙏 מה חדש בתפילה (פעם אחת) ---------- */
+(function wait(n){ setTimeout(() => { try{
+  if(IS_D || CHATONLY || LS.get("prNew") || !LS.get("lvlAnn")) return;
+  const intro = $("intro"); if((intro && !intro.classList.contains("hide") && getComputedStyle(intro).display !== "none") || $("modal").innerHTML) return n < 60 ? wait(n+1) : 0;
+  LS.set("prNew", "1");
+  const s = items().find(i => i.id==="shacharit"), k = items().find(i => i.id==="ks"); if(!s || !k || !s.pw) return;
+  showModal("🙏", "חדש בתפילה!", `<div style="text-align:right;line-height:1.75">👥 <b>במניין</b> – ${s.pw.p} נקודות · 👤 <b>ביחיד</b> – ${s.pw.y}<br>➕ כל התוספות (בזמן, שלמה, רצופה, מאה אחוז) כמו קודם<br>📖 <b>קריאת שמע בזמנה</b> – ${k.o[1].p} נקודות, ומוקדם לפי המגן אברהם – ${k.o[2].p}!<br>⏰ השעות של כל יום כתובות בסולם, ויש תזכורת<br>⚠️ עבר זמן קריאת שמע −${Math.abs(k.o[3].p)} · שחרית אחרי הזמן −${s.lt} · לא התפללתי −${s.ms}<br>🎯 ממחר ראש הסולם: <b>${D.set.target}</b> נקודות</div>`, "💪 אני בפנים!");
+}catch(e){} }, 1500); })(0);
 window.lvlSeen = function(go){
   LS.set("lvlAnn", "1"); closeModal();
   if(go){ try{ celebrate(); praise("top"); }catch(e){} }
