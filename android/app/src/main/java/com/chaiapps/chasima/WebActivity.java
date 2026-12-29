@@ -118,6 +118,14 @@ public class WebActivity extends Activity {
                 return null;
             }
         });
+        // כפתור הורדה בתוך אתר: לא מתקין לבד (אפשר להגיע משם לכל משחק) – שולח לאבא, ואבא מחזיר את הקישור אם הוא מאשר
+        web.setDownloadListener((u, ua, cd, mime, len) -> {
+            if (!u.startsWith("http")) return;
+            new Thread(() -> {
+                boolean sent = ChatActivity.sendMsg(getApplicationContext(), "🙋 אבא, אפשר להוריד את זה? אם כן – שלח לי בחזרה את הקישור:\n" + u);
+                runOnUiThread(() -> android.widget.Toast.makeText(WebActivity.this, sent ? "📩 שלחתי לאבא בקשה להוריד. כשהוא ישלח את הקישור – לוחצים עליו בצ'אט" : "❌ אין אינטרנט", android.widget.Toast.LENGTH_LONG).show());
+            }).start();
+        });
         setContentView(web);
         web.loadUrl(url.startsWith("http") ? url : "https://" + url);
         h.postDelayed(guard, 20000);

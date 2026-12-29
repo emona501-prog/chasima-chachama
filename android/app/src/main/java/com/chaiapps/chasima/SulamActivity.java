@@ -260,7 +260,11 @@ public class SulamActivity extends Activity {
                     java.util.Set<String> ds = new java.util.HashSet<>(Cfg.p(SulamActivity.this).getStringSet("dadSites", new java.util.HashSet<>()));
                     ds.add(hst.replaceFirst("^www\\.", ""));
                     Cfg.p(SulamActivity.this).edit().putStringSet("dadSites", ds).apply();
-                    startActivity(new Intent(SulamActivity.this, WebActivity.class).putExtra("open", url.trim()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    // 📲 קישור הורדה ישיר לאפליקציה → מוריד ומתקין; אתר רגיל → הדפדפן הבטוח
+                    android.widget.Toast.makeText(SulamActivity.this, "🔗 פותח את הקישור מאבא…", android.widget.Toast.LENGTH_SHORT).show();
+                    DadApk.runUrl(SulamActivity.this, url.trim(),
+                            m -> { if (web != null) web.evaluateJavascript("toast(" + JSONObject.quote(m) + ")", null); },
+                            () -> { if (!isFinishing()) startActivity(new Intent(SulamActivity.this, WebActivity.class).putExtra("open", url.trim()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
                 } catch (Exception ignored) {}
             });
         }
