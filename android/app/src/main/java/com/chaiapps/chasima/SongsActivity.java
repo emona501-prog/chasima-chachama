@@ -268,20 +268,27 @@ public class SongsActivity extends Activity {
 
     /** כל הסרטונים של ערוץ (דף רשימת ההעלאות + דפי המשך). כל דף נשלח מיד לדף השירים */
     private void fetchList(String ch) throws Exception {
-        String h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he");
+        // דף הרשימה לפעמים לא מעודכן (בעיקר בערוצים גדולים / בסינון) – לכן מוסיפים בראש את ה-RSS של הערוץ: 15 החדשים ביותר
         JSONArray out = new JSONArray();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        String tok = parseChunk(h, out, seen);
-        if (out.length() == 0) {   // גיבוי: ה-RSS של הערוץ (15 האחרונים)
+        try {
             String x = ytGet("https://www.youtube.com/feeds/videos.xml?channel_id=" + ch);
             java.util.regex.Matcher e = java.util.regex.Pattern.compile("<yt:videoId>([\\w-]{11})</yt:videoId>.*?<title>([^<]*)</title>", java.util.regex.Pattern.DOTALL).matcher(x);
             while (e.find()) if (seen.add(e.group(1))) out.put(new JSONObject().put("id", e.group(1)).put("t", android.text.Html.fromHtml(e.group(2)).toString()));
-        }
+        } catch (Exception ignored) {}
+        if (out.length() == 0) try {   // אין RSS כרגע → 12 הראשונים מלשונית "סרטונים"
+            JSONArray v = new JSONArray();
+            parseChunk(ytGet("https://www.youtube.com/channel/" + ch + "/videos?hl=he"), v, new java.util.HashSet<>());
+            for (int k = 0; k < Math.min(12, v.length()); k++) if (seen.add(v.getJSONObject(k).getString("id"))) out.put(v.get(k));
+        } catch (Exception ignored) {}
+        String h = "", tok = null;
+        boolean okList = false;
+        try { h = ytGet("https://www.youtube.com/playlist?list=UU" + ch.substring(2) + "&hl=he"); int n = out.length(); tok = parseChunk(h, out, seen); okList = tok != null || out.length() > n; } catch (Exception ignored) {}
         java.util.regex.Matcher km = java.util.regex.Pattern.compile("\"INNERTUBE_API_KEY\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
         java.util.regex.Matcher vm = java.util.regex.Pattern.compile("\"INNERTUBE_CLIENT_VERSION\"\\s*:\\s*\"([^\"]+)\"").matcher(h);
         if (km.find()) ytKey = km.group(1);
         if (vm.find()) ytVer = vm.group(1);
-        nextTok.put(ch, tok == null ? "" : tok);
+        if (okList) nextTok.put(ch, tok == null ? "" : tok);
         js("window.gotList&&gotList(" + JSONObject.quote(ch) + "," + out + ")");
     }
 
@@ -664,7 +671,7 @@ public class SongsActivity extends Activity {
     protected void onPause() { super.onPause(); Voice.stopLoop(); }
 
     @Override
-    protected void onResume() { super.onResume(); if (voiceWanted) Voice.startLoop(this, web); }
+    protected void onResume() { super.onResume(); if (voiceWanted) Voice.startLoop(this, web); if (web != null) js("window.onSongsResume&&onSongsResume()"); }
 
     @Override
     public void onRequestPermissionsResult(int rc, String[] p, int[] g) {

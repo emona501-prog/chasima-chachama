@@ -56,7 +56,7 @@
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v16</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v17</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -128,7 +128,7 @@ function draw(){
 const RH = 82, PAD = 5;               // גובה שורה, שורות עודפות בכל צד
 let VL = [], VN = new Map(), vRaf = 0;
 function vRow(i){ const id = ids[i];
-  return `<span class="i">${i===cur?"🔊":i+1}</span><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div class="n">${esc(ttl(id))}</div>${NAT ? `<button class="star" onclick="event.stopPropagation();favT('${id}')">${isFav(id) ? "★" : "☆"}</button>` : ""}`; }
+  return `<span class="i">${i===cur?"🔊":i+1}</span><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div class="n">${isNew(id) ? '<b style="color:#86efac">חדש · </b>' : ""}${esc(ttl(id))}</div>${NAT ? `<button class="star" onclick="event.stopPropagation();favT('${id}')">${isFav(id) ? "★" : "☆"}</button>` : ""}`; }
 function vRange(){ const t = $("vbox").getBoundingClientRect().top;
   return [Math.max(0, Math.floor(-t / RH) - PAD), Math.min(VL.length, Math.ceil((innerHeight - t) / RH) + PAD)]; }
 function vPaint(all){
@@ -206,7 +206,15 @@ function onStateChange(e){
   }
 }
 // ===== ▶ נגן דף-הצפייה (מצב האפליקציה) =====
-function natList(){ if(CI < 0) return; const c = CHS[CI]; if(NAT && c && c.id) try{ app().list(c.id); }catch(e){} }
+let lastRef = {};                      // מתי כל ערוץ רוענן לאחרונה
+function natList(){ if(CI < 0) return; const c = CHS[CI]; if(NAT && c && c.id) try{ lastRef[c.id] = Date.now(); app().list(c.id); }catch(e){} }
+/* 🔄 שיעורים חדשים: מרעננים כשחוזרים למסך, בלחיצה חוזרת על הערוץ, וכל 10 דקות */
+function freshen(minMs){ const c = CHS[CI]; if(CI >= 0 && c && c.id && !moreBusy && Date.now() - (lastRef[c.id]||0) > minMs) natList(); }
+window.onSongsResume = () => freshen(60000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") freshen(60000); });
+setInterval(() => { if(document.visibilityState === "visible") freshen(600000); }, 60000);
+const NEWV = LS.get("newV", {});       // סרטונים שנוספו לערוץ ב-3 הימים האחרונים {id: זמן}
+const isNew = id => NEWV[id] && Date.now() - NEWV[id] < 3*864e5;
 window.gotList = (ch, arr, add, done) => {
   if(add){   // ➕ עוד חלק מהרשימה
     if(moreBusy === ch) moreBusy = "";
@@ -218,11 +226,13 @@ window.gotList = (ch, arr, add, done) => {
     if(CHS[CI] && CHS[CI].id === ch){ ids = IDS[ch]; clearTimeout(window.__dl); window.__dl = setTimeout(draw, 300); }
     return;
   }
-  if(!arr || !arr.length){ if(CHS[CI] && CHS[CI].id === ch && !ids.length){ $("list").innerHTML = `<p class="muted">לא הצלחתי לטעון את הסרטונים של הערוץ 😕<br>בדוק אינטרנט ונסה שוב</p>`; } return; }
+  if(!arr || !arr.length){ if(CHS[CI] && CHS[CI].id === ch && !ids.length){ $("list").innerHTML = `<p class="muted">לא הצלחתי לטעון את הסרטונים של הערוץ 😕<br>בדוק אינטרנט ונסה שוב</p>`; } else if(CHS[CI] && CHS[CI].id === ch) vMsg("⚠️ לא הצלחתי לבדוק אם יש חדשים – מוצגת הרשימה השמורה"); return; }
   // מחברים את החדשים לרשימה השמורה – בלי להוריד שוב את כל הערוץ בכל כניסה
   const fresh = arr.map(x => x.id), fs = new Set(fresh), old = IDS[ch] || []; let last = -1;
-  old.forEach((id, i) => { if(fs.has(id)) last = i; });
-  IDS[ch] = last < 0 ? fresh : fresh.concat(old.slice(last + 1));
+  old.forEach((id, i) => { if(i < fresh.length + 20 && fs.has(id)) last = i; });
+  const nw = last < 0 ? [] : fresh.slice(0, 30).filter(id => !old.includes(id));
+  if(nw.length && nw.length < 25){ nw.forEach(id => NEWV[id] = Date.now()); for(const k in NEWV) if(Date.now() - NEWV[k] > 3*864e5) delete NEWV[k]; LS.set("newV", NEWV); if(CHS[CI] && CHS[CI].id === ch) vMsg(nw.length === 1 ? "🆕 נוסף סרטון חדש!" : `🆕 נוספו ${nw.length} סרטונים חדשים!`); }
+  IDS[ch] = last < 0 ? fresh : fresh.concat(old.slice(last + 1).filter(id => !fs.has(id)));
   if(last < 0 && FULL[ch]){ delete FULL[ch]; LS.set("fullCh", FULL); }
   arr.forEach(x => { if(x.t) T[x.id] = x.t; }); LISTED[ch] = 1;
   saveSoon();
@@ -360,6 +370,7 @@ function pickFav(){
   stopLocal(); drawChs(); draw(); showNow();
 }
 function pickCh(i){
+  if(i === CI && CHS[i] && CHS[i].id){ vMsg("🔄 בודק אם יש חדשים…"); return freshen(3000); }
   if(i === CI || !CHS[i]) return;
   if(!CHS[i].id){ CHS[i].fail = 0; drawChs(); vMsg("⏳ טוען את הערוץ…"); try{ app().resolve(CHS[i].u); }catch(e){} CHS[i].want = 1; return; }
   CI = i; UP = "UU" + CHS[i].id.slice(2); cur = -1; ids = IDS[CHS[i].id] || []; scrollTo(0, 0);
