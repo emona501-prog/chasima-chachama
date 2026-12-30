@@ -93,7 +93,7 @@ public class BlockActivity extends Activity {
         android.view.View lock;
         try {
             android.widget.ImageView iv = new android.widget.ImageView(this);
-            iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(getAssets().open("sulam/img/wait.jpg")));
+            iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(getAssets().open(KidIcon.daniel(this) ? "sulam/img/waitD.jpg" : "sulam/img/wait.jpg")));
             iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             iv.setClipToOutline(true);
             GradientDrawable rg = new GradientDrawable(); rg.setCornerRadius(Ui.dp(this, 24)); iv.setBackground(rg);

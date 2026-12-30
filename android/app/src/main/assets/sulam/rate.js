@@ -160,7 +160,7 @@ window.lvlSeen = function(go){
 };
 // פעם ראשונה – קופץ מיד
 (function wait(n){ setTimeout(() => { try{
-  if(LS.get("lvlAnn") || dk(new Date()) < START || CHATONLY) return;
+  if(IS_D || LS.get("lvlAnn") || dk(new Date()) < START || CHATONLY) return;
   const intro = $("intro"); if(intro && !intro.classList.contains("hide") && getComputedStyle(intro).display !== "none" && n < 40) return wait(n+1);   // מחכים שהסרטון ייגמר
   if($("modal").innerHTML) return wait(n+1);
   lvlAnn(false);

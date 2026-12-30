@@ -54,6 +54,7 @@ main{padding:12px;max-width:620px;margin:auto}
 .kid img,.kid svg{width:100%;display:block;filter:drop-shadow(0 6px 8px #0007)}
 .kid.photo{width:40%}
 .kid.photo.top{width:62%}
+.isD .noD{display:none}html:not(.isD) .onlyD{display:none}.isD .kid.photo{width:47%}.isD .kid.photo.top{width:60%}
 .box .e img{height:170px;display:block;margin:auto;filter:drop-shadow(0 6px 10px #0008)}
 .kid.climb .kbody{animation:climb .28s 4 alternate ease-in-out}
 @keyframes climb{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-6%) rotate(3deg)}}
@@ -368,22 +369,25 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
     <p>זה לא מבחן ולא עונש. זה משחק שעוזר לך לראות כמה אתה מצליח – ולאבא לראות ולפרגן לך על כל צעד.</p>
     <h3>איך מסמנים</h3>
     <ul>
-      <li><b>תפילה</b> – בוחרים: לא התפללתי / התפללתי / בכוונה 🔥. בכוונה שווה כמעט כפול.</li>
-      <li><b>לימוד</b> – לוחצים +1 או +5 לפי הדקות (או לוחצים על המספר ומקלידים).</li>
+      <li class="noD"><b>תפילה</b> – בוחרים: לא התפללתי / התפללתי / בכוונה 🔥. בכוונה שווה כמעט כפול.</li>
+      <li><b>לימוד וקריאה</b> – לוחצים +1 או +5 לפי הדקות (או לוחצים על המספר ומקלידים).</li>
       <li><b>עשיתי / לא עשיתי</b> – לוחצים על השורה ומופיע ✓.</li>
-      <li><b>שורות אדומות</b> מורידות נקודות – מסמנים אותן בכנות.</li>
+      <li class="onlyD"><b>🏅 בונוס ידיעות</b> – אבא או אמא בוחנים אותך בתורה, נביא, הלכה או פרשת שבוע. ידעת? מסמנים!</li>
+      <li class="noD"><b>שורות אדומות</b> מורידות נקודות – מסמנים אותן בכנות.</li>
     </ul>
     <p>אפשר לסמן את היום ואת אתמול. בסוף היום – "סיכום היום ושליחה לאבא".</p>
     <h3>המשחק של הסולם</h3>
     <ol>
-      <li><b>מטפסים</b> – כל 15 נקודות = שלב, והשלבים שעברת נצבעים בזהב.</li>
-      <li><b>שלב נשבר</b> – כשמסמנים שורה אדומה, הדמות נתלית ומתנדנדת.</li>
-      <li><b>מצילים</b> – עוד כמה נקודות והשלב מתתקן. ירידה לצורך עלייה!</li>
+      <li><b>מטפסים</b> – כל <span id="gStep">15</span> נקודות = שלב, והשלבים שעברת נצבעים בזהב.</li>
+      <li class="noD"><b>שלב נשבר</b> – כשמסמנים שורה אדומה, הדמות נתלית ומתנדנדת.</li>
+      <li class="noD"><b>מצילים</b> – עוד כמה נקודות והשלב מתתקן. ירידה לצורך עלייה!</li>
       <li><b>ראש הסולם</b> – ביעד היומי אתה בפסגה, מקבל בונוס, ואבא מקבל הודעה.</li>
     </ol>
+<div class="noD">
     <h3>📚 ברסלב PRO</h3>
     <p>היעדים שלך בברסלב PRO (תהלים, תיקון הכללי, שניים מקרא, ליקוטי מוהר״ן וכל ספר) מופיעים בסולם. לוחצים – וזה פותח בדיוק את המקום של היום. מסמנים ✓ בברסלב PRO – והנקודות עולות בסולם לבד!</p>
     <p>רוצה יעד חדש? "➕ תכנון יעד חדש" – בוחרים מה וכמה כל יום, ואבא כבר דואג שהכול יסתדר.</p>
+</div>
     <h3>🎯 אתגרי בונוס</h3>
     <p>כל יום נפתחים 3 אתגרים מפתיעים – בבוקר, בצהריים ובערב: לשחק עם אחיך, לעזור בבית, לקרוא מעשייה… עשית? לוחצים "✅ עשיתי!" והבונוס נכנס. ביום שישי – אתגרי שבת, ובונוס מיוחד על שניים מקרא אם עוד לא קראת השבוע.</p>
     <h3>הקופה והפרסים</h3>
@@ -391,7 +395,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
     <h3>הכללים שלנו</h3>
     <ol>
       <li><b>מסמנים רק אמת.</b> הסולם שווה משהו רק כשהוא אמיתי. אני סומך עליך.</li>
-      <li><b>גם האדום בכנות.</b> מי שמסמן בכנות הוא גיבור אמיתי – וזה משמח אותי יותר מהנקודות.</li>
+      <li class="noD"><b>גם האדום בכנות.</b> מי שמסמן בכנות הוא גיבור אמיתי – וזה משמח אותי יותר מהנקודות.</li>
       <li><b>יום חלש זה לא סוף העולם.</b> מחר מתחילים מחדש. אין שום ייאוש בעולם כלל!</li>
       <li><b>יש לך רעיון?</b> כתוב אותו בתיבה למטה 👇</li>
     </ol>
@@ -548,6 +552,7 @@ const KIDC = (()=>{ try{ return JSON.parse(NB.kid()) || {}; }catch(e){ return {}
 const KIDN = () => (KIDC.name || "נחמן").split(" ")[0];
 const KIDAV = () => KIDC.av === "daniel" ? "img/av_daniel.png" : "img/av_kid.png";
 const IS_D = KIDC.prof === "d" || (!KIDC.prof && KIDC.av === "daniel");   // 🧒 סולם של ילד צעיר (דניאל)
+if(IS_D) { document.documentElement.classList.add("isD"); setTimeout(() => { try{ $("gStep").textContent = Math.round(D.set.target/STEPS); }catch(e){} }, 300); }
 const KIMG = () => IS_D ? "img/kidD.png" : "img/kid.png";
 const ID = NB ? NB.id() : "demo";
 const KID = (NB && NB.kidName && NB.kidName()) || LS.get("kid") || "נחמן אשר";
@@ -564,7 +569,14 @@ function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("show");
 function vib(ms){ try{ NB && NB.vibrate(ms); }catch(e){} }
 
 /* ======================= ברירות מחדל ======================= */
-const CATS = [
+const CATS = IS_D ? [
+  {id:"guf",   n:"בוקר טוב וגוף נקי", e:"🚿"},
+  {id:"tfila", n:"ברכות", e:"🙏"},
+  {id:"limud", n:"קריאה וכתיבה", e:"📖"},
+  {id:"bonus", n:"בונוס מיוחד – ידיעות בחומר", e:"🏅"},
+  {id:"midot", n:"מידות ובית", e:"💛"},
+  {id:"avoda", n:"עוד משימות", e:"✨"},
+] : [
   {id:"tfila", n:"תפילה", e:"🙏"},
   {id:"limud", n:"לימוד תורה", e:"📖"},
   {id:"avoda", n:"עבודת ה׳", e:"✨"},
@@ -579,9 +591,9 @@ const PR_HINT = {z:"מתחילת התפילה", s:"מההתחלה עד הסוף"
 // 🎨 אייקוני תלת-מימד לסעיפים (ic/<id>.png) – אם אין, אימוג׳י
 const ICON_IDS = ["bed","tidy","shacharit","mincha","arvit","talk","lm","lh","lt","chumash","smt","gmara","tehilim","mikve","hitbo","brachot","chesed","shower","teeth","room","meal","sleep","take_chen","take_dan","help","kibud","angry"];
 const KS_DEF = {id:"ks", n:"קריאת שמע בזמנה", e:"📖", c:"tfila", t:"ch", o:[{n:"לא סימנתי",p:0},{n:"✅ עד סוף הזמן (הגר״א)",p:10},{n:"🌅 מוקדם – עד המגן אברהם",p:15},{n:"❌ עבר הזמן",p:-10}]};
-const ICD_IDS = ["kibud","room","laundry","reading","tora","brachot","wake","sister","hasaga"];
+const ICD = {kibud:"kibud", aron:"room", laundry:"laundry", reading:"reading", brachot1:"brachot", wake:"wake", kn_tora:"tora", hasaga:"hasaga"};
 function ie(it, px){
-  if(IS_D && ICD_IDS.includes(it.id)) return `<img class="i3d" src="icd/${it.id}.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
+  if(IS_D && ICD[it.id]) return `<img class="i3d" src="icd/${ICD[it.id]}.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
   if(it.id === "ks") return `<img class="i3d" src="img/ksm.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
   if(it.id === "hasaga") return `<img class="i3d" src="icd/hasaga.jpg" alt="" style="width:${px||30}px;height:${px||30}px;border-radius:50%;object-fit:cover">`;
   const id = /^talk_/.test(it.id) ? "talk" : it.id;
@@ -621,26 +633,22 @@ const DEF_ITEMS = [
 ];
 // 🧒 הסולם של דניאל (גיל 9)
 const DEF_ITEMS_D = [
-  {id:"wake",     n:"קמתי בבוקר כמו אריה 🦁", e:"🦁", c:"guf", t:"chk", p:10},
-  {id:"shacharit",n:"תפילת שחרית", e:"🌅", c:"tfila", t:"chk", p:10},
-  {id:"mincha",   n:"תפילת מנחה", e:"☀️", c:"tfila", t:"chk", p:6},
-  {id:"arvit",    n:"תפילת ערבית / קריאת שמע", e:"🌙", c:"tfila", t:"chk", p:6},
-  {id:"brachot",  n:"ברכות ראשונות ואחרונות", e:"🍎", c:"tfila", t:"chk", p:5},
-  {id:"bmz",      n:"ברכת המזון", e:"🍞", c:"tfila", t:"chk", p:5},
-  {id:"tora",     n:"לימוד תורה", e:"📖", c:"limud", t:"min", p:2, max:30},
-  {id:"sifrei",   n:"ספרי רבנו", e:"📘", c:"limud", t:"min", p:2, max:30},
-  {id:"reading",  n:"קריאה בספר", e:"📚", c:"limud", t:"min", p:1, max:30},
-  {id:"hitbo",    n:"התבודדות", e:"🌳", c:"avoda", t:"min", p:2, max:15},
-  {id:"hasaga",   n:"השגה יומית – לספר לאבא 💡", e:"💡", c:"avoda", t:"chk", p:10},
-  {id:"angry_w",  n:"התגברתי על הכעס", e:"💪", c:"midot", t:"chk", p:10},
-  {id:"angry",    n:"התעצבנתי / דיברתי לא יפה", e:"😤", c:"midot", t:"neg", p:5},
-  {id:"kibud",    n:"כיבוד הורים", e:"👨‍👩‍👦", c:"midot", t:"chk", p:10},
-  {id:"sister",   n:"שמרתי על אחותי הקטנה", e:"👧", c:"midot", t:"chk", p:10},
-  {id:"help",     n:"עזרתי בבית", e:"🧹", c:"midot", t:"chk", p:10},
-  {id:"room",     n:"סדר וארגון בחדר", e:"🛏️", c:"guf", t:"chk", p:10},
-  {id:"laundry",  n:"החזרתי כביסה למקום", e:"🧺", c:"guf", t:"chk", p:5},
+  {id:"wake",     n:"קמתי בבוקר בשמחה", e:"☀️", c:"guf", t:"chk", p:10},
   {id:"shower",   n:"מקלחת", e:"🚿", c:"guf", t:"chk", p:10},
   {id:"sleep",    n:"הלכתי לישון בזמן", e:"😴", c:"guf", t:"chk", p:10},
+  {id:"brachot1", n:"ברכות ראשונות", e:"🍎", c:"tfila", t:"chk", p:5},
+  {id:"brachot2", n:"ברכות אחרונות", e:"🍞", c:"tfila", t:"chk", p:5},
+  {id:"reading",  n:"קריאה בקול רם", e:"📚", c:"limud", t:"min", p:1, max:20},
+  {id:"write",    n:"כתיבה יפה ולאט", e:"✍️", c:"limud", t:"chk", p:10},
+  {id:"kn_tora",  n:"ידעתי את החומר בתורה", e:"📜", c:"bonus", t:"chk", p:15},
+  {id:"kn_navi",  n:"ידעתי את החומר בנביא", e:"📖", c:"bonus", t:"chk", p:15},
+  {id:"kn_hal",   n:"ידעתי את החומר בהלכה", e:"⚖️", c:"bonus", t:"chk", p:15},
+  {id:"kn_par",   n:"ידעתי את פרשת השבוע", e:"🕯️", c:"bonus", t:"chk", p:15},
+  {id:"kibud",    n:"כיבוד הורים", e:"👨‍👩‍👦", c:"midot", t:"chk", p:10},
+  {id:"help",     n:"עזרתי בבית", e:"🧹", c:"midot", t:"chk", p:10},
+  {id:"room",     n:"חדר נקי", e:"🛏️", c:"midot", t:"chk", p:10},
+  {id:"aron",     n:"ארון מסודר", e:"👕", c:"midot", t:"chk", p:10},
+  {id:"laundry",  n:"החזרתי כביסה למקום", e:"🧺", c:"midot", t:"chk", p:5},
 ];
 const DEF_PRIZES = [
   {id:"m5",  n:"5 ₪ לקופה", e:"🪙", cost:500, k:"money"},
@@ -649,7 +657,7 @@ const DEF_PRIZES = [
   {id:"tr",  n:"ממתק / ארטיק", e:"🍦", cost:300, k:"gift"},
   {id:"big", n:"מתנה מיוחדת לבחירה", e:"🎁", cost:5000, k:"gift"},
 ];
-const DEF_SET = () => IS_D ? ({target:100, bonus:20, rate:100, bpPts:10, items:JSON.parse(JSON.stringify(DEF_ITEMS_D)), prizes:DEF_PRIZES, prof:"d", at:0})
+const DEF_SET = () => IS_D ? ({target:80, bonus:20, rate:100, bpPts:10, items:JSON.parse(JSON.stringify(DEF_ITEMS_D)), prizes:DEF_PRIZES, prof:"d", dv:2, at:0})
                             : ({target:150, bonus:30, rate:100, bpPts:15, items:DEF_ITEMS, prizes:DEF_PRIZES, at:0});
 function migratePr(set){
   let ch = false;
@@ -686,6 +694,8 @@ function load(){
   let o = {};
   try{ o = JSON.parse(LS.get("sulam")||"{}"); }catch(e){}
   if(!o.set || (IS_D && o.set.prof !== "d")) o.set = DEF_SET();
+  // 🧒 הסולם החדש של דניאל (31.12): המשימות שאבא קבע. הפרסים וההגדרות האחרות נשארים
+  if(IS_D && o.set.dv !== 2){ const w = o.set; o.set = Object.assign(DEF_SET(), {prizes: w.prizes || DEF_PRIZES, at: Date.now()}); if(w.wheel) o.set.wheel = w.wheel; }
   if(IS_D){ o.days = o.days || {}; o.kupa = o.kupa || {}; o.msg = o.msg || {}; o.ideas = o.ideas || {}; o.box = o.box || {}; o.arch = o.arch || {}; return o; }   // 🧒 דניאל – בלי ההוספות של נחמן
   // 💡 השגה יומית – לספר לאבא
   if(o.set.items && !o.set.items.some(i=>i.id==="hasaga")){ const k = o.set.items.findIndex(x=>x.id==="hitbo"); o.set.items.splice(k<0 ? o.set.items.length : k+1, 0, {id:"hasaga", n:"השגה יומית – לספר לאבא 💡", e:"💡", c:"avoda", t:"chk", p:10}); o.set.at = Date.now(); }
@@ -776,13 +786,13 @@ async function pull(first){
   if(!NB) return;
   try{
     const set = await fb("GET","set");
-    if(set && (set.at||0) > (D.set.at||0) && !(IS_D && set.prof !== "d")) {
+    if(set && (set.at||0) > (D.set.at||0) && !(IS_D && (set.prof !== "d" || set.dv !== 2))) {
       const was = D.set; D.set = Object.assign(DEF_SET(), set);
       if(!D.set.tHist && was.tHist) D.set.tHist = was.tHist;
       if(D.set.items) migratePr(D.set);
       if(!IS_D && was.pv2 && +was.target && +D.set.target !== +was.target){ D.set.tHist = (D.set.tHist||[]).filter(x => x.u < dk(new Date())).concat({u: dk(new Date()), t: +was.target}); D.set.at = Math.max(Date.now(), (D.set.at||0)+1); enqueue("PUT","set", D.set); }
       save(); renderAll(); }
-    else if(!set || (D.set.at||0) > (set.at||0)) enqueue("PUT","set", D.set);
+    else if(!set || (D.set.at||0) > (set.at||0) || (IS_D && set.dv !== 2)) enqueue("PUT","set", D.set);
     const kupa = await fb("GET","kupa") || {};
     const before = JSON.stringify(D.kupa);
     for(const k in kupa) D.kupa[k] = kupa[k];
@@ -1019,7 +1029,7 @@ function placeKid(st, anim){
   kid.classList.toggle("hang", st.brk.length > 0);
   // בראש הסולם – התמונה של הניצחון
   const im = kid.querySelector("img");
-  if(im){ const want = IS_D ? KIMG() : st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)){ im.onerror = null; im.src = want; } kid.classList.toggle("top", st.top); }
+  if(im){ const want = st.top ? (IS_D ? "img/kidD_top.png" : "img/kid_top.png") : KIMG(); if(!im.src.endsWith(want)){ im.onerror = null; im.src = want; } kid.classList.toggle("top", st.top); }
   if(anim){ kid.classList.remove("climb","joy"); void kid.offsetWidth; kid.classList.add(anim); setTimeout(()=>kid.classList.remove(anim), 3200); }
 }
 const stepFor = pts => Math.min(STEPS, Math.max(1, Math.floor(pts / (targetFor(dk(new Date()))/STEPS)) || 1));
@@ -1087,7 +1097,7 @@ function renderTable(){
     const its = items().filter(it => it.c===c.id && (!it.hid || v[it.id]));
     if(!its.length) continue;
     let sum = 0; for(const it of its) sum += itemPts(it, v[it.id]);
-    h += `<div class="card cat"><h3>${["tfila","limud","avoda","guf","midot"].includes(c.id) ? `<img class="i3d" src="ic/cat_${c.id}.png" style="width:30px;height:30px">` : c.e} ${esc(c.n)}<small>${P(sum)}</small></h3>`;
+    h += `<div class="card cat"${c.id==="bonus" ? ' style="border:2px solid #fbbf24;box-shadow:0 0 18px #fbbf2455"' : ""}><h3>${["tfila","limud","avoda","guf","midot"].includes(c.id) ? `<img class="i3d" src="ic/cat_${c.id}.png" style="width:30px;height:30px">` : c.e} ${esc(c.n)}<small>${P(sum)}</small></h3>`;
     for(const it of its){
       const val = v[it.id], on = itemOn(it, val);
       const bad = it.t==="neg" || itemPts(it, val) < 0;
@@ -1143,7 +1153,7 @@ function wheelState(key){
   const day = D.days[key] || {v:{}}, v = day.v || {};
   const st = calc(key), target = targetFor(key), miss = [];
   if(!st.top) miss.push({e:"🪜", n:`עוד ${Math.max(0, target - st.raw)} נקודות לראש הסולם`});
-  if(IS_D){ if(!v.shacharit) miss.push({e:"🌅", n:"תפילת שחרית"}); return {ok: !miss.length, miss, bad: [], spun: day.wh || null}; }
+  if(IS_D){ return {ok: !miss.length, miss, bad: [], spun: day.wh || null}; }
   if(!fullPrayer(v)) miss.push({e:"🙏", n:"תפילה אחת שלמה (📖)"});
   if(!v.take_chen && !v.take_dan) miss.push({e:"👧👦", n:"לקחת את חן או את דניאל"});
   return {ok: !miss.length, miss, bad: [], spun: day.wh || null};
@@ -1160,6 +1170,7 @@ function renderWheel(){
   box.innerHTML = `<div class="card wcard lk" onclick="wheelInfo()"><div class="wico">🔒</div><div style="flex:1"><b>גלגל המזל 🎡</b><div class="muted">נפתח כשמשלימים ${w.miss.length===1?"עוד דבר אחד":`עוד ${w.miss.length} דברים`}:</div>${w.miss.length?`<div class="muted" style="font-size:12px">${list}</div>`:""}</div></div>`;
 }
 function wheelInfo(){
+  if(IS_D) return showModal("🎡", "איך פותחים את גלגל המזל?", `מגיעים לראש הסולם (${targetFor(VIEW)} נקודות) – והגלגל נפתח! סיבוב אחד ביום.`, "💪 קדימה!");
   showModal("🎡", "איך פותחים את גלגל המזל?", `סיבוב אחד ביום, כשמשלימים את שלושת הדברים:<br><br>🪜 <b>ראש הסולם</b> (${targetFor(VIEW)} נקודות)<br>🙏 <b>תפילה אחת שלמה</b> – מההתחלה עד הסוף (📖)<br>👧👦 <b>לקחת את חן או את דניאל</b><br><br>בגלגל יש נקודות ופרסים אמיתיים! 🎁`, "הבנתי 💪");
 }
 let wheelWasOk = null;
@@ -1251,7 +1262,7 @@ function setVal(id, val, srcEl){
   else if(fixed){ anim = "joy"; SFX.fix(); praise("fix"); sparkle(); }
   else if(st.top && !before.top){ anim = "joy"; vib(200);
     playIntro(6.6, () => { SFX.top(); celebrate(); praise("top"); });
-    setTimeout(()=>showModal(IS_D ? '<img src="icd/top.jpg" style="height:190px;border-radius:50%">' : '<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
+    setTimeout(()=>showModal(IS_D ? '<img src="img/topD.jpg" style="height:220px;border-radius:18px">' : '<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
     // לאבא – פעם אחת בלבד לכל יום (גם אם ביטל סימון וסימן שוב)
     if(!day.topTold){ day.topTold = 1; save();
       tellDad(VIEW === dk(new Date()) ? `🏆 ${KID} הגיע היום לראש הסולם! (${st.total} נקודות)` : `🏆 ${KID} השלים את יום ${GDAY[fromDk(VIEW).getDay()]} והגיע לראש הסולם! (${st.total} נקודות)`); } }
@@ -1754,6 +1765,7 @@ function sendIdea(){
 /* ======================= סרטון פתיחה ======================= */
 let introCb = null;
 function playIntro(from, cb){
+  if(IS_D){ if(cb) cb(); return; }   // הסרטון הוא של נחמן – אצל דניאל עוברים ישר לחגיגה
   const box = $("intro"), v = $("introV");
   introCb = cb || null;
   box.classList.remove("hide","out");
@@ -1771,7 +1783,7 @@ function introEnd(){
   setTimeout(()=>box.classList.add("hide"), 500);
   const c = introCb; introCb = null; c && c();
 }
-function introMode(){ return LS.get("introMode") || "day"; }   // day / always / off
+function introMode(){ return IS_D ? "off" : LS.get("introMode") || "day"; }   // day / always / off
 
 
 /* ======================= הודעות עם אבא (כולל קבצים) ======================= */
@@ -2198,16 +2210,17 @@ function smtThisWeek(upTo){
   return false;
 }
 // 3 האתגרים של היום (קבוע לאותו יום)
+const CHAL_D = ["shabbat_help","shoes","fri_room","home_help","compliment","dishes","tehilim_for"];   // 🧒 אתגרים שמתאימים לדניאל
 function chalsFor(date){
   if(D.set.chalOff) return [];
   const dow = date.getDay(); if(isHoly(date)) return [];
   const rnd2 = seeded(+dk(date).replace(/-/g,""));
-  let pool = CHAL.filter(c => c.d.includes(dow));
+  let pool = CHAL.filter(c => c.d.includes(dow) && (!IS_D || CHAL_D.includes(c.id)));
   const out = [];
   if(dow === 5 || erevHoly(date)){
     // בונוס ערב שבת/חג – אם לא קרא שניים מקרא מיום ראשון עד חמישי
     const thu = new Date(date); thu.setDate(thu.getDate()-1);
-    if(dow === 5 && (!smtThisWeek(thu) || (D.days[dk(date)]||{}).ch?.smt_fri !== undefined)) out.push(CHAL.find(c=>c.id==="smt_fri"));
+    if(!IS_D && dow === 5 && (!smtThisWeek(thu) || (D.days[dk(date)]||{}).ch?.smt_fri !== undefined)) out.push(CHAL.find(c=>c.id==="smt_fri"));
     const sh = CHAL.find(c=>c.id==="shabbat_help");
     out.push(dow === 5 ? sh : Object.assign({}, sh, {t:"אמא צריכה עזרה בהכנות לחג – בוא תעזור ותקבל בונוס!"}));
     pool = pool.filter(c => !out.some(o => o.id === c.id) && c.id !== "smt_fri");
@@ -2437,7 +2450,8 @@ function chalNotes(){
       out.push({d:k, at:"23:40", id:"n_ksm", ic:"img/ksm.jpg", t:"🛏️ קריאת שמע על המיטה", x:"לפני השינה – קריאת שמע, ולילה טוב 💙"});
     }
   }
-  try{ NB.setNotes(JSON.stringify(out)); }catch(e){}
+  // 🧒 דניאל: רק תזכורות ששייכות לסולם שלו (בלי תפילות, חצות והתבודדות של נחמן)
+  try{ NB.setNotes(JSON.stringify(IS_D ? out.filter(o => !/^(p_|n_|bein$)/.test(o.id)) : out)); }catch(e){}
 }
 setInterval(() => { if(CUR==="today"){ renderChal(); chalPop(); } }, 60000);
 
@@ -2515,7 +2529,7 @@ function renderMini(st){
   const feet = k===0 ? 184 : MR(k);
   $("mK").style.bottom = ((190 - feet)/230*100) + "%";
   const im = $("mK").querySelector("img");
-  if(im){ const want = IS_D ? KIMG() : st.top ? "img/kid_top.png" : "img/kid.png"; if(!im.src.endsWith(want)) im.src = want; }
+  if(im){ const want = st.top ? (IS_D ? "img/kidD_top.png" : "img/kid_top.png") : KIMG(); if(!im.src.endsWith(want)) im.src = want; }
   $("mK").classList.toggle("top", st.top);
   $("miniLad").classList.toggle("hang", st.brk.length > 0);
 }
@@ -2571,7 +2585,7 @@ function greet(){
   const t = dk(new Date());
   if(LS.get("greet") !== t){ LS.set("greet", t); praise("morning"); }
 }
-if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal(IS_D ? '<img src="icd/top.jpg" style="height:120px;border-radius:50%">' : '<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את " + FIRST + " המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
+if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal(IS_D ? '<img src="img/kidD_top.png" style="height:120px">' : '<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את " + FIRST + " המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
 if(location.hash === "#chat"){ setTimeout(()=>go("chat"), 50); }
 if(location.hash === "#chatonly"){ setTimeout(()=>chatOnly(true), 50); }
 else {
