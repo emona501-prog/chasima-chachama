@@ -52,11 +52,24 @@
   .space{color:var(--mut);font-size:12px;text-align:center;padding:2px 0 6px}
   .ok{color:#4ade80;font-size:12px;text-align:center;padding:4px 0 10px}
   .ok a{color:var(--mut)}
+#ask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99;align-items:center;justify-content:center;padding:18px}
+.shc{background:#1b1f45;border:1px solid #4c4f8f;border-radius:20px;padding:18px;width:100%;max-width:360px;text-align:center}
+.shc>b{font-size:20px}.shc p{margin:6px 0 14px;opacity:.8;font-size:14px}
+.whs{display:flex;gap:10px}.wh{flex:1;background:#2b2f66;color:#fff;border:1px solid #6d63ff;border-radius:16px;padding:14px 6px;font:inherit}
+.wh i{display:block;font-size:30px;font-style:normal}.wh b{display:block;margin:4px 0}.wh small{opacity:.8;font-size:12px}.wh:disabled{opacity:.4}
+.shc label{display:block;margin:14px 0 10px;font-size:14px}.whx{background:none;border:0;color:#cbd5e1;font:inherit;padding:8px 20px}
+.loc{display:block;font-size:11px;opacity:.65}
+.cln{max-height:88vh;display:flex;flex-direction:column}.clc{display:flex;gap:6px;justify-content:center;margin:10px 0 0;flex-wrap:wrap}
+.clc button{background:#2b2f66;color:#fff;border:1px solid transparent;border-radius:12px;padding:7px 10px;font:inherit;font-size:13px}.clc .on{border-color:#fbbf24}
+#clL{overflow:auto;flex:1;min-height:80px;text-align:right}#clL label{display:flex;gap:10px;align-items:center;margin:0;padding:10px 4px;border-bottom:1px solid #33376f}
+#clL span{flex:1}#clL small{opacity:.7;white-space:nowrap}.cln input{width:20px;height:20px;flex:none;vertical-align:middle}.shc .all{text-align:right;margin:10px 4px 4px}
+.clD{background:#dc2626;color:#fff;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;margin-top:10px}.clD:disabled{background:#3b3f73;font-weight:400}
+#clnB{display:block;margin:6px auto 10px;background:#2b2f66;color:#fff;border:0;border-radius:12px;padding:9px 18px;font:inherit}
 </style>
 </head>
 <body>
 <header>
-  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v17</small></div>
+  <div class="t"><b>השירים של אבא</b><small>השירים והערוצים שאבא אישר · v18</small></div>
   <button class="x" onclick="closeMe()">✕</button>
 </header>
 
@@ -78,8 +91,10 @@
   </div>
 </div>
 
+<div id="ask"></div>
 <div class="tabs"><button id="tYt" class="on" onclick="setTab('yt')">▶ כל השירים</button><button id="tOff" onclick="setTab('off')">🎧 שמורים לאופליין</button></div>
 <div class="space" id="space"></div>
+<button id="clnB" style="display:none" onclick="openClean()">🧹 פינוי מקום</button>
 <div class="chs" id="chs"></div>
 <input class="srch" id="q" placeholder="חיפוש בשירים של אבא…" oninput="draw()">
 <div class="list" id="list"></div>
@@ -291,9 +306,46 @@ const mb = b => (b/1048576).toFixed(1) + " MB";
 function driveUrl(){ try{ return (app() && app().cfgUrl()) || DRIVE_DEF; }catch(e){ return DRIVE_DEF; } }
 function loadSaved(){ try{ SV = JSON.parse(app().saved()); }catch(e){ SV = []; } }
 function drawSpace(){
+  $("clnB").style.display = TAB === "off" && app() ? "" : "none";
   if(TAB !== "off" || !app()){ $("space").textContent = ""; return; }
   try{ const sp = JSON.parse(app().space()); const used = SV.reduce((a,x)=>a+x.s,0);
-    $("space").textContent = `${SV.length} שירים שמורים (${mb(used)}) · נשאר ${mb(sp.free||0)} ב${sp.sd?"כרטיס הזיכרון":"נגן"}`; }catch(e){}
+    if(sp.fin == null || !(sp.fsd >= 0)){ $("space").textContent = `${SV.length} שירים שמורים (${mb(used)}) · נשאר ${gb(sp.free||0)} ב${sp.sd?"כרטיס הזיכרון":"נגן"}`; return; }
+    const w = LS.get("dlW", "");
+    $("space").innerHTML = `${SV.length} שירים שמורים (${mb(used)})<br>נשאר: כרטיס ${gb(sp.fsd)} · נגן ${gb(sp.fin)}` + (w ? `<br>נשמר תמיד ב${w==="sd"?"כרטיס":"נגן"} · <u onclick="LS.set('dlW','');drawSpace()">לשאול שוב</u>` : ""); }catch(e){}
+}
+const gb = b => b >= 1073741824 ? (b/1073741824).toFixed(1) + " GB" : mb(b);
+// 💾 איפה לשמור – כרטיס הזיכרון או הנגן
+let ASK = null;
+function askWhere(id, n){
+  const f = DRV.find(x=>x.id===id) || {}, sp = JSON.parse(app().space()), need = (f.s||0) + 50*1048576;
+  const b = (w, ic, t, free) => `<button class="wh" ${free < need ? "disabled" : ""} onclick="pickWhere('${w}')"><i>${ic}</i><b>${t}</b><small>${free < need ? "אין מספיק מקום" : "פנוי " + gb(free)}</small></button>`;
+  ASK = {id, n};
+  $("ask").innerHTML = `<div class="shc"><b>איפה לשמור?</b><p>${esc(base(n))} · ${mb(f.s||0)}</p><div class="whs">${b("sd","💾","כרטיס זיכרון",sp.fsd)}${b("in","📱","בנגן",sp.fin)}</div><label><input type="checkbox" id="whR"> לזכור ולא לשאול שוב</label><button class="whx" onclick="backSheet()">ביטול</button></div>`;
+  $("ask").style.display = "flex";
+}
+function pickWhere(w){ const a = ASK; if(!a) return; if($("whR").checked){ LS.set("dlW", w); } backSheet(); startDl(a.id, a.n, w); drawSpace(); }
+window.backSheet = () => { if(!ASK && !CLN) return false; ASK = CLN = null; $("ask").style.display = "none"; return true; };
+// 🧹 פינוי מקום – כל השירים השמורים, מהגדול לקטן, מסמנים ומוחקים ביחד
+let CLN = null;
+function openClean(){ loadSaved(); if(!SV.length) return alert("אין שירים שמורים – אין מה לפנות"); CLN = {w: SV.some(x=>x.w==="in") ? "in" : "", sel: new Set()}; drawClean(); $("ask").style.display = "flex"; }
+const clnRows = () => SV.filter(x => !CLN.w || x.w === CLN.w).sort((a,b) => b.s - a.s);
+function drawClean(){
+  const R = clnRows(), sum = L => L.reduce((a,x)=>a+x.s,0), S = R.filter(x => CLN.sel.has(x.n)), top = ($("clL")||{}).scrollTop || 0;
+  const chip = (w,t) => { const L = SV.filter(x => !w || x.w === w); return L.length || !w ? `<button class="${CLN.w===w?"on":""}" onclick="CLN.w='${w}';CLN.sel.clear();drawClean()">${t} · ${gb(sum(L))}</button>` : ""; };
+  $("ask").innerHTML = `<div class="shc cln"><b>🧹 פינוי מקום</b><div class="clc">${SV.some(x=>x.w) ? chip("in","📱 בנגן") + chip("sd","💾 בכרטיס") : ""}${chip("","הכל")}</div>
+    <label class="all"><input type="checkbox" ${R.length && S.length===R.length?"checked":""} onchange="clnAll(this.checked)"> לסמן את כולם (${R.length})</label>
+    <div id="clL">${R.map(x => `<label><input type="checkbox" data-n="${esc(x.n)}" ${CLN.sel.has(x.n)?"checked":""} onchange="clnSel(this)"><span>${esc(base(x.n))}</span><small>${mb(x.s)}</small></label>`).join("")}</div>
+    <button class="clD" ${S.length?"":"disabled"} onclick="clnDel()">${S.length ? `🗑️ למחוק ${S.length} · יתפנו ${gb(sum(S))}` : "מסמנים שירים למחיקה"}</button><button class="whx" onclick="backSheet()">חזרה</button></div>`;
+  $("clL").scrollTop = top;
+}
+function clnSel(el){ const n = el.dataset.n; el.checked ? CLN.sel.add(n) : CLN.sel.delete(n); drawClean(); }
+function clnAll(on){ CLN.sel = new Set(on ? clnRows().map(x=>x.n) : []); drawClean(); }
+function clnDel(){
+  const L = [...CLN.sel]; if(!L.length || !confirm(`למחוק ${L.length} שירים מהנגן?\n(הם נשארים אצל אבא, ואפשר לשמור שוב)`)) return;
+  if(L.includes(LOC)) stopLocal();
+  L.forEach(n => { try{ app().del(n); }catch(e){} });
+  loadSaved(); CLN.sel.clear(); if(!SV.length) backSheet(); else { if(!clnRows().length) CLN.w = ""; drawClean(); }
+  drawSpace(); draw();
 }
 window.gotDrive = txt => { try{ const d = JSON.parse(txt); if(d && d.ok && d.files){ DRV = d.files.filter(f => /\.(mp3|m4a)$/i.test(f.n)).sort((a,b)=>(a.d||"").localeCompare(b.d||"","he") || a.n.localeCompare(b.n,"he")); LS.set("drv", DRV); } }catch(e){} if(TAB==="off") draw(); };
 function refreshDrive(){ const u = driveUrl(); if(u && app() && navigator.onLine) try{ app().driveList(u); }catch(e){} }
@@ -303,8 +355,8 @@ function setTab(t){
   drawSpace(); draw();
 }
 function offRows(){
-  const names = new Set(SV.map(x=>x.n)), rows = DRV.map(f => ({n:f.n, id:f.id, s:f.s, d:f.d||"", have:names.has(f.n)}));
-  SV.forEach(x => { if(!DRV.some(f=>f.n===x.n)) rows.push({n:x.n, s:x.s, have:true}); });
+  const names = new Set(SV.map(x=>x.n)), rows = DRV.map(f => ({n:f.n, id:f.id, s:f.s, d:f.d||"", have:names.has(f.n), w:(SV.find(x=>x.n===f.n)||{}).w}));
+  SV.forEach(x => { if(!DRV.some(f=>f.n===x.n)) rows.push({n:x.n, s:x.s, have:true, w:x.w}); });
   return navigator.onLine ? rows : rows.filter(r=>r.have);
 }
 function drawOff(){
@@ -320,13 +372,20 @@ function drawOff(){
     const btn = r.have ? `<button class="act" onclick="event.stopPropagation();delSong('${k}')">🗑️</button>`
       : d != null ? `<button class="act">${d < 0 ? "⏳" : d + "%"}</button>`
       : `<button class="act dl" onclick="event.stopPropagation();dlSong('${r.id}','${k}')">⬇️ שמור · ${mb(r.s||0)}</button>`;
-    return hd + `<div class="song${cur?" cur":""}" ${r.have?`onclick="playLocal('${k}')"`:""}><div class="ic">${cur?"🔊":r.have?"🎧":"☁️"}</div><div class="n">${esc(base(r.n))}</div>${btn}</div>`;
+    return hd + `<div class="song${cur?" cur":""}" ${r.have?`onclick="playLocal('${k}')"`:""}><div class="ic">${cur?"🔊":r.have?"🎧":"☁️"}</div><div class="n">${esc(base(r.n))}${r.have && r.w ? `<small class="loc">${r.w==="sd"?"💾 בכרטיס":"📱 בנגן"}</small>` : ""}</div>${btn}</div>`;
   }).join("");
 }
 function dlSong(id, n){
+  try{ const sp = JSON.parse(app().space());
+    if(app().downloadTo && sp.fsd >= 0){   // יש כרטיס – שואלים (או לפי מה שנזכר, אם יש שם מקום)
+      const w = LS.get("dlW", ""), f = DRV.find(x=>x.id===id) || {};
+      if(w && (w==="sd" ? sp.fsd : sp.fin) > (f.s||0) + 50*1048576) return startDl(id, n, w);
+      return askWhere(id, n);
+    } }catch(e){}
   try{ const sp = JSON.parse(app().space()); const f = DRV.find(x=>x.id===id); if(f && sp.free && f.s > sp.free - 50*1048576) return alert("אין מספיק מקום בנגן – מחק קודם שיר שמור"); }catch(e){}
-  DL[id] = -1; draw(); try{ app().download(id, n); }catch(e){ delete DL[id]; draw(); }
+  startDl(id, n, "");
 }
+function startDl(id, n, w){ DL[id] = -1; draw(); try{ w ? app().downloadTo(id, n, w) : app().download(id, n); }catch(e){ delete DL[id]; draw(); } }
 window.dlProg = (id, p) => { DL[id] = p; if(TAB==="off") draw(); };
 window.dlDone = (id, ok) => { delete DL[id]; if(!ok) alert("ההורדה לא הצליחה – נסה שוב כשיש אינטרנט טוב"); loadSaved(); drawSpace(); if(TAB==="off") draw(); };
 function delSong(n){ if(!confirm("למחוק את \"" + base(n) + "\" מהנגן? (אפשר לשמור שוב אחר כך)")) return; if(LOC===n) stopLocal(); try{ app().del(n); }catch(e){} loadSaved(); drawSpace(); draw(); }

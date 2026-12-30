@@ -331,11 +331,33 @@ public class SongsActivity extends Activity {
         d.mkdirs();
         return d;
     }
+    /** זיכרון הנגן */
+    private java.io.File inDir() {
+        java.io.File[] ds = getExternalFilesDirs(android.os.Environment.DIRECTORY_MUSIC);
+        java.io.File d = ds != null && ds.length > 0 && ds[0] != null ? ds[0] : new java.io.File(getFilesDir(), "songs");
+        d.mkdirs();
+        return d;
+    }
+    /** כרטיס הזיכרון, או null אם אין כרטיס */
+    private java.io.File sdDir() {
+        try {
+            java.io.File[] ds = getExternalFilesDirs(android.os.Environment.DIRECTORY_MUSIC);
+            if (ds != null) for (int i = ds.length - 1; i >= 1; i--)
+                if (ds[i] != null && android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState(ds[i]))) { ds[i].mkdirs(); return ds[i]; }
+        } catch (Exception ignored) {}
+        return null;
+    }
+    /** שיר שמור – בכרטיס או בנגן */
+    private java.io.File songFile(String name) {
+        java.io.File sd = sdDir();
+        if (sd != null) { java.io.File f = new java.io.File(sd, safeName(name)); if (f.isFile()) return f; }
+        return new java.io.File(inDir(), safeName(name));
+    }
     private static String safeName(String n) { return n == null ? "" : n.replaceAll("[\\\\/:*?\"<>|]", "_").trim(); }
 
     private android.webkit.WebResourceResponse serveLocal(String name, WebResourceRequest r) {
         try {
-            java.io.File f = new java.io.File(songsDir(), safeName(name));
+            java.io.File f = songFile(name);
             if (!f.isFile()) return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new java.io.ByteArrayInputStream(new byte[0]));
             long len = f.length(), from = 0, to = len - 1;
             String rg = r.getRequestHeaders() == null ? null : r.getRequestHeaders().get("Range");
@@ -491,25 +513,30 @@ public class SongsActivity extends Activity {
         /** אילו שירים כבר שמורים בנגן */
         @JavascriptInterface public String saved() {
             JSONArray a = new JSONArray();
-            java.io.File[] fs = songsDir().listFiles();
-            if (fs != null) for (java.io.File f : fs) if (f.isFile() && !f.getName().endsWith(".part")) {
-                try { a.put(new JSONObject().put("n", f.getName()).put("s", f.length())); } catch (Exception ignored) {}
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            java.io.File sd = sdDir();
+            for (java.io.File dir : new java.io.File[]{sd, inDir()}) {
+                java.io.File[] fs = dir == null ? null : dir.listFiles();
+                if (fs != null) for (java.io.File f : fs) if (f.isFile() && !f.getName().endsWith(".part") && seen.add(f.getName())) {
+                    try { a.put(new JSONObject().put("n", f.getName()).put("s", f.length()).put("w", dir == sd ? "sd" : "in")); } catch (Exception ignored) {}
+                }
             }
             return a.toString();
         }
 
         @JavascriptInterface public String space() {
-            java.io.File d = songsDir();
-            boolean sd = false;
-            try { sd = android.os.Environment.isExternalStorageRemovable(d); } catch (Exception ignored) {}
-            try { return new JSONObject().put("free", d.getUsableSpace()).put("sd", sd).toString(); } catch (Exception e) { return "{}"; }
+            java.io.File d = songsDir(), sd = sdDir();
+            try { return new JSONObject().put("free", d.getUsableSpace()).put("sd", sd != null).put("fin", inDir().getUsableSpace()).put("fsd", sd == null ? -1 : sd.getUsableSpace()).toString(); } catch (Exception e) { return "{}"; }
         }
 
         /** ⬇️ שמירת שיר מהדרייב לאופליין → dlProg(id,pct) / dlDone(id,ok) */
-        @JavascriptInterface public void download(final String id, final String name) {
+        @JavascriptInterface public void download(final String id, final String name) { downloadTo(id, name, ""); }
+
+        /** where: "sd" = כרטיס הזיכרון, "in" = זיכרון הנגן, ריק = ברירת המחדל */
+        @JavascriptInterface public void downloadTo(final String id, final String name, final String where) {
             if (id == null || !id.matches("[A-Za-z0-9_-]{10,80}")) return;
             new Thread(() -> {
-                java.io.File dir = songsDir(), part = new java.io.File(dir, safeName(name) + ".part"), fin = new java.io.File(dir, safeName(name));
+                java.io.File sd = sdDir(), dir = "in".equals(where) ? inDir() : "sd".equals(where) && sd != null ? sd : songsDir(), part = new java.io.File(dir, safeName(name) + ".part"), fin = new java.io.File(dir, safeName(name));
                 boolean ok = false;
                 try {
                     HttpURLConnection c = (HttpURLConnection) new URL("https://drive.usercontent.google.com/download?export=download&confirm=t&id=" + id).openConnection();
@@ -536,7 +563,7 @@ public class SongsActivity extends Activity {
         }
 
         /** 🗑️ מחיקת שיר שמור */
-        @JavascriptInterface public boolean del(String name) { return new java.io.File(songsDir(), safeName(name)).delete(); }
+        @JavascriptInterface public boolean del(String name) { return songFile(name).delete(); }
 
         @JavascriptInterface public String localUrl(String name) { return page.replace("songs.html", "__local/") + Uri.encode(safeName(name)); }
 
@@ -664,7 +691,8 @@ public class SongsActivity extends Activity {
     public void onBackPressed() {
         if (fullView != null) { exitFull(); return; }
         if (loginMode) { loginMode = false; web.loadUrl(page); return; }
-        super.onBackPressed();
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("!!(window.backSheet&&backSheet())", v -> { if (!"true".equals(v) && !isFinishing()) super.onBackPressed(); });   // חלון פתוח בדף – חזרה סוגרת אותו
     }
 
     @Override
