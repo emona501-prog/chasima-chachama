@@ -1397,15 +1397,22 @@ public class GuardService extends AccessibilityService {
             android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null && !pm.isInteractive()) { if (dnsWaitGo != go) { dnsWaitGo = go; dnsReport("⏳ מחכה שהמסך של הנגן יידלק – ואז הסינון יוחלף לבד"); } return; }  // ננסה שוב בפעם הבאה
             Cfg.p(this).edit().putLong("dnsGoV", go).apply();
-            dnsFixUntil = System.currentTimeMillis() + 75000L; dnsTries = 0;
+            dnsFixUntil = System.currentTimeMillis() + 75000L; dnsTries = 0; dnsAway = 0; dnsBack = 0;
             Cfg.setLocalSettingsUntil(this, dnsFixUntil + 5000L);
             dnsReport("🔄 מחליף את הסינון בנגן…");
-            main.post(() -> {
-                try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)); }
-                catch (Exception e) { try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {} }
-                main.postDelayed(dnsTick, 1500);
-            });
+            main.post(() -> { dnsOpen(); main.postDelayed(dnsTick, 1500); });
         } catch (Exception ignored) {}
+    }
+    private int dnsAway = 0, dnsBack = 0;
+    private void dnsOpen() {
+        try { android.widget.Toast.makeText(this, "🛡️ אבא מעדכן את הסינון – המסך יזוז לבד. לא לגעת בערך דקה 🙏", android.widget.Toast.LENGTH_LONG).show(); } catch (Exception ignored) {}
+        try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)); }
+        catch (Exception e) { try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {} }
+    }
+    private void dnsEnd(boolean inSet, String m) {
+        dnsFixUntil = 0; Cfg.setLocalSettingsUntil(this, 0);
+        if (inSet) performGlobalAction(GLOBAL_ACTION_HOME);   // אם כבר עברו לאפליקציה אחרת – לא זורקים אותה
+        dnsReport(m);
     }
     private void dnsReport(String m) {
         final String id = Cfg.deviceId(this);
@@ -1435,22 +1442,24 @@ public class GuardService extends AccessibilityService {
             try {
                 String want = Dns.host(GuardService.this);
                 JSONObject stt = Dns.state(GuardService.this);
-                if (stt.optBoolean("on") && want.equals(stt.optString("host"))) {
-                    dnsFixUntil = 0; Cfg.setLocalSettingsUntil(GuardService.this, 0);
-                    performGlobalAction(GLOBAL_ACTION_HOME);
-                    dnsReport("✅ הסינון הוחלף לבד: " + want);
-                    return;
-                }
-                if (System.currentTimeMillis() > dnsFixUntil) {
-                    dnsFixUntil = 0; Cfg.setLocalSettingsUntil(GuardService.this, 0);
-                    performGlobalAction(GLOBAL_ACTION_HOME);
-                    dnsReport("⚠️ לא הצלחתי להחליף לבד – אפשר ללחוץ שוב, או להחליף ידנית בנגן");
-                    return;
-                }
                 android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+                // ⚠️ לוחצים וכותבים רק בתוך ההגדרות של אנדרואיד – אף פעם לא באפליקציה אחרת
+                boolean inSet = root != null && root.getPackageName() != null && Rules.SETTINGS.contentEquals(root.getPackageName());
+                if (stt.optBoolean("on") && want.equals(stt.optString("host"))) { dnsEnd(inSet, "✅ הסינון הוחלף לבד: " + want); return; }
+                if (System.currentTimeMillis() > dnsFixUntil) { dnsEnd(inSet, "⚠️ לא הצלחתי להחליף לבד – אפשר ללחוץ שוב, או להחליף ידנית בנגן"); return; }
+                if (root != null && !inSet) {
+                    if (++dnsAway >= 4) {
+                        dnsAway = 0;
+                        if (++dnsBack > 2) { dnsEnd(false, "⚠️ נגעו בנגן באמצע ההחלפה – ללחוץ שוב \"החלף עכשיו\" ולא לגעת בנגן דקה"); return; }
+                        dnsOpen();
+                    }
+                    main.postDelayed(this, 900);
+                    return;
+                }
+                dnsAway = 0;
                 if (root != null && ++dnsTries < 60) {
                     android.view.accessibility.AccessibilityNodeInfo edit = dnsFind(root, "EditText");
-                    if (edit != null) {
+                    if (edit != null && dnsFind(root, null, "שם מארח של ספק DNS פרטי", "Private DNS provider hostname", "שם מארח של ספק DNS", "hostname", "DNS פרטי", "Private DNS") != null) {
                         // החלון של DNS פרטי פתוח: בוחרים "שם מארח", כותבים את הכתובת ושומרים
                         android.view.accessibility.AccessibilityNodeInfo rb = dnsFind(root, null, "שם מארח של ספק DNS פרטי", "Private DNS provider hostname", "שם מארח של ספק DNS", "hostname");
                         if (rb != null && !rb.isChecked()) dnsClick(rb);
