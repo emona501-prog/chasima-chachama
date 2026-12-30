@@ -1,0 +1,14 @@
+name: dnstest
+on: { push: { branches: [dns-test] } }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          sudo apt-get install -y -q dnsutils knot-dnsutils >/dev/null 2>&1
+          q(){ kdig +tls +tls-host=$1 +short +time=5 +retry=1 @$2 $3 2>&1 | grep -v '^;; W' | tr '\n' ' ' | cut -c1-150; }
+          for h in child-noads.joindns4.eu adult-filter-dns.cleanbrowsing.org family.adguard-dns.com family.freedns.controld.com; do
+            ip=$(dig +short $h | grep -E '^[0-9.]+$' | head -1); echo "R|== $h $ip"
+            for d in www.youtube.com m.youtube.com youtubei.googleapis.com www.google.com i.ytimg.com googleads.g.doubleclick.net pagead2.googlesyndication.com ads.unity3d.com unityads.unity3d.com ms.applovin.com pornhub.com xvideos.com xnxx.com bet365.com play.googleapis.com ntfy.sh script.google.com emona501-prog.github.io firebaseio.com; do echo "R|$d -> $(q $h $ip $d)"; done
+          done
+          echo "R|== restrict"; dig +short restrict.youtube.com; dig +short restrictmoderate.youtube.com | sed 's/^/R|/'
