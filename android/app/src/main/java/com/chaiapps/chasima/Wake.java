@@ -120,7 +120,7 @@ public class Wake extends BroadcastReceiver {
     private static void set(Context c, AlarmManager am, long at, PendingIntent p) {
         try {
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return; }
-            PendingIntent show = PendingIntent.getActivity(c, 4498, new Intent(c, SulamActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent show = PendingIntent.getActivity(c, 4498, new Intent(c, SulamMain.class), PendingIntent.FLAG_IMMUTABLE);
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), p);
         } catch (Exception e) {
             try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); } catch (Exception ignored) {}

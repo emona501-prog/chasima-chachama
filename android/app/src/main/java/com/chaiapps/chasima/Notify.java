@@ -25,7 +25,7 @@ final class Notify {
             NotificationChannel ch = new NotificationChannel("sulam", "הסולם שלי", NotificationManager.IMPORTANCE_HIGH);
             nm.createNotificationChannel(ch);
         }
-        Intent i = new Intent(c, SulamActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(c, SulamMain.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, 2, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "sulam") : new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.star_on)
@@ -45,12 +45,12 @@ final class Notify {
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("sulam", "הסולם שלי", NotificationManager.IMPORTANCE_HIGH));
         Intent i = null;
-        String pkg = SulamActivity.bpPkgOf(c);
+        String pkg = SulamMain.bpPkgOf(c);
         if (!pkg.isEmpty() && act != null && act.matches("[a-z:0-9]+")) {
             i = c.getPackageManager().getLaunchIntentForPackage(pkg);
             if (i != null) i.putExtra("wact", act);
         }
-        if (i == null) i = new Intent(c, SulamActivity.class);
+        if (i == null) i = new Intent(c, SulamMain.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "sulam") : new Notification.Builder(c);
@@ -108,7 +108,7 @@ final class Notify {
             q.setSound(null, null); q.enableVibration(false);
             nm.createNotificationChannel(q);
         }
-        Intent i = new Intent(c, SulamActivity.class).putExtra("view", "chat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(c, SulamMain.class).putExtra("view", "chat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, 1, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26

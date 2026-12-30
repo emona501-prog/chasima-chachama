@@ -52,7 +52,7 @@ public class ChatActivity extends Activity {
         super.onCreate(b);
         // ההודעות עברו ל"הסולם שלי" (עם תמונות, קבצים ושירים)
         try {
-            startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chat")
+            startActivity(new android.content.Intent(this, SulamMain.class).putExtra("view", "chat")
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
             return;

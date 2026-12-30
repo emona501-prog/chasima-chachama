@@ -59,7 +59,7 @@ public class LostActivity extends Activity {
         punLeft = Ui.text(this, l, "⏳ נשאר עוד " + mm, 24, 0xFFFDE68A, true);
         Ui.button(this, l, "💬 לכתוב לאבא", Ui.GREEN, v -> {
             toChat = true;
-            try { startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chatonly")
+            try { startActivity(new android.content.Intent(this, SulamMain.class).putExtra("view", "chatonly")
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
         });
         Ui.text(this, l, "חסימה חכמה", 14, 0x99FFFFFF, false).setPadding(0, Ui.dp(this, 30), 0, 0);
@@ -90,11 +90,11 @@ public class LostActivity extends Activity {
         });
         Ui.button(this, l, "🪜 הסולם שלי", 0xFF7C3AED, v -> {
             toChat = true;
-            try { startActivity(new Intent(this, SulamActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+            try { startActivity(new Intent(this, SulamMain.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
         });
         Ui.button(this, l, "💬 לכתוב לאבא", Ui.GREEN, v -> {
             toChat = true;
-            try { startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chatonly")
+            try { startActivity(new android.content.Intent(this, SulamMain.class).putExtra("view", "chatonly")
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
         });
         Ui.text(this, l, "חסימה חכמה", 14, 0x99FFFFFF, false).setPadding(0, Ui.dp(this, 30), 0, 0);

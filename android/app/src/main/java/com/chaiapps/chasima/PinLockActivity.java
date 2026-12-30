@@ -40,7 +40,7 @@ public class PinLockActivity extends Activity {
         left = Ui.text(this, l, "", 22, Color.WHITE, true);
         left.setPadding(0, Ui.dp(this, 20), 0, 0);
         Ui.button(this, l, "💬 לכתוב לאבא", Ui.GREEN, v -> {
-            try { startActivity(new android.content.Intent(this, SulamActivity.class).putExtra("view", "chatonly")
+            try { startActivity(new android.content.Intent(this, SulamMain.class).putExtra("view", "chatonly")
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
         });
         Ui.text(this, l, "חסימה חכמה", 14, 0x99FFFFFF, false).setPadding(0, Ui.dp(this, 30), 0, 0);

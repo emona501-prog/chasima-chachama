@@ -19,17 +19,17 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /** "הסולם שלי" – סדר יום, ניקוד, סולם וקופה. המסך עצמו הוא דף HTML מתוך assets/sulam. */
-public class SulamActivity extends Activity {
+public class SulamMain extends Activity {
 
     private WebView web;
     private TextToSpeech tts;
-    private static java.lang.ref.WeakReference<SulamActivity> live = new java.lang.ref.WeakReference<>(null);
+    private static java.lang.ref.WeakReference<SulamMain> live = new java.lang.ref.WeakReference<>(null);
 
     static final String[] BP_PKGS = {"com.chaiproductions.breslovpro.lite", "com.chaiproductions.breslovpro"};
 
     /** נתונים חדשים מברסלב PRO – אם המסך פתוח, מעבירים מיד לדף. */
     static void pushBp(String json) {
-        SulamActivity a = live.get();
+        SulamMain a = live.get();
         if (a == null || a.web == null) return;
         final String js = "window.onBp&&onBp(" + JSONObject.quote(json) + ")";
         a.runOnUiThread(() -> { try { a.web.evaluateJavascript(js, null); } catch (Exception ignored) {} });
@@ -72,7 +72,7 @@ public class SulamActivity extends Activity {
                         r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
                     } else {
                         // אצל הילד אין גישה להגדרות – רק חלון האישור (אם חסום לתמיד, אבא מאשר ממסך ההורה)
-                        if ("ask".equals(Perm.state(SulamActivity.this, "mic"))) { pendingMic = r; Perm.ask(SulamActivity.this, "mic", 55); }
+                        if ("ask".equals(Perm.state(SulamMain.this, "mic"))) { pendingMic = r; Perm.ask(SulamMain.this, "mic", 55); }
                         else r.deny();
                     }
                 });
@@ -152,7 +152,7 @@ public class SulamActivity extends Activity {
     /** אבא שינה הגדרות סולם – אם הסולם פתוח, מחילים מיד */
     static void remoteSet() {
         try {
-            SulamActivity a = live == null ? null : live.get();
+            SulamMain a = live == null ? null : live.get();
             if (a != null && a.web != null) a.runOnUiThread(() -> a.web.evaluateJavascript("try{applyRemote()}catch(e){}", null));
         } catch (Exception ignored) {}
     }
@@ -226,10 +226,27 @@ public class SulamActivity extends Activity {
     protected void onResume() {
         super.onResume();
         live = new java.lang.ref.WeakReference<>(this);
+        kidCheck();
+        if (GuardService.instance == null) new Thread(() -> {   // השומר עוד לא פועל (התקנה ראשונה) – מביאים לבד מי הילד
+            try {
+                String js = Fb.get("d/" + Cfg.deviceId(getApplicationContext()) + "/cfg");
+                if (js != null && js.startsWith("{")) { Cfg.saveCfg(getApplicationContext(), js); runOnUiThread(this::kidCheck); }
+            } catch (Exception ignored) {}
+        }).start();
         if (web != null) { final boolean lk = lockedNow(); web.postDelayed(() -> web.evaluateJavascript("try{chatOnly(" + lk + ");applyRemote()}catch(e){}", null), 300); }
         // חוזרים מברסלב PRO – מבקשים ממנו לשלוח שוב (ואם כבר שלח – הדף יקבל את האחרון)
         String d = Cfg.p(this).getString("bp", "");
         if (!d.isEmpty() && web != null) web.postDelayed(() -> pushBp(d), 400);
+    }
+
+    private String kidSig = null;
+    /** אבא בחר שם/דמות – טוענים את הסולם מחדש עם הילד הנכון */
+    private void kidCheck() {
+        if (isFinishing()) return;
+        KidIcon.apply(this);
+        String s = KidIcon.sig(this);
+        if (kidSig != null && !kidSig.equals(s) && web != null) web.reload();
+        kidSig = s;
     }
 
     class Bridge {
@@ -244,10 +261,10 @@ public class SulamActivity extends Activity {
                     String pkg = "market".equals(u.getScheme()) || hst.endsWith("play.google.com") ? u.getQueryParameter("id") : null;
                     if (pkg != null && !pkg.isEmpty() && !pkg.equals(getPackageName())) {
                         // ✅ אבא שלח – מאשרים את האפליקציה מראש ופותחים את הדף שלה בחנות
-                        java.util.Set<String> s2 = new java.util.HashSet<>(Cfg.p(SulamActivity.this).getStringSet("dadPkgs", new java.util.HashSet<>()));
+                        java.util.Set<String> s2 = new java.util.HashSet<>(Cfg.p(SulamMain.this).getStringSet("dadPkgs", new java.util.HashSet<>()));
                         s2.add(pkg);
-                        Cfg.p(SulamActivity.this).edit().putStringSet("dadPkgs", s2).apply();
-                        final String id = Cfg.deviceId(SulamActivity.this), fp = pkg;
+                        Cfg.p(SulamMain.this).edit().putStringSet("dadPkgs", s2).apply();
+                        final String id = Cfg.deviceId(SulamMain.this), fp = pkg;
                         new Thread(() -> { try { Fb.patch("d/" + id + "/cfg/rules", new JSONObject().put(Cfg.key(fp), "allow").toString()); } catch (Exception ignored) {} }).start();
                         GuardService.dadPlayUntil = System.currentTimeMillis() + 15 * 60000L;
                         Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -257,14 +274,14 @@ public class SulamActivity extends Activity {
                     }
                     if (hst.isEmpty()) return;
                     // 🌐 אתר – נכנס לרשימת האתרים שאבא שלח, ונפתח בדפדפן הבטוח
-                    java.util.Set<String> ds = new java.util.HashSet<>(Cfg.p(SulamActivity.this).getStringSet("dadSites", new java.util.HashSet<>()));
+                    java.util.Set<String> ds = new java.util.HashSet<>(Cfg.p(SulamMain.this).getStringSet("dadSites", new java.util.HashSet<>()));
                     ds.add(hst.replaceFirst("^www\\.", ""));
-                    Cfg.p(SulamActivity.this).edit().putStringSet("dadSites", ds).apply();
+                    Cfg.p(SulamMain.this).edit().putStringSet("dadSites", ds).apply();
                     // 📲 קישור הורדה ישיר לאפליקציה → מוריד ומתקין; אתר רגיל → הדפדפן הבטוח
-                    android.widget.Toast.makeText(SulamActivity.this, "🔗 פותח את הקישור מאבא…", android.widget.Toast.LENGTH_SHORT).show();
-                    DadApk.runUrl(SulamActivity.this, url.trim(),
+                    android.widget.Toast.makeText(SulamMain.this, "🔗 פותח את הקישור מאבא…", android.widget.Toast.LENGTH_SHORT).show();
+                    DadApk.runUrl(SulamMain.this, url.trim(),
                             m -> { if (web != null) web.evaluateJavascript("toast(" + JSONObject.quote(m) + ")", null); },
-                            () -> { if (!isFinishing()) startActivity(new Intent(SulamActivity.this, WebActivity.class).putExtra("open", url.trim()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
+                            () -> { if (!isFinishing()) startActivity(new Intent(SulamMain.this, WebActivity.class).putExtra("open", url.trim()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
                 } catch (Exception ignored) {}
             });
         }
@@ -273,20 +290,20 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public void installApk(final String k) {
             if (k == null || !k.matches("[A-Za-z0-9_-]+")) return;
-            DadApk.run(SulamActivity.this, k, msg -> {
+            DadApk.run(SulamMain.this, k, msg -> {
                 try { web.evaluateJavascript("window.onApk&&onApk(" + JSONObject.quote(k) + "," + JSONObject.quote(String.valueOf(msg)) + ")", null); } catch (Exception ignored) {}
             });
         }
 
         @JavascriptInterface
         public void update() {
-            Updater.run(SulamActivity.this, msg -> runOnUiThread(() -> {
+            Updater.run(SulamMain.this, msg -> runOnUiThread(() -> {
                 try { web.evaluateJavascript("window.onUpd&&onUpd(" + JSONObject.quote(String.valueOf(msg)) + ")", null); } catch (Exception ignored) {}
             }));
         }
 
         @JavascriptInterface
-        public String saveFile(String name, String mime, String b64) { return saveDownload(SulamActivity.this, name, mime, b64); }
+        public String saveFile(String name, String mime, String b64) { return saveDownload(SulamMain.this, name, mime, b64); }
 
         /** 🧹 ניקוי קבצים שתופסים מקום בנגן: קבצי התקנה שהורדו, עדכונים ישנים, מטמון. מחזיר כמה MB התפנו. */
         @JavascriptInterface
@@ -309,7 +326,7 @@ public class SulamActivity extends Activity {
                         if (!android.os.Environment.MEDIA_MOUNTED.equals(v.getState())) continue;
                         String vol = v.getMediaStoreVolumeName(); if (vol == null) continue;
                         out.put(new JSONObject().put("v", vol).put("sd", v.isRemovable())
-                                .put("n", v.isPrimary() ? "זיכרון הטלפון" : v.isRemovable() ? "כרטיס זיכרון" : String.valueOf(v.getDescription(SulamActivity.this))));
+                                .put("n", v.isPrimary() ? "זיכרון הטלפון" : v.isRemovable() ? "כרטיס זיכרון" : String.valueOf(v.getDescription(SulamMain.this))));
                     }
                 }
             } catch (Exception ignored) {}
@@ -317,32 +334,32 @@ public class SulamActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String saveFileTo(String name, String mime, String b64, String vol) { return saveTo(SulamActivity.this, name, mime, b64, vol); }
+        public String saveFileTo(String name, String mime, String b64, String vol) { return saveTo(SulamMain.this, name, mime, b64, vol); }
 
         @JavascriptInterface
         public String ver() { return BuildConfig.VERSION_NAME; }
 
         /** האם הנגן כבר יודע שיש גרסה חדשה בגיטהאב */
         @JavascriptInterface
-        public boolean updAvail() { return Cfg.p(SulamActivity.this).getInt("updAvail", 0) > BuildConfig.VERSION_CODE; }
+        public boolean updAvail() { return Cfg.p(SulamMain.this).getInt("updAvail", 0) > BuildConfig.VERSION_CODE; }
 
         /** אייקון "הסולם שלי" במסך הבית של הנגן (הנגן מציג חלון אישור) */
         @JavascriptInterface
         public boolean pinIcon() {
             try {
-                android.content.Context c = SulamActivity.this;
+                android.content.Context c = SulamMain.this;
                 if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(c)) return false;
-                android.content.Intent i = new android.content.Intent(c, SulamActivity.class).setAction(android.content.Intent.ACTION_MAIN);
+                android.content.Intent i = new android.content.Intent(c, SulamMain.class).setAction(android.content.Intent.ACTION_MAIN);
                 androidx.core.content.pm.ShortcutInfoCompat sc = new androidx.core.content.pm.ShortcutInfoCompat.Builder(c, "sulam")
                         .setShortLabel("הסולם שלי")
-                        .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(c, R.mipmap.ic_sulam))
+                        .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(c, KidIcon.res(c)))
                         .setIntent(i).build();
                 return androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(c, sc, null);
             } catch (Exception e) { return false; }
         }
 
         @JavascriptInterface
-        public String bpData() { return Cfg.p(SulamActivity.this).getString("bp", ""); }
+        public String bpData() { return Cfg.p(SulamMain.this).getString("bp", ""); }
 
         @JavascriptInterface
         public String bpApp() { return bpPkg(); }
@@ -366,45 +383,45 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public void setGoalRems(String json) {
             if (json == null || json.length() > 20000) return;
-            Cfg.p(SulamActivity.this).edit().putString("sulGoalRem", json).apply();
+            Cfg.p(SulamMain.this).edit().putString("sulGoalRem", json).apply();
         }
 
         /** תזכורת יומית (HH:MM, ריק = בלי) */
         @JavascriptInterface
         public void setRem(String hhmm) {
-            Cfg.p(SulamActivity.this).edit().putString("sulRem", hhmm == null ? "" : hhmm).apply();
+            Cfg.p(SulamMain.this).edit().putString("sulRem", hhmm == null ? "" : hhmm).apply();
         }
 
         @JavascriptInterface
-        public String getRem() { return Cfg.p(SulamActivity.this).getString("sulRem", ""); }
+        public String getRem() { return Cfg.p(SulamMain.this).getString("sulRem", ""); }
 
         /** 🎯 לוח ההתראות של אתגרי הבונוס לשבוע הקרוב */
         @JavascriptInterface
         public void setNotes(String json) {
-            if (json != null && json.length() < 20000) Cfg.p(SulamActivity.this).edit().putString("sulNotes", json).apply();
+            if (json != null && json.length() < 20000) Cfg.p(SulamMain.this).edit().putString("sulNotes", json).apply();
         }
 
         /** היום כבר סימנו משהו – לא צריך תזכורת */
         @JavascriptInterface
-        public void markDay(String dk) { Cfg.p(SulamActivity.this).edit().putString("sulDay", dk).apply(); }
+        public void markDay(String dk) { Cfg.p(SulamMain.this).edit().putString("sulDay", dk).apply(); }
 
         @JavascriptInterface
-        public String id() { return Cfg.deviceId(SulamActivity.this); }
+        public String id() { return Cfg.deviceId(SulamMain.this); }
 
         @JavascriptInterface
-        public String kidName() { return Cfg.cfg(SulamActivity.this).optString("name", ""); }
+        public String kidName() { return Cfg.cfg(SulamMain.this).optString("name", ""); }
 
         @JavascriptInterface
         public boolean pinOk(String p) {
-            boolean ok = Pin.check(SulamActivity.this, p);
-            if (!ok && Pin.locked(SulamActivity.this)) Pin.show(SulamActivity.this);
+            boolean ok = Pin.check(SulamMain.this, p);
+            if (!ok && Pin.locked(SulamMain.this)) Pin.show(SulamMain.this);
             return ok;
         }
 
         /** 📣 הודעות ומשימות מתוזמנות שאבא קבע */
         @JavascriptInterface
         public String dch() {
-            JSONObject o = Cfg.cfg(SulamActivity.this).optJSONObject("dch");
+            JSONObject o = Cfg.cfg(SulamMain.this).optJSONObject("dch");
             return o == null ? "{}" : o.toString();
         }
 
@@ -421,9 +438,9 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public String dnsInfo() {
             try {
-                JSONObject o = Dns.state(SulamActivity.this);
-                o.put("ask", Cfg.cfg(SulamActivity.this).optLong("dnsAsk", 0));
-                o.put("want", Dns.host(SulamActivity.this));
+                JSONObject o = Dns.state(SulamMain.this);
+                o.put("ask", Cfg.cfg(SulamMain.this).optLong("dnsAsk", 0));
+                o.put("want", Dns.host(SulamMain.this));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
@@ -431,24 +448,24 @@ public class SulamActivity extends Activity {
         /** אבא הקיש קוד → מדליק לבד (אם אפשר) או פותח את ההגדרה ל-10 דקות. "" = קוד שגוי */
         @JavascriptInterface
         public String dnsOpen(String pin) {
-            if (!Pin.check(SulamActivity.this, pin)) { if (Pin.locked(SulamActivity.this)) Pin.show(SulamActivity.this); return ""; }
-            if (Dns.autoSet(SulamActivity.this)) return "auto";
-            Cfg.setLocalSettingsUntil(SulamActivity.this, System.currentTimeMillis() + 10 * 60000L);
-            runOnUiThread(() -> Dns.openSettings(SulamActivity.this));
+            if (!Pin.check(SulamMain.this, pin)) { if (Pin.locked(SulamMain.this)) Pin.show(SulamMain.this); return ""; }
+            if (Dns.autoSet(SulamMain.this)) return "auto";
+            Cfg.setLocalSettingsUntil(SulamMain.this, System.currentTimeMillis() + 10 * 60000L);
+            runOnUiThread(() -> Dns.openSettings(SulamMain.this));
             return "open";
         }
 
         /** 🎛️ הגדרות שאבא קבע מרחוק (קול, צלילים, פתיחה) */
         @JavascriptInterface
-        public String sulRemote() { return Cfg.p(SulamActivity.this).getString("sulRemote", ""); }
+        public String sulRemote() { return Cfg.p(SulamMain.this).getString("sulRemote", ""); }
 
         /** הסולם מדווח לאבא מה מוגדר אצלו */
         @JavascriptInterface
-        public void sulState(String json) { Cfg.p(SulamActivity.this).edit().putString("sulState", json == null ? "" : json).apply(); }
+        public void sulState(String json) { Cfg.p(SulamMain.this).edit().putString("sulState", json == null ? "" : json).apply(); }
 
         /** granted / ask / blocked */
         @JavascriptInterface
-        public String permState(String name) { return Perm.state(SulamActivity.this, name); }
+        public String permState(String name) { return Perm.state(SulamMain.this, name); }
 
         /** 📻 מכשיר קשר – ההשמעה החיה נעשית מקומית */
         @JavascriptInterface
@@ -468,14 +485,14 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public void openSongsQ(final String q) {
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(SulamActivity.this, SongsActivity.class).putExtra("q", q == null ? "" : q)); } catch (Exception ignored) {}
+                try { startActivity(new android.content.Intent(SulamMain.this, SongsActivity.class).putExtra("q", q == null ? "" : q)); } catch (Exception ignored) {}
             });
         }
 
         /** 👦 שם הילד ודמות (מהגדרות אבא) */
         @JavascriptInterface
         public String kid() {
-            org.json.JSONObject c = Cfg.cfg(SulamActivity.this);
+            org.json.JSONObject c = Cfg.cfg(SulamMain.this);
             try { return new org.json.JSONObject().put("name", c.optString("name", "")).put("av", c.optString("kidAv", "")).put("prof", c.optString("prof", "")).toString(); } catch (Exception e) { return "{}"; }
         }
 
@@ -484,7 +501,7 @@ public class SulamActivity extends Activity {
         @JavascriptInterface
         public void openGuard() {
             runOnUiThread(() -> {
-                try { startActivity(new android.content.Intent(SulamActivity.this, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                try { startActivity(new android.content.Intent(SulamMain.this, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
             });
         }
 

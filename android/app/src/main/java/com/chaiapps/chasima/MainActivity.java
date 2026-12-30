@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
         int used = Cfg.usedSec(this) / 60;
         if (used > 0) Ui.text(this, l, "⏱️ זמן מסך היום: " + (used / 60) + ":" + String.format(java.util.Locale.US, "%02d", used % 60), 15, 0xCCFFFFFF, false);
         Ui.button(this, l, "🪜 הסולם שלי", Ui.GOLD,
-                v -> startActivity(new Intent(this, SulamActivity.class)));
+                v -> startActivity(new Intent(this, SulamMain.class)));
         Ui.button(this, l, "💬 הודעות עם אבא", Ui.GREEN,
                 v -> startActivity(new Intent(this, ChatActivity.class)));
         // 🔄 עדכון האפליקציה – גם הילד יכול (מתקין רק גרסה רשמית וחתומה מגיטהאב)

@@ -133,7 +133,7 @@
         </activity>
 
         <activity
-            android:name=".SulamActivity"
+            android:name=".SulamMain"
             android:exported="true"
             android:label="הסולם שלי"
             android:icon="@mipmap/ic_sulam"
@@ -141,12 +141,33 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
-            android:taskAffinity="com.chaiapps.chasima.sulam">
+            android:taskAffinity="com.chaiapps.chasima.sulam" />
+
+        <!-- 👑 אייקון הסולם לפי הילד (KidIcon). השם SulamActivity נשמר – כדי שהאייקון שכבר במסך הבית של נחמן לא ייעלם -->
+        <activity-alias
+            android:name=".SulamActivity"
+            android:targetActivity=".SulamMain"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@mipmap/ic_sulam"
+            android:label="הסולם שלי">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".SulamDaniel"
+            android:targetActivity=".SulamMain"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/ic_sulam_d"
+            android:label="הסולם שלי">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 🎵 השירים של אבא – רק הערוץ של אבא ביוטיוב -->
         <activity

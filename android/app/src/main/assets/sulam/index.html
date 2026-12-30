@@ -1251,7 +1251,7 @@ function setVal(id, val, srcEl){
   else if(fixed){ anim = "joy"; SFX.fix(); praise("fix"); sparkle(); }
   else if(st.top && !before.top){ anim = "joy"; vib(200);
     playIntro(6.6, () => { SFX.top(); celebrate(); praise("top"); });
-    setTimeout(()=>showModal('<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
+    setTimeout(()=>showModal(IS_D ? '<img src="icd/top.jpg" style="height:190px;border-radius:50%">' : '<img src="img/top.jpg" style="height:220px;border-radius:18px" onerror="this.src=\'img/kid_top.png\'">', "הגעת לראש הסולם!", `${esc(FIRST)}, אתה אלוף!<br>קיבלת בונוס של <b>${D.set.bonus}</b> נקודות 🎉`, "יששש! 💪"), 900);
     // לאבא – פעם אחת בלבד לכל יום (גם אם ביטל סימון וסימן שוב)
     if(!day.topTold){ day.topTold = 1; save();
       tellDad(VIEW === dk(new Date()) ? `🏆 ${KID} הגיע היום לראש הסולם! (${st.total} נקודות)` : `🏆 ${KID} השלים את יום ${GDAY[fromDk(VIEW).getDay()]} והגיע לראש הסולם! (${st.total} נקודות)`); } }
@@ -2571,7 +2571,7 @@ function greet(){
   const t = dk(new Date());
   if(LS.get("greet") !== t){ LS.set("greet", t); praise("morning"); }
 }
-if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal('<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את " + FIRST + " המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
+if(NB && !LS.get("pinAsked")) setTimeout(()=>{ LS.set("pinAsked","1"); showModal(IS_D ? '<img src="icd/top.jpg" style="height:120px;border-radius:50%">' : '<img src="img/kid_top.png" style="height:120px" onerror="this.outerHTML=\'👑\'">', "אייקון למסך הבית?", "להוסיף את " + FIRST + " המלך 👑 למסך הבית, כדי להיכנס לסולם בלחיצה אחת?", "👑 כן, תוסיף", "", pinIcon); }, 1500);
 if(location.hash === "#chat"){ setTimeout(()=>go("chat"), 50); }
 if(location.hash === "#chatonly"){ setTimeout(()=>chatOnly(true), 50); }
 else {

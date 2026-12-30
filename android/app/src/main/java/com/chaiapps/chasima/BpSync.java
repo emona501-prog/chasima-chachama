@@ -13,6 +13,6 @@ public class BpSync extends BroadcastReceiver {
         String d = i.getStringExtra("d");
         if (pkg == null || !pkg.startsWith("com.chaiproductions.breslovpro") || d == null || d.length() > 400000) return;
         Cfg.p(c).edit().putString("bp", d).putString("bpPkg", pkg).putLong("bpAt", System.currentTimeMillis()).apply();
-        SulamActivity.pushBp(d);
+        SulamMain.pushBp(d);
     }
 }

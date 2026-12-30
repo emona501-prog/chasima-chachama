@@ -89,7 +89,7 @@ public class GuardService extends AccessibilityService {
                 }
             } catch (Exception ignored) {}
             sessScreen();
-            if (chatUnseen > 0 && current.equals(getPackageName()) && currentCls.contains("SulamActivity")) { chatUnseen = 0; main.post(GuardService.this::hideChatBubbleSafe); }
+            if (chatUnseen > 0 && current.equals(getPackageName()) && currentCls.contains("SulamMain")) { chatUnseen = 0; main.post(GuardService.this::hideChatBubbleSafe); }
             if (System.currentTimeMillis() - lastBeat > 45000 || (!current.equals(beatPkg) && System.currentTimeMillis() - lastBeat > 2500)) beat();
             main.postDelayed(this, 6000);
         }
@@ -719,7 +719,7 @@ public class GuardService extends AccessibilityService {
     private void check(String pkg) {
         if (locFixing() && (pkg.equals(Rules.SETTINGS) || pkg.contains("gms") || pkg.contains("google"))) return;   // השומר מדליק מיקום
         // 💬 הצ'אט עם אבא תמיד פתוח – גם בנעילה (הסולם נפתח אז במצב "רק צ'אט")
-        boolean chat = pkg.equals(getPackageName()) && (currentCls.contains("SulamActivity") || currentCls.contains("ChatActivity"));
+        boolean chat = pkg.equals(getPackageName()) && (currentCls.contains("SulamMain") || currentCls.contains("ChatActivity"));
         if (Pin.locked(this) && !chat && !Rules.isPhone(pkg) && !currentCls.contains("PinLockActivity")) {
             long now = System.currentTimeMillis();
             if (now - lastPinLockAt > 1500) {
@@ -1257,7 +1257,7 @@ public class GuardService extends AccessibilityService {
         final boolean quiet = m.optInt("q", 0) == 1 && !m.has("ptt");   // 🌙 הודעה שקטה מאבא
         Notify.chat(this, quiet, (mom ? "👩 אמא: " : "") + (m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", ""))));
         // 💬 לא חוטפים אותו מהמשחק! רק בועה צפה עדינה – הילד נכנס רק אם הוא רוצה.
-        if (getPackageName().equals(current) && currentCls.contains("SulamActivity")) return;  // כבר בצ'אט
+        if (getPackageName().equals(current) && currentCls.contains("SulamMain")) return;  // כבר בצ'אט
         if (quiet) return;                                                                    // 🌙 בלי בועה – רק ההתראה השקטה
         chatUnseen++;
         main.post(() -> { try { updateChatBubble(); } catch (Exception ignored) {} });
@@ -1340,7 +1340,7 @@ public class GuardService extends AccessibilityService {
                         if (onX[0]) { chatUnseen = 0; hideChatBubble(); return true; }   // × = סוגר בלי להיכנס
                         // לחיצה על הדמות = הילד בוחר להיכנס לצ'אט
                         chatUnseen = 0; hideChatBubble();
-                        try { startActivity(new Intent(this, SulamActivity.class).putExtra("view", "chat")
+                        try { startActivity(new Intent(this, SulamMain.class).putExtra("view", "chat")
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); } catch (Exception ignored) {}
                         return true;
                 }
@@ -1370,6 +1370,7 @@ public class GuardService extends AccessibilityService {
             Cfg.p(this).edit().putLong("cfgAt", System.currentTimeMillis()).putString("cfgErr", "").apply();
             if (!old.equals(json)) recheck();
             applyIcon();
+            KidIcon.apply(this);
             syncAlarmSound();
             syncWake();
             syncDev();
@@ -1508,7 +1509,7 @@ public class GuardService extends AccessibilityService {
             if (su != null && su.optLong("v", 0) > Cfg.p(this).getLong("sulV", 0)) {
                 Cfg.p(this).edit().putLong("sulV", su.optLong("v")).apply();
                 DevCtl.applySul(this, su);
-                SulamActivity.remoteSet();
+                SulamMain.remoteSet();
             }
         } catch (Exception ignored) {}
     }
