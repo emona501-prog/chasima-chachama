@@ -23,8 +23,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class AlertService extends Service {
 
     static final String CH_ALERT = "alerts", CH_RUN = "running";
-    private final AtomicBoolean stop = new AtomicBoolean(false);
-    private String id = "";
     private int nid = 100;
 
     static void start(Context c) {
@@ -42,24 +40,48 @@ public class AlertService extends Service {
                 .setContentTitle("🛡️ חסימה חכמה מחוברת")
                 .setContentText("התראות מהנגן פעילות")
                 .setOngoing(true)
-                .setContentIntent(open("home", 0))
+                .setContentIntent(open("home", 0, ""))
                 .build();
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             startForeground(1, n);
         }
-        id = MainActivity.prefs(this).getString("id", "");
-        if (id.isEmpty()) {
-            stopSelf();
-            return;
-        }
+        if (!sync()) stopSelf();
+    }
+
+    /** 👨‍👦‍👦 כל הילדים המחוברים – לכל אחד האזנה משלו. נקרא שוב כשמוסיפים או מסירים ילד. */
+    private synchronized boolean sync() {
+        java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+        String main = p().getString("id", "");
+        if (!main.isEmpty()) ids.add(main);
+        try {
+            org.json.JSONArray l = new org.json.JSONArray(p().getString("kids", "[]"));
+            for (int i = 0; i < l.length(); i++) if (!l.optString(i).isEmpty()) ids.add(l.optString(i));
+        } catch (Exception ignored) {}
+        for (String k : new java.util.ArrayList<>(kids.keySet())) if (!ids.contains(k)) kids.remove(k).stop.set(true);
+        for (String k : ids) if (!kids.containsKey(k)) { Kid x = new Kid(k); kids.put(k, x); x.start(); }
+        return !ids.isEmpty();
+    }
+
+    private final java.util.Map<String, Kid> kids = new java.util.HashMap<>();
+
+    /** ההאזנות וההתראות של ילד אחד */
+    private final class Kid {
+    final String id;
+    final AtomicBoolean stop = new AtomicBoolean(false);
+    Kid(String id) { this.id = id; }
+
+    /** מפתח שמור לכל ילד בנפרד */
+    private String key(String k) { return k + "_" + id; }
+
+    void start() {
         new Thread(() -> loop(Fb.url("d/" + id + "/req"), this::onReq)).start();
         new Thread(() -> loop(Fb.url("d/" + id + "/chat") + Fb.lastQ(1), this::onChat)).start();
         new Thread(() -> loop(Fb.url("d/" + id + "/st/alert"), this::onAlert)).start();
         new Thread(() -> loop(Fb.url("d/" + id + "/photo/t"), this::onPhoto)).start();
         new Thread(this::netLoop).start();
-        Ptt.start(this, id, "p", null);   // תמיד משמיע בצורה מקומית (גם כשהאפליקציה פתוחה) – אמין יותר מהדפדפן
+        Ptt.start(AlertService.this, id, "p", null);   // תמיד משמיע בצורה מקומית (גם כשהאפליקציה פתוחה) – אמין יותר מהדפדפן
     }
 
     // ---------- הנגן התחבר / התנתק מהאינטרנט ----------
@@ -73,9 +95,9 @@ public class AlertService extends Service {
                     long now = System.currentTimeMillis();
                     // הנגן מדווח כל ~45 שניות. 5 דקות בלי דיווח = מנותק
                     String state = seen > 0 && now - seen < 5 * 60000 ? "on" : "off";
-                    String last = p().getString("netState", "");
+                    String last = p().getString(key("netState"), "");
                     if (!state.equals(last)) {
-                        p().edit().putString("netState", state).apply();
+                        p().edit().putString(key("netState"), state).apply();
                         if (!last.isEmpty()) {
                             String who = kid();
                             String t = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
@@ -90,26 +112,6 @@ public class AlertService extends Service {
             }
             try { Thread.sleep(60000); } catch (InterruptedException e) { return; }
         }
-    }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        return START_STICKY;
-    }
-
-    @Override
-    public void onDestroy() {
-        stop.set(true);
-        super.onDestroy();
-    }
-
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
-
-    interface Handler {
-        void handle(String path, Object data);
     }
 
     private void loop(String url, Handler h) {
@@ -131,17 +133,13 @@ public class AlertService extends Service {
         }
     }
 
-    private SharedPreferences p() {
-        return MainActivity.prefs(this);
-    }
-
     private String kid() {
-        String n = p().getString("kid", "");
+        String n = p().getString(key("kid"), "");
         try {
             String r = Fb.get("d/" + id + "/cfg/name");
             if (r != null && r.startsWith("\"")) {
                 n = new JSONObject("{\"v\":" + r + "}").optString("v", n);
-                p().edit().putString("kid", n).apply();
+                p().edit().putString(key("kid"), n).apply();
             }
         } catch (Exception ignored) {}
         return n.isEmpty() ? "הילד" : n;
@@ -149,8 +147,8 @@ public class AlertService extends Service {
 
     // ---------- בקשות ----------
     private synchronized void onReq(String path, Object data) {
-        Set<String> seen = new HashSet<>(p().getStringSet("reqSeen", new HashSet<>()));
-        boolean first = !p().getBoolean("reqInit", false);
+        Set<String> seen = new HashSet<>(p().getStringSet(key("reqSeen"), new HashSet<>()));
+        boolean first = !p().getBoolean(key("reqInit"), false);
         if (path.equals("/")) {
             Set<String> now = new HashSet<>();
             if (data instanceof JSONObject) {
@@ -162,7 +160,7 @@ public class AlertService extends Service {
                     if (!first && !seen.contains(k)) notifyReq(all.optJSONObject(k));
                 }
             }
-            p().edit().putStringSet("reqSeen", now).putBoolean("reqInit", true).apply();
+            p().edit().putStringSet(key("reqSeen"), now).putBoolean(key("reqInit"), true).apply();
             return;
         }
         String k = path.substring(1);
@@ -175,7 +173,7 @@ public class AlertService extends Service {
         } else {
             seen.remove(k);
         }
-        p().edit().putStringSet("reqSeen", seen).putBoolean("reqInit", true).apply();
+        p().edit().putStringSet(key("reqSeen"), seen).putBoolean(key("reqInit"), true).apply();
     }
 
     private void notifyReq(JSONObject r) {
@@ -203,31 +201,60 @@ public class AlertService extends Service {
 
     private void chatMsg(String k, JSONObject m) {
         if (m == null) return;
-        String last = p().getString("chatSeen", "");
+        String last = p().getString(key("chatSeen"), "");
         if (k.compareTo(last) <= 0) return;
-        p().edit().putString("chatSeen", k).apply();
+        p().edit().putString(key("chatSeen"), k).apply();
         // ✓✓ "נמסר" – ההודעה של הילד הגיעה לטלפון של אבא
         if ("k".equals(m.optString("from"))) { final String dk = k, did = id; new Thread(() -> { try { Fb.put("d/" + did + "/chatSeen/pd", org.json.JSONObject.quote(dk)); } catch (Exception ignored) {} }).start(); }
         if (last.isEmpty()) return;
         if (!"k".equals(m.optString("from"))) return;
-        show("💬 הודעה מ" + kid(), (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")), "chat");
+        show((m.optInt("g", 0) == 1 ? "👨‍👦‍👦 בקבוצה – " : "💬 הודעה מ") + kid(), (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", "")), "chat");
     }
 
     // ---------- אזהרות ----------
     private synchronized void onAlert(String path, Object data) {
         String a = data instanceof String ? (String) data : "";
-        String last = p().getString("alertSeen", "");
+        String last = p().getString(key("alertSeen"), null);
         if (a.equals(last)) return;
-        p().edit().putString("alertSeen", a).apply();
-        if (!a.isEmpty()) show("⚠️ " + a, "בדוק את הנגן", "home");
+        p().edit().putString(key("alertSeen"), a).apply();
+        if (last == null) return;                         // פעם ראשונה לילד הזה – לא מקפיצים אזהרה ישנה
+        if (!a.isEmpty()) show("⚠️ " + a, "בדוק את הנגן של " + kid(), "home");
     }
 
     private synchronized void onPhoto(String path, Object data) {
         String t = String.valueOf(data instanceof Number ? ((Number) data).longValue() : "");
-        String last = p().getString("photoSeen", "");
+        String last = p().getString(key("photoSeen"), "");
         if (t.equals(last) || t.equals("null") || t.isEmpty()) return;
-        p().edit().putString("photoSeen", t).apply();
-        if (!last.isEmpty()) show("📸 תמונה חדשה מהנגן", "לחץ כדי לראות מי מחזיק בנגן", "secure");
+        p().edit().putString(key("photoSeen"), t).apply();
+        if (!last.isEmpty()) show("📸 תמונה חדשה מהנגן של " + kid(), "לחץ כדי לראות מי מחזיק בנגן", "secure");
+    }
+
+    private void show(String title, String text, String tab) { AlertService.this.show(id, title, text, tab); }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!sync()) stopSelf();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        synchronized (this) { for (Kid k : kids.values()) k.stop.set(true); kids.clear(); }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    interface Handler {
+        void handle(String path, Object data);
+    }
+
+    private SharedPreferences p() {
+        return MainActivity.prefs(this);
     }
 
     // ---------- התראות ----------
@@ -246,14 +273,14 @@ public class AlertService extends Service {
         return Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ch) : new Notification.Builder(this);
     }
 
-    private PendingIntent open(String tab, int req) {
+    private PendingIntent open(String tab, int req, String kidId) {
         Intent i = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("tab", tab);
+                .putExtra("tab", tab).putExtra("kid", kidId);
         return PendingIntent.getActivity(this, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private void show(String title, String text, String tab) {
+    private synchronized void show(String kidId, String title, String text, String tab) {
         int n = ++nid;
         Notification.Builder b = builder(CH_ALERT)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -261,7 +288,7 @@ public class AlertService extends Service {
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
-                .setContentIntent(open(tab, n));
+                .setContentIntent(open(tab, n, kidId));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         try {
             getSystemService(NotificationManager.class).notify(n, b.build());

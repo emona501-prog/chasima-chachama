@@ -94,7 +94,7 @@ async function fb(method, path, body){
 
 /* ---- חיבור למודול הצ'אט המשותף (chatx.js) ---- */
 window.CX = {
-  me: "m", cls: "msg", mineStart: false, input: "chatIn", sendBtn: "send", micBtn: "chatMicB",
+  me: "m", tagG: true, cls: "msg", mineStart: false, input: "chatIn", sendBtn: "send", micBtn: "chatMicB",
   get names(){ return {m: "אמא", p: "אבא", k: kid().n}; },
   get av(){ return {m: "img/av_mom.png", p: "img/av_dad.png", k: kid().av}; },
   msgs: () => CHATS[CUR] || {}, req: (m, rel, b) => fb(m, `d/${CUR}/${rel}`, b),

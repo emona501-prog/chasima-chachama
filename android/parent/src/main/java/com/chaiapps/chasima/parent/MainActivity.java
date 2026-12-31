@@ -161,6 +161,8 @@ public class MainActivity extends Activity {
 
     private String tabHash(Intent i) {
         String t = i == null ? null : i.getStringExtra("tab");
+        String k = i == null ? null : i.getStringExtra("kid");
+        if (t != null && k != null && k.matches("[A-Za-z0-9_-]+")) return "#kid=" + k + "&" + t;   // התראה של ילד מסוים – נפתח אצלו
         return t == null ? "" : "#" + t;
     }
 
@@ -180,8 +182,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        String t = i.getStringExtra("tab");
-        if (t != null) web.evaluateJavascript("try{tab('" + t.replace("'", "") + "')}catch(e){}", null);
+        String t = i.getStringExtra("tab"), k = i.getStringExtra("kid");
+        if (t == null) return;
+        String kid = k != null && k.matches("[A-Za-z0-9_-]+") ? k : "";
+        web.evaluateJavascript("try{kidGo('" + kid + "','" + t.replace("'", "") + "')}catch(e){}", null);
     }
 
     @Override
@@ -218,6 +222,14 @@ public class MainActivity extends Activity {
         public void setDevice(String id) {
             if (id == null || id.isEmpty()) return;
             prefs(MainActivity.this).edit().putString("id", id).apply();
+            AlertService.start(MainActivity.this);
+        }
+
+        /** 👨‍👦‍👦 רשימת כל הילדים המחוברים – התראות מכולם, לא רק מהנבחר */
+        @JavascriptInterface
+        public void setKids(String json) {
+            if (json == null || json.equals(prefs(MainActivity.this).getString("kids", ""))) return;
+            prefs(MainActivity.this).edit().putString("kids", json).apply();
             AlertService.start(MainActivity.this);
         }
 

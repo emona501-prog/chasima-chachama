@@ -418,6 +418,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
 
 <div id="v-chat" class="hide"><main>
   <div class="dad" style="margin-bottom:6px"><div class="av"><img src="img/dad.png" onerror="this.outerHTML='👨'" alt=""></div><div class="say"><b>💬 הודעות עם אבא</b>אפשר לשלוח גם תמונות, שירים וקבצים 📎</div><button class="ghost sm" style="margin-inline-start:auto;flex:none" onclick="chatClean()" title="ניקוי">🧹</button></div>
+  <div class="hide" id="grpTabs" style="display:flex;gap:8px;position:sticky;top:6px;z-index:6;margin-bottom:8px"></div>
   <div class="chat" id="chatList"></div>
 </main>
 <div class="pend hide" id="chatPend"></div>
@@ -1805,23 +1806,67 @@ async function chatLoad(scroll){
     const r = await fbD("GET", "chat?orderBy=%22%24key%22&limitToLast=80") || {};
     const sn = await fbD("GET", "chatSeen").catch(()=>null) || {};
     const isNew = JSON.stringify(Object.keys(r)) !== JSON.stringify(Object.keys(CHAT));
-    const changed = isNew || JSON.stringify(r) !== JSON.stringify(CHAT) || sn.p !== SEEN.p || (sn.pd||"") !== (SEEN.pd||"");
-    SEEN = Object.assign(SEEN, {p: sn.p || "", pd: sn.pd || ""}); if(!SEEN.k) SEEN.k = sn.k || "";
+    const changed = isNew || JSON.stringify(r) !== JSON.stringify(CHAT) || sn.p !== SEEN.p || (sn.gp||"") !== (SEEN.gp||"") || (sn.pd||"") !== (SEEN.pd||"");
+    SEEN = Object.assign(SEEN, {p: sn.p || "", gp: sn.gp || "", pd: sn.pd || ""}); if(!SEEN.k) SEEN.k = sn.k || ""; if(!SEEN.gk) SEEN.gk = sn.gk || "";
     CHAT = r; LS.set("chatCache", JSON.stringify(r));
+    if(GAUTO){ GAUTO = false; const un = chatUn(true).concat(chatUn(false)).sort().at(-1); if(un) GRPV = !!CHAT[un].g; }
     if(changed || scroll) renderChat(scroll || isNew);
   }catch(e){ if(!Object.keys(CHAT).length){ try{ CHAT = JSON.parse(LS.get("chatCache")||"{}"); }catch(x){} renderChat(true); } }
-  if(CUR === "chat"){ LS.set("chatRead", Object.keys(CHAT).sort().at(-1) || ""); chatBadge(); chatT = setTimeout(()=>chatLoad(false), 4000); }
+  if(CUR === "chat"){ chatMark(); chatT = setTimeout(()=>chatLoad(false), 4000); }
 }
 function chatBadge(){
-  const r = LS.get("chatRead") || "", n = Object.keys(CHAT).filter(k => k > r && /^[pm]$/.test((CHAT[k]||{}).from)).length;
+  const n = chatUn(false).length + chatUn(true).length;
   $("chatBd").textContent = n; $("chatBd").classList.toggle("hide", !n);
 }
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות, ✓✓
+/* 👨‍👦‍👦 קבוצה עם אבא והאחים: הודעות עם g:1. אבא פותח וסוגר אותה מאפליקציית ההורים */
+let GRPV = false, GAUTO = false;
+function GRP(){ try{ return JSON.parse(NB.grp() || "{}"); }catch(e){ return {}; } }
+const grpAll = () => { const l = GRP().l; return Array.isArray(l) && l.length > 1 ? l : []; };
+const sibs = () => grpAll().filter(k => k.id !== ID);
+const grpHas = () => sibs().length > 0 || Object.values(CHAT).some(m => m && m.g);
+const grpCanW = () => sibs().length > 0 && GRP().w !== false;
+const inV = m => !!(m && m.g) === GRPV;
+const chatIn_ = m => /^[pms]$/.test((m||{}).from);
+const chatUn = g => { const r = LS.get(g ? "chatReadG" : "chatRead") || ""; return Object.keys(CHAT).filter(k => k > r && !!(CHAT[k]||{}).g === g && chatIn_(CHAT[k])); };
+function grpTab(g){ if(g === GRPV) return; GRPV = g; try{ cxNoReply(); }catch(e){} chatMark(); renderChat(true); }
+function chatMark(){ const k = Object.keys(CHAT).filter(k => inV(CHAT[k])).sort().at(-1); if(k) LS.set(GRPV ? "chatReadG" : "chatRead", k); chatBadge(); }
+function grpUi(){
+  const has = grpHas(), el = $("grpTabs"); if(!has) GRPV = false;
+  el.classList.toggle("hide", !has);
+  const b = (g, t) => `<button class="${GRPV === g ? "y" : "ghost"}" style="flex:1;padding:10px 6px;background-color:${GRPV === g ? "" : "#1e1b4b"}" onclick="grpTab(${g})">${t}${GRPV !== g && chatUn(g).length ? ` <b style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:12px">${chatUn(g).length}</b>` : ""}</button>`;
+  el.innerHTML = has ? b(false, "💬 אבא") + b(true, "👨‍👦‍👦 קבוצה") : "";
+  const ro = GRPV && !grpCanW(), i = $("chatIn");
+  i.placeholder = ro ? "רק אבא כותב בקבוצה" : GRPV ? "כתוב לקבוצה…" : "כתוב לאבא…"; i.disabled = ro;
+  $("chatPttB").classList.toggle("hide", GRPV); $("chatMicB").disabled = ro;
+}
+async function sibPut(rel, body){ for(const o of sibs()) await fbS(o.id, "PUT", rel, body); }
+function fbS(id, method, rel, body){
+  return new Promise((res, rej) => {
+    const c = "s"+(++cbN); CB[c] = {res, rej};
+    setTimeout(()=>{ if(CB[c]){ delete CB[c]; rej(new Error("timeout")); } }, 45000);
+    NB.http(c, method, `d/${id}/${rel}`, body===undefined ? "" : JSON.stringify(body));
+  });
+}
+// שליחה: לאבא בלבד, או לקבוצה (אותו מפתח אצל כולם; אצל האחים from:"s" עם השם והתמונה)
+async function chatPost(msg, g){
+  if(!g) return fbD("POST", "chat", msg);
+  msg = Object.assign({}, msg, {g: 1});
+  const r = await fbD("POST", "chat", msg);
+  try{ await sibPut("chat/" + r.name, Object.assign({}, msg, {from: "s", sid: ID, sn: KIDN(), sa: KIDC.av || ""})); }
+  catch(e){ toast("⚠️ ההודעה הגיעה לאבא, אבל לא לכל הקבוצה"); }
+  return r;
+}
+async function chatReq(m, rel, b){
+  const r = await fbD(m, rel, b), x = rel.match(/^chat\/([^/]+)\/r\/k$/);
+  if(x && CHAT[x[1]] && CHAT[x[1]].g) for(const o of sibs()) fbS(o.id, m, `chat/${x[1]}/r/s${ID.slice(0,6)}`, b).catch(()=>{});
+  return r;
+}
 var SEEN = {};   // עד איזו הודעה כל צד קרא
 window.CX = {
   me: "k", cls: "cm", mineStart: true, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
   names: {k: KIDN(), p: "אבא", m: "אמא"}, av: {k: KIDAV(), p: "img/av_dad.png", m: "img/av_mom.png"},
-  msgs: () => CHAT, req: (m, rel, b) => fbD(m, rel, b), hasPend: () => !!PEND,
+  msgs: () => CHAT, req: (m, rel, b) => chatReq(m, rel, b), hasPend: () => !!PEND,
   barBottom: () => 128, rerender: () => renderChat(false),
   sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
   pttBtn: "chatPttB",
@@ -1990,17 +2035,18 @@ function chatClean(){
     <p class="muted" style="font-size:13px">💡 שירים ששמרת (💾) נשארים בתיקייה "מאבא". הניקוי רק בנגן – אצל אבא ההודעות נשארות.</p></div>`, "ביטול");
 }
 function renderChat(scroll){
-  const ks = Object.keys(CHAT).sort().filter(k => !chatHidden(k, CHAT[k]) && !(window.cxHidden && cxHidden(k))), seenP = SEEN.p || "";
+  grpUi();
+  const ks = Object.keys(CHAT).sort().filter(k => inV(CHAT[k]) && !chatHidden(k, CHAT[k]) && !(window.cxHidden && cxHidden(k))), seenP = (GRPV ? SEEN.gp : SEEN.p) || "";
   const y = scrollY;
   $("chatList").innerHTML = ks.length ? ks.map((k, i) => cxRow(k, CHAT[k] || {}, i ? (CHAT[ks[i-1]]||{}).from : "", seenP, SEEN.pd||"")).join("")
-    : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
+    : GRPV ? `<p class="muted" style="text-align:center;margin-top:30px">הקבוצה של אבא והאחים 👨‍👦‍👦<br>כל מה שכותבים כאן – כולם רואים</p>` : `<p class="muted" style="text-align:center;margin-top:30px">עוד אין הודעות 💬<br>כתוב משהו לאבא, או לחץ 🎤 והקלט!</p>`;
   // 💾 אבא שלח כמה קבצים – כפתור אחד לשמור את כולם
   const toSave = dadFiles();
   if(toSave.length > 1) $("chatList").insertAdjacentHTML("afterbegin", `<div style="position:sticky;top:6px;z-index:5;text-align:center;margin:6px 0"><button class="y" onclick="saveAllDad()">💾 לשמור את כל ${toSave.length} הקבצים שאבא שלח</button></div>`);
   if(scroll) setTimeout(()=>scrollTo(0, document.body.scrollHeight), 60); else scrollTo(0, y);
   // ✓✓ – מסמנים לאבא שקראתי
-  const lastP = ks.filter(k => /^[pm]$/.test((CHAT[k]||{}).from)).at(-1) || "";
-  if(CUR === "chat" && lastP && lastP > (SEEN.k || "")){ SEEN.k = lastP; fbD("PUT", "chatSeen/k", lastP).catch(()=>{}); }
+  const lastP = ks.filter(k => chatIn_(CHAT[k])).at(-1) || "", sf = GRPV ? "gk" : "k";
+  if(CUR === "chat" && lastP && lastP > (SEEN[sf] || "")){ SEEN[sf] = lastP; fbD("PUT", "chatSeen/" + sf, lastP).catch(()=>{}); }
 }
 /* 📲 קובץ התקנה מאבא – מוריד ומתקין (מאושר מראש) */
 function apkGo(k, b){
@@ -2097,6 +2143,7 @@ async function chatAttach(inp){
 function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; cxSync(); }
 async function chatSendFile(f, ex){
   ex = ex || {};
+  const g = GRPV; if(g && !grpCanW()) return toast("רק אבא כותב בקבוצה");
   try{
     upl(ex.v ? "🎤 שולח…" : "⏳ מכין…");
     let url = await readUrl(f), mime = (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
@@ -2105,12 +2152,16 @@ async function chatSendFile(f, ex){
     const size = Math.round(b64.length * 3 / 4);
     await fbD("PUT", "files/"+k, Object.assign({n: name, m: mime, z: size, c: n, t: Date.now(), from: "k"}, ex.v ? {v: 1, d: ex.d} : {}));
     for(let i=0;i<n;i++){ await fbD("PUT", `fc/${k}/${i}`, b64.slice(i*CHUNK, (i+1)*CHUNK)); upl(`📤 שולח… ${Math.round((i+1)/n*100)}%`); }
+    if(g) try{
+      await sibPut("files/"+k, Object.assign({n: name, m: mime, z: size, c: n, t: Date.now(), from: "s"}, ex.v ? {v: 1, d: ex.d} : {}));
+      for(let i=0;i<n;i++){ await sibPut(`fc/${k}/${i}`, b64.slice(i*CHUNK, (i+1)*CHUNK)); upl(`📤 שולח לאחים… ${Math.round((i+1)/n*100)}%`); }
+    }catch(e){}
     let cap = "";
     if(!ex.v){ cap = $("chatIn").value.trim(); $("chatIn").value = ""; $("chatIn").style.height = "auto"; }
     const msg = {from: "k", txt: cap, f: Object.assign({k, n: name, m: mime, z: size, th}, ex.v ? {v: 1, d: ex.d} : {}), t: {".sv": "timestamp"}};
     const re = cxTakeRe(); if(re) msg.re = re;
-    await fbD("POST", "chat", msg);
-    upl(""); toast(ex.v ? "🎤 ההודעה הקולית נשלחה לאבא" : "✅ נשלח לאבא"); chatLoad(true); autoClean(); cxSync();
+    await chatPost(msg, g);
+    upl(""); toast((ex.v ? "🎤 ההודעה הקולית נשלחה " : "✅ נשלח ") + (g ? "לקבוצה" : "לאבא")); chatLoad(true); autoClean(); cxSync();
   }catch(e){ upl(""); toast("❌ השליחה נכשלה – בדוק אינטרנט"); }
 }
 // 🧹 ניקוי אוטומטי: כשהאחסון מגיע ל-80% מהגבול שאבא קבע – מוחקים את הקבצים הישנים ביותר עד 60%
@@ -2129,11 +2180,12 @@ async function autoClean(){
 }
 async function chatSend(){
   if(PEND){ const f = PEND; chatUnpick(); return chatSendFile(f); }
-  const t = $("chatIn").value.trim(); if(!t) return;
+  const t = $("chatIn").value.trim(), g = GRPV; if(!t) return;
+  if(g && !grpCanW()) return toast("רק אבא כותב בקבוצה");
   $("chatIn").value = ""; $("chatIn").style.height = "auto";
   const msg = {from: "k", txt: t, t: {".sv": "timestamp"}}, re = cxTakeRe(); if(re) msg.re = re;
   cxSync();
-  try{ await fbD("POST", "chat", msg); chatLoad(true); }
+  try{ await chatPost(msg, g); chatLoad(true); }
   catch(e){ $("chatIn").value = t; cxSync(); toast("❌ לא נשלח – אין אינטרנט"); }
 }
 
@@ -2495,7 +2547,7 @@ function go(v){
   if(v !== "chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   ["today","cal","kupa","stats","set","help","box","chat","bot"].forEach(x => $("v-"+x).classList.toggle("hide", x!==v));
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v===v));
-  if(v==="today") renderToday(); if(v==="cal") renderCal(); if(v==="kupa") renderKupa(); if(v==="stats") renderStats(); if(v==="set") renderSet(); if(v==="help") renderHelp(); if(v==="box") renderBox(); if(v==="chat"){ chatLoad(true); } if(v==="bot") renderBot();
+  if(v==="today") renderToday(); if(v==="cal") renderCal(); if(v==="kupa") renderKupa(); if(v==="stats") renderStats(); if(v==="set") renderSet(); if(v==="help") renderHelp(); if(v==="box") renderBox(); if(v==="chat"){ GAUTO = true; chatLoad(true); } if(v==="bot") renderBot();
   if(v!=="chat") scrollTo(0,0); miniScroll();
 }
 function renderAll(){ if(CUR==="today") renderToday(); else go(CUR); renderCoin(); }

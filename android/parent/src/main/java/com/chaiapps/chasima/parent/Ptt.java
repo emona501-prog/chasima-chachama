@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class Ptt {
     private Ptt() {}
     private static final AtomicBoolean stop = new AtomicBoolean(false);
-    private static volatile boolean running = false;
+    private static final java.util.Set<String> running = new java.util.HashSet<>();   // 👨‍👦‍👦 האזנה לכל ילד
     private static final ExecutorService q = Executors.newSingleThreadExecutor();
     private static volatile MediaPlayer cur = null;
     private static volatile long gen = 0;          // stopNow מעלה – כל מה שבתור מתבטל
@@ -36,8 +36,8 @@ final class Ptt {
 
     /** me = "k" בנגן, "p" אצל אבא. gate – האם לנגן עכשיו (שבת וכו') */
     static void start(final Context c0, final String id, final String me, final Gate gate) {
-        if (running || id == null || id.isEmpty()) return;
-        running = true;
+        if (id == null || id.isEmpty()) return;
+        synchronized (running) { if (!running.add(id)) return; }
         final Context c = c0.getApplicationContext();
         new Thread(() -> {
             long wait = 3000;
@@ -49,7 +49,11 @@ final class Ptt {
                         boolean snap = first[0]; first[0] = false;
                         try {
                             JSONObject o = new JSONObject(data).optJSONObject("data");
-                            if (o == null) return;
+                            if (o == null) {              // עוד לא היה אף שידור – הבא בתור כבר יתנגן
+                                android.content.SharedPreferences sp = c.getSharedPreferences("ptt", 0);
+                                if (snap && sp.getLong("last_" + id, 0) == 0) sp.edit().putLong("last_" + id, 1).apply();
+                                return;
+                            }
                             onLast(c, id, me, o, gate, snap);
                         } catch (Exception ignored) {}
                     }, stop);
@@ -75,9 +79,9 @@ final class Ptt {
         String from = o.optString("from"), k = o.optString("k");
         long t = o.optLong("t", 0);
         android.content.SharedPreferences sp = c.getSharedPreferences("ptt", 0);
-        long last = sp.getLong("last", 0);
+        long last = sp.getLong("last_" + id, 0);
         if (t <= last || k.isEmpty()) return;
-        sp.edit().putLong("last", t).apply();
+        sp.edit().putLong("last_" + id, t).apply();
         if (from.equals(me)) return;
         if (last == 0) return;                                             // פעם ראשונה אי-פעם – לא משמיעים ישנים
         // רק בתמונת-המצב שבתחילת החיבור בודקים גיל (התנתקתי ל-5 דק' ויותר → רק בצ'אט). שידור חי – תמיד מתנגן.

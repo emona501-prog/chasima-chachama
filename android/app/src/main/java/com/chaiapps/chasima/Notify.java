@@ -95,10 +95,10 @@ final class Notify {
         try { nm.notify(1201, b.build()); } catch (Exception ignored) {}
     }
 
-    static void chat(Context c, String txt) { chat(c, false, txt); }
+    static void chat(Context c, String txt) { chat(c, false, null, txt); }
 
     /** quiet = 🌙 הודעה שקטה: ערוץ בלי צליל/רטט/קפיצה – רק מופיעה בשורת ההתראות */
-    static void chat(Context c, boolean quiet, String txt) {
+    static void chat(Context c, boolean quiet, String title, String txt) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -114,7 +114,7 @@ final class Notify {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(c, quiet ? "chatq" : CH) : new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle(quiet ? "🌙 יש לך הודעה מאבא" : "💬 הודעה מאבא")
+                .setContentTitle(title != null ? title : quiet ? "🌙 יש לך הודעה מאבא" : "💬 הודעה מאבא")
                 .setContentText(txt)
                 .setStyle(new Notification.BigTextStyle().bigText(txt))
                 .setAutoCancel(true)

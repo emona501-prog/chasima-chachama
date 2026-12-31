@@ -531,6 +531,29 @@ public class SulamMain extends Activity {
             new Thread(() -> ChatActivity.sendMsg(getApplicationContext(), txt)).start();
         }
 
+        /** 👨‍👦‍👦 הקבוצה שאבא פתח: l = החברים, w = האם הילדים כותבים בה */
+        @JavascriptInterface
+        public String grp() {
+            JSONObject c = Cfg.cfg(getApplicationContext()), o = new JSONObject();
+            try { o.put("l", c.optJSONArray("grp")); o.put("w", c.optBoolean("grpW", true)); } catch (Exception ignored) {}
+            return o.toString();
+        }
+
+        /** כתיבה לאח שבקבוצה: רק הוספת הודעה / קובץ / לב – בלי לקרוא ובלי למחוק כלום אצלו */
+        private boolean grpPath(String method, String q) {
+            JSONObject c = Cfg.cfg(getApplicationContext());
+            org.json.JSONArray l = c.optJSONArray("grp");
+            if (l == null || q.contains("..") || !c.optBoolean("grpW", true)) return false;
+            for (int i = 0; i < l.length(); i++) {
+                String s = l.optJSONObject(i) == null ? "" : l.optJSONObject(i).optString("id");
+                if (s.isEmpty() || !q.startsWith("d/" + s + "/")) continue;
+                String r = q.substring(s.length() + 3);
+                if (r.matches("chat/[^/]+/r/s[^/]+")) return "PUT".equals(method) || "DELETE".equals(method);
+                return "PUT".equals(method) && (r.matches("chat/[^/]+") || r.matches("files/[^/]+") || r.matches("fc/[^/]+/\\d+"));
+            }
+            return false;
+        }
+
         /** בקשה לשרת. מותר רק בתוך d/<הנגן הזה>/s/ . התשובה חוזרת ל-window.__scb */
         @JavascriptInterface
         public void http(final String cbId, final String method, final String path, final String body) {
@@ -547,6 +570,7 @@ public class SulamMain extends Activity {
                             || (q.equals(me + "cfg/pttMute") && "GET".equals(method))
                             // 📅 הסכם שעות: קריאת ההסכם, ושליחת ההצעה של נחמן
                             || (q.equals(me + "cfg/deal") && "GET".equals(method)) || q.equals(me + "deal/prop"));
+                    okPath = okPath || grpPath(method, q);
                     if (!okPath) throw new Exception("נתיב לא מורשה");
                     res = Fb.raw(method, path, body == null || body.isEmpty() ? null : body);
                     if ("POST".equals(method) && q.equals(me + "chat") && body != null) {   // 🔔 התראה לאמא

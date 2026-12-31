@@ -69,7 +69,8 @@ final class Fb {
     }
 
     static String raw(String method, String path, String body) throws IOException {
-        return callUrl(method, url(path), body);
+        int q = path.indexOf('?');
+        return callUrl(method, q < 0 ? url(path) : url(path.substring(0, q)) + path.substring(q), body);
     }
 
     private static String callUrl(String method, String fullUrl, String body) throws IOException {

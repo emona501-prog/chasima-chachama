@@ -1251,11 +1251,13 @@ public class GuardService extends AccessibilityService {
         Cfg.p(this).edit().putString("chatSeen", key).apply();
         // ✓✓ "נמסר" – ההודעה של אבא הגיעה לנגן (גם אם עוד לא נקראה)
         final boolean mom = "m".equals(m.optString("from"));             // 👩 הודעה מאמא (מהאייפון שלה)
-        if ("p".equals(m.optString("from")) || mom) io.execute(() -> { try { Fb.put("d/" + Cfg.deviceId(this) + "/chatSeen/kd", JSONObject.quote(key)); } catch (Exception ignored) {} });
+        final boolean sib = "s".equals(m.optString("from"));             // 👨‍👦‍👦 אח/אחות כתבו בקבוצה
+        final String grp = sib ? "👨‍👦‍👦 " + m.optString("sn", "") + ": " : m.optInt("g", 0) == 1 ? "👨‍👦‍👦 קבוצה: " : "";
+        if ("p".equals(m.optString("from")) || mom || sib) io.execute(() -> { try { Fb.put("d/" + Cfg.deviceId(this) + "/chatSeen/kd", JSONObject.quote(key)); } catch (Exception ignored) {} });
         if (last.isEmpty()) return; // הפעם הראשונה – רק מסמנים
-        if (!"p".equals(m.optString("from")) && !mom) return;
+        if (!"p".equals(m.optString("from")) && !mom && !sib) return;
         final boolean quiet = m.optInt("q", 0) == 1 && !m.has("ptt");   // 🌙 הודעה שקטה מאבא
-        Notify.chat(this, quiet, (mom ? "👩 אמא: " : "") + (m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", ""))));
+        Notify.chat(this, quiet, sib ? "👨‍👦‍👦 הודעה חדשה בקבוצה" : null, grp + (mom ? "👩 אמא: " : "") + (m.optInt("once", 0) == 1 ? "👁️ הודעה לצפייה אחת מאבא" : (m.has("ptt") ? "📻 מכשיר קשר" : m.optString("txt", "").isEmpty() && m.optJSONObject("f") != null ? (m.optJSONObject("f").optInt("v", 0) == 1 ? "🎤 הודעה קולית" : String.valueOf(m.optJSONObject("f").optString("m", "")).startsWith("image/") ? "📷 תמונה" : "📎 קובץ") : m.optString("txt", ""))));
         // 💬 לא חוטפים אותו מהמשחק! רק בועה צפה עדינה – הילד נכנס רק אם הוא רוצה.
         if (getPackageName().equals(current) && currentCls.contains("SulamMain")) return;  // כבר בצ'אט
         if (quiet) return;                                                                    // 🌙 בלי בועה – רק ההתראה השקטה

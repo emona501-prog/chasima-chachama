@@ -82,6 +82,12 @@ font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9;border:1p
 .pend img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}.pend .pi{width:52px;height:52px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .pend .pn{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pend button{flex:none;padding:8px 12px}
 .chatbar input{flex:1}
+.chatto{position:fixed;left:0;right:0;bottom:calc(125px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:6px;padding:6px 10px 3px;background:rgba(15,27,61,.98);border-top:1px solid var(--line)}
+.chatto button{flex:1;min-width:0;padding:7px 4px;font-size:13px;border-radius:99px;background:rgba(255,255,255,.1);color:#cbd5e1;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.chatto button.on{background:var(--blue);color:#fff;font-weight:800}.chatto button.on.all{background:#d97706}.chatto button.on.grp{background:#0d9488}
+.chatto i{display:inline-block;min-width:17px;background:#ef4444;color:#fff;border-radius:99px;font-size:11px;font-style:normal;margin-inline-start:4px;padding:0 4px}
+body.multi .chatbar{border-top:0}body.multi .pend{bottom:calc(168px + env(safe-area-inset-bottom))}body.multi .chatbox{padding-bottom:200px}
+.toall{border-top:2px solid #d97706!important}
 .msg img.th{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:4px;cursor:pointer}
 .msg audio,.msg video{width:230px;max-width:100%;display:block;margin:4px 0}
 .msg .fl{display:flex;align-items:center;gap:8px;background:#0002;border-radius:10px;padding:7px;font-weight:700}
@@ -265,7 +271,9 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
         <button class="g" onclick="$('bannerImgIn2').click()">🖼️ שלח תמונה</button></div>
         <input type="file" id="bannerImgIn2" accept="image/*" class="hide" onchange="sendBannerImg(this, 'bannerTxt')">
       </div>
+      <div class="card hide" id="grpCard"></div>
       <div class="chatbox" id="chatList"></div>
+      <div class="chatto hide" id="chatTo"></div>
       <div class="pend hide" id="chatPend"></div>
       <div class="chatbar hide" id="chatBar">
         <button class="ghost" id="chatQuietB" style="flex:none;padding:10px 10px" onclick="quietToggle()" title="הודעה שקטה – בלי צלצול">🌙</button>
@@ -647,6 +655,8 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
 const DB = (window.DB_URL || "").replace(/\/+$/, "");
 const DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
 let ID = localStorage.getItem("ch_id") || "";
+// התראה מילד אחר: #kid=<מזהה>&<לשונית>
+{ const m = location.hash.match(/^#kid=([\w-]+)&(\w+)/); if(m){ try{ if(JSON.parse(localStorage.getItem("ch_kids")||"[]").some(k => k.id === m[1])){ ID = m[1]; localStorage.setItem("ch_id", ID); } }catch(e){} history.replaceState(null, "", "#" + m[2]); } }
 try{ if(!ID && window.ChasimaApp && ChasimaApp.getDevice){ ID = ChasimaApp.getDevice() || ""; if(ID) localStorage.setItem("ch_id", ID); } }catch(e){}
 const S = { cfg: {}, st: {}, req: {}, apps: {}, info: {} };
 let filter = "all", streams = [];
@@ -760,7 +770,9 @@ function listen(node, q=""){
 }
 /* 👨‍👦‍👦 כמה ילדים – כל ילד עם נגן משלו (מחליפים בלחיצה למעלה) */
 function kidsGet(){ try{ return JSON.parse(localStorage.getItem("ch_kids") || "[]"); }catch(e){ return []; } }
-function kidsSet(L){ try{ localStorage.setItem("ch_kids", JSON.stringify(L)); }catch(e){} }
+function kidsSet(L){ try{ localStorage.setItem("ch_kids", JSON.stringify(L)); }catch(e){} kidsNative(); }
+// 🔔 התראות מכל הילדים (לא רק מזה שנבחר)
+function kidsNative(){ try{ if(window.ChasimaApp && ChasimaApp.setKids) ChasimaApp.setKids(JSON.stringify(kidsGet().filter(k => k.id).map(k => k.id))); }catch(e){} }
 function kidsAdd(id, n, av){ const L = kidsGet(); const x = L.find(k => k.id === id); if(x){ if(n) x.n = n; if(av !== undefined && av !== null) x.av = av; } else L.push({id, n: n || "", av: av || ""}); kidsSet(L); }
 function kidAvImg(av){ return av === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"; }
 function renderKidBar(){
@@ -775,6 +787,12 @@ function kidSwitch(id){
   localStorage.setItem("ch_id", id);
   try{ if(window.ChasimaApp) ChasimaApp.setDevice(id); }catch(e){}
   location.reload();
+}
+// 🔔 לחיצה על התראה: עוברים לילד שממנו היא הגיעה, ולמסך המתאים
+function kidGo(id, t){
+  if(!id || id === ID || !kidsGet().some(k => k.id === id)) return tab(t);
+  localStorage.setItem("ch_id", id); try{ if(window.ChasimaApp) ChasimaApp.setDevice(id); }catch(e){}
+  location.hash = "#" + t; location.reload();
 }
 function kidAddStart(){
   if(!confirm("לחבר נגן של ילד נוסף?\n\nבנגן החדש פותחים את חסימה חכמה ומקלידים כאן את 6 הספרות שמופיעות בו.")) return;
@@ -825,6 +843,7 @@ function start(){
   // בלי האזנות חיות: הדפדפן מרשה רק 6 חיבורים פתוחים לשרת, וההאזנות חסמו את השליחה (אישורים/הודעות)
   pollN = -1; pollAll(true);
   if(window.ChasimaApp) try{ ChasimaApp.setDevice(ID); }catch(e){}
+  kidsNative();
   const h = location.hash.replace("#",""); if(h) tab(h);
   setInterval(()=>{ renderStatus(); renderMode(); renderUsage(); renderSites(); }, 10000);
   setInterval(pollAll, 3000);   // מושכים נתונים כל 3 שניות
@@ -1585,14 +1604,97 @@ function copySunday(kind){ for(let d=1;d<7;d++) EDIT[kind][d]=JSON.parse(JSON.st
 // 🧹 ניקוי – כל אחד לעצמו: מה שאבא ניקה נעלם רק אצל אבא
 function lsg(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
 function chatHiddenP(k, m){ return k <= lsg("chatClr_"+ID) || !!(m && m.f && !m.f.v && k <= lsg("chatClrF_"+ID)); }
-function chatKeys(){ const c = S.chat||{}; return Object.keys(c).sort().filter(k => !chatHiddenP(k, c[k]) && !(window.cxHidden && cxHidden(k))); }
+/* 👨‍👦‍👦 למי שולחים: "one" = הילד שנבחר · "all" = לכולם, לכל אחד בפרטי · "grp" = קבוצה משותפת.
+   הודעת קבוצה נשמרת בצ'אט של כל ילד עם אותו מפתח ועם g:1 – לכן כל ילד רואה את כל הקבוצה */
+let CHM = "one";
+const kidsN = () => kidsGet().filter(k => k.id).length;
+const others = () => kidsGet().filter(k => k.id && k.id !== ID);
+const grpOn = () => Array.isArray((S.cfg||{}).grp) && S.cfg.grp.length > 1;
+const kidsNm = () => kidsGet().filter(k => k.id).map(k => (k.n || "ילד").split(" ")[0]);
+const isG = m => !!(m && m.g);
+const inView = m => CHM === "grp" ? isG(m) : !isG(m);
+const sendIds = () => CHM === "one" ? [ID] : [ID, ...others().map(k => k.id)];
+// בקשה שנוגעת להודעת קבוצה (לב, עריכה, מחיקה) – בצ'אט של כל הילדים
+async function grpReq(m, rel, b){
+  const k = (rel.match(/^chat\/([^/]+)/) || [])[1];
+  const r = await fb(m, `d/${ID}/${rel}`, b);
+  if(k && m !== "GET" && isG((S.chat||{})[k])) await Promise.all(others().map(o => fb(m, `d/${o.id}/${rel}`, b)));
+  return r;
+}
+async function again(f){ try{ return await f(); }catch(e){ await new Promise(r => setTimeout(r, 1500)); return f(); } }
+// שליחת הודעה לפי המצב. מחזיר את שמות הילדים שלא קיבלו
+async function chatPost(msg, mode){
+  mode = mode || CHM;
+  if(mode === "grp") msg = Object.assign({}, msg, {g: 1});
+  const r = await fb("POST", `d/${ID}/chat`, msg);
+  if(mode === "one") return [];
+  const bad = [];
+  if(mode === "all"){ msg = Object.assign({}, msg); delete msg.re; }       // תגובה להודעה שייכת רק לצ'אט שלה
+  for(const o of others()) try{
+    await again(() => mode === "grp" ? fb("PUT", `d/${o.id}/chat/${r.name}`, msg) : fb("POST", `d/${o.id}/chat`, msg));
+  }catch(e){ bad.push(o.n || "ילד"); }
+  return bad;
+}
+function sentToast(bad, ok){ toast(bad.length ? "⚠️ לא הגיע ל" + bad.join(", ") + " – בדוק אינטרנט ושלח שוב" : ok); }
+function chatMode(m){
+  if(m === CHM) return;
+  if(m === "grp" && !grpOn()){
+    if(!confirm(`ליצור קבוצה משותפת?\n\nמשתתפים: אבא, ${kidsNm().join(", ")}\n\nכולם רואים את כל מה שנכתב בה. הצ'אט הפרטי עם כל ילד נשאר נפרד.`)) return;
+    grpSave(true);
+  }
+  try{ cxNoReply(); }catch(e){}
+  CHM = m; chatHtml = ""; chatLast = ""; renderChat(); if(m === "grp") grpSeenPoll();
+  setTimeout(() => scrollTo(0, document.body.scrollHeight), 40);
+}
+async function grpSave(on, w){
+  const L = kidsGet().filter(k => k.id).map(k => ({id: k.id, n: (k.n || "ילד").split(" ")[0], av: k.av || ""}));
+  const o = on ? {grp: L, grpW: w === undefined ? (S.cfg||{}).grpW !== false : w} : {grp: null};
+  S.cfg = Object.assign({}, S.cfg, o);
+  try{ await Promise.all(L.map(k => fb("PATCH", `d/${k.id}/cfg`, o))); toast(on ? "✅ הקבוצה מעודכנת" : "הקבוצה נסגרה"); }catch(e){ toast("❌ " + e.message); }
+  chatHtml = ""; renderChat();
+}
+function grpClose(){ if(!confirm("לסגור את הקבוצה?\nהילדים לא יוכלו לכתוב בה. אפשר לפתוח אותה שוב מתי שרוצים, וההודעות יישמרו.")) return; CHM = "one"; grpSave(false); }
+// ילד נוסף / שם שהשתנה – הקבוצה מתעדכנת לבד
+let grpSynced = false;
+function grpSync(){
+  if(grpSynced || !grpOn() || kidsN() < 2) return; grpSynced = true;
+  const sig = L => L.map(k => [k.id, k.n, k.av || ""].join("|")).sort().join();
+  if(sig(S.cfg.grp) !== sig(kidsGet().filter(k => k.id).map(k => ({id: k.id, n: (k.n || "ילד").split(" ")[0], av: k.av || ""})))) grpSave(true);
+}
+let GSEEN = {};
+async function grpSeenPoll(){
+  if(CHM !== "grp") return;
+  for(const o of others()) try{ GSEEN[o.id] = await fb("GET", `d/${o.id}/chatSeen`) || {}; }catch(e){}
+}
+setInterval(() => { if(!document.hidden && !$("t-chat").classList.contains("hide")) grpSeenPoll().then(() => renderChat()); }, 6000);
+// ✓✓ בקבוצה: ירוק רק כשכל הילדים קראו
+function grpSeen(f){ const L = [S.chatSeen||{}, ...others().map(o => GSEEN[o.id] || {})].map(s => s[f] || ""); return L.sort()[0]; }
+function renderChatTo(){
+  const n = kidsN(), el = $("chatTo"); if(!el) return;
+  document.body.classList.toggle("multi", n > 1);
+  if(n < 2) CHM = "one";
+  el.classList.toggle("hide", n < 2);
+  const me = ((S.cfg||{}).name || "הילד").split(" ")[0], u = unreadG(), up = unreadP();
+  el.innerHTML = `<button class="${CHM==="one"?"on":""}" onclick="chatMode('one')">💬 ${esc(me)}${CHM!=="one" && up ? `<i>${up}</i>` : ""}</button>
+    <button class="all ${CHM==="all"?"on":""}" onclick="chatMode('all')">📢 ${n === 2 ? "לשניהם" : "לכולם"} בנפרד</button>
+    <button class="grp ${CHM==="grp"?"on":""}" onclick="chatMode('grp')">👨‍👦‍👦 קבוצה${CHM!=="grp" && u ? `<i>${u}</i>` : ""}</button>`;
+  $("chatBar").classList.toggle("toall", CHM === "all");
+  const i = $("chatIn"); if(i && !PEND && !ONCE) i.placeholder = quietOn() ? "🌙 הודעה שקטה…" : CHM === "all" ? (n === 2 ? "לשניהם…" : "לכולם…") : CHM === "grp" ? "הודעה לקבוצה…" : "כתוב הודעה…";
+  const g = $("grpCard"), on = CHM === "grp"; g.classList.toggle("hide", !on);
+  if(on){ const w = (S.cfg||{}).grpW !== false;
+    const h = `<div class="row"><div style="flex:1"><b>👨‍👦‍👦 הקבוצה שלנו</b><div class="muted">אבא, ${esc(kidsNm().join(", "))}</div></div><button class="ghost sm" style="flex:none" onclick="grpClose()">סגירת הקבוצה</button></div>
+      <div class="row" style="margin-top:8px"><span style="flex:1">הילדים יכולים לכתוב בקבוצה</span><label class="sw"><input type="checkbox" ${w?"checked":""} onchange="grpSave(true, this.checked)"><i></i></label></div>`;
+    if(g._h !== h){ g._h = h; g.innerHTML = h; } }
+}
+function chatKeys(){ return chatKeysAll().filter(k => inView(S.chat[k])); }
+function chatKeysAll(){ const c = S.chat||{}; return Object.keys(c).sort().filter(k => !chatHiddenP(k, c[k]) && !(window.cxHidden && cxHidden(k))); }
 let chatHtml = "", chatLast = "";
 // 💬 תוספות וואטסאפ (chatx.js): קולית, לבבות, תגובה להודעה, תמונות פרופיל, ✓✓
 window.CX = {
-  me: "p", cls: "msg", mineStart: false, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
+  me: "p", get tagG(){ return false; }, cls: "msg", mineStart: false, input: "chatIn", sendBtn: "chatSendB", micBtn: "chatMicB",
   get names(){ return {p: "אבא", m: "אמא", k: (S.cfg||{}).name || "נחמן"}; }, get av(){ return {p: "img/av_dad.png", m: "img/av_mom.png", k: (S.cfg||{}).kidAv === "daniel" ? "img/av_daniel.png" : "img/av_kid.png"}; },
-  msgs: () => S.chat || {}, req: (m, rel, b) => fb(m, `d/${ID}/${rel}`, b), hasPend: () => !!PEND,
-  barBottom: () => 122, rerender: () => { chatHtml = ""; renderChat(); },
+  msgs: () => S.chat || {}, req: (m, rel, b) => grpReq(m, rel, b), hasPend: () => !!PEND,
+  barBottom: () => kidsN() > 1 ? 168 : 122, recBottom: () => 60, rerender: () => { chatHtml = ""; renderChat(); },
   canDel: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"), del: k => delChat(k),
   canEdit: (k, m) => m.from === "p" && !String(k).startsWith("zzlocal"),
   sendVoice: (blob, sec) => chatSendFile(blob, {v: 1, d: sec, name: "הודעה קולית.webm"}),
@@ -1602,11 +1704,12 @@ window.CX = {
 /* 📻 מכשיר קשר */
 async function pttSend(blob, sec, me){
   const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
-  const R = (m, rel, b) => CX.req(m, rel, b);
+  const R = (m, rel, b) => fb(m, `d/${ID}/${rel}`, b), mode = CHM;
   const k = (await R("POST", "ptt", {from: me, b64, m: blob.type || "audio/webm", d: sec, t: {".sv": "timestamp"}}) || {}).name;
   if(!k) throw new Error("השליחה נכשלה");
   await R("PUT", "pttLast", {k, from: me, t: {".sv": "timestamp"}});
-  await R("POST", "chat", {from: me, txt: "", ptt: k, d: sec, t: {".sv": "timestamp"}});
+  if(mode !== "one") for(const o of others()) try{ await fb("PUT", `d/${o.id}/ptt/${k}`, {from: me, b64, m: blob.type || "audio/webm", d: sec, t: {".sv": "timestamp"}}); await fb("PUT", `d/${o.id}/pttLast`, {k, from: me, t: {".sv": "timestamp"}}); }catch(e){}
+  await chatPost({from: me, txt: "", ptt: k, d: sec, t: {".sv": "timestamp"}}, mode);
   try{ const all = Object.keys(await R("GET", "ptt?shallow=true") || {}).sort(); for(const x of all.slice(0, Math.max(0, all.length - 30))) R("DELETE", "ptt/" + x).catch(()=>{}); }catch(e){}
 }
 function renderPtt(){
@@ -1649,14 +1752,17 @@ setTimeout(() => { try{ pttBind(); }catch(e){} }, 800);
 function renderChat(){
   try{ pttBind(); }catch(e){}   // חיבור כפתור מכשיר הקשר (פעם אחת)
   const c=S.chat||{}, ks=chatKeys(), name=(S.cfg||{}).name||"הילד", seenK=(S.chatSeen||{}).k||"";
-  const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", seenK, (S.chatSeen||{}).kd||"")).join("")
-    : `<p class="muted" style="text-align:center;margin-top:30px">אין עדיין הודעות 💬<br>אפשר לכתוב ל${esc(name)} כאן, או ללחוץ 🎤 ולהקליט</p>`;
+  grpSync(); renderChatTo();
+  const G = CHM === "grp", sK = G ? grpSeen("gk") : seenK, dK = G ? grpSeen("kd") : (S.chatSeen||{}).kd||"";
+  const html = ks.length ? ks.map((k,i)=>cxRow(k, c[k]||{}, i ? (c[ks[i-1]]||{}).from : "", sK, dK)).join("")
+    : G ? `<p class="muted" style="text-align:center;margin-top:30px">הקבוצה מוכנה 👨‍👦‍👦<br>כל מה שתכתוב כאן יגיע לכולם</p>` : `<p class="muted" style="text-align:center;margin-top:30px">אין עדיין הודעות 💬<br>אפשר לכתוב ל${esc(name)} כאן, או ללחוץ 🎤 ולהקליט</p>`;
   const onChat = !$("t-chat").classList.contains("hide");
   updateChatBadge();
   if(onChat){
     // ✓✓ – מסמנים לנחמן שקראתי
-    const lastK = ks.filter(k => (c[k]||{}).from === "k").at(-1) || "";
-    if(lastK && lastK > ((S.chatSeen||{}).p || "")){ S.chatSeen = Object.assign({}, S.chatSeen, {p: lastK}); fb("PUT", `d/${ID}/chatSeen/p`, lastK).catch(()=>{}); }
+    const lastK = ks.filter(k => /^[ks]$/.test((c[k]||{}).from)).at(-1) || "", sf = G ? "gp" : "p";
+    if(lastK && lastK > ((S.chatSeen||{})[sf] || "")){ S.chatSeen = Object.assign({}, S.chatSeen, {[sf]: lastK});
+      for(const id of (G ? [ID, ...others().map(o => o.id)] : [ID])) fb("PUT", `d/${id}/chatSeen/${sf}`, lastK).catch(()=>{}); }
   }
   if(html === chatHtml) return;          // לא השתנה כלום – לא נוגעים במסך (בלי קפיצות)
   // יורדים למטה רק כשהגיעה הודעה חדשה, ורק אם כבר היית למטה או שאתה כותב בשורת ההודעה
@@ -1672,19 +1778,22 @@ function renderChat(){
     else scrollTo(0, y);
   }
 }
-function markRead(){ const ks=chatKeys(); if(ks.length) localStorage.setItem("ch_read", ks.at(-1)); updateChatBadge(); }
+function markRead(){ const ks=chatKeys(); if(ks.length) localStorage.setItem(CHM === "grp" ? "ch_readG" : "ch_read", ks.at(-1)); updateChatBadge(); }
+const unread = (g, key) => { const r = lsg(key), c = S.chat||{}; return chatKeysAll().filter(k => k > r && isG(c[k]) === g && /^[ks]$/.test((c[k]||{}).from)).length; };
+const unreadG = () => unread(true, "ch_readG"), unreadP = () => unread(false, "ch_read");
 function updateChatBadge(){
-  const r=localStorage.getItem("ch_read")||"", c=S.chat||{};
-  const n=chatKeys().filter(k=>k>r && (c[k]||{}).from==="k").length;
+  const n = unreadG() + unreadP();
   $("chatBadge").textContent=n; $("chatBadge").classList.toggle("hide", !n);
 }
 // 🗑️ מחיקת הודעה ששלחתי – נמחקת גם בנגן (כולל הקובץ שצורף)
 async function delChat(k){
   const m = (S.chat||{})[k]; if(!m || m.from !== "p") return;
-  if(!confirm("למחוק את ההודעה?\nהיא תימחק גם אצל " + ((S.cfg||{}).name || "הילד") + ".")) return;
+  if(!confirm("למחוק את ההודעה?\nהיא תימחק גם אצל " + (m.g ? "כל חברי הקבוצה" : (S.cfg||{}).name || "הילד") + ".")) return;
   try{
-    await fb("DELETE", `d/${ID}/chat/${k}`);
-    if(m.f && m.f.k){ fb("DELETE", `d/${ID}/files/${m.f.k}`).catch(()=>{}); fb("DELETE", `d/${ID}/fc/${m.f.k}`).catch(()=>{}); }
+    for(const id of (m.g ? [ID, ...others().map(o => o.id)] : [ID])){
+      await fb("DELETE", `d/${id}/chat/${k}`);
+      if(m.f && m.f.k){ fb("DELETE", `d/${id}/files/${m.f.k}`).catch(()=>{}); fb("DELETE", `d/${id}/fc/${m.f.k}`).catch(()=>{}); }
+    }
     const c = Object.assign({}, S.chat); delete c[k]; S.chat = c; renderChat(); toast("🗑️ ההודעה נמחקה");
   }catch(e){ toast("❌ לא נמחק – בדוק אינטרנט"); }
 }
@@ -1718,11 +1827,11 @@ async function sendChat(){
   const msg = {from:"p", txt:t, t:{".sv":"timestamp"}}, re = cxTakeRe(); if(re) msg.re = re;
   if(quietOn()) msg.q = 1;
   if(ONCE){ msg.once = 1; onceSet(false); }
-  S.chat = Object.assign({}, S.chat, {[lk]:Object.assign({}, msg, {t:Date.now()})});
+  const mode = CHM;
+  S.chat = Object.assign({}, S.chat, {[lk]:Object.assign({}, msg, {t:Date.now()}, mode === "grp" ? {g:1} : {})});
   renderChat(); cxSync();
   try{
-    await fb("POST", `d/${ID}/chat`, msg);
-    toast("✅ נשלח");
+    sentToast(await chatPost(msg, mode), mode === "all" ? "📢 נשלח ל" + kidsNm().join(" ול") : mode === "grp" ? "✅ נשלח לקבוצה" : "✅ נשלח");
   }catch(e){
     delete S.chat[lk]; renderChat();
     $("chatIn").value=t; cxSync();
@@ -1866,27 +1975,30 @@ async function chatMulti(fs){
   const ok = fs.filter(f => f.size <= (/\.apk$/i.test(f.name||"") ? 60*1024*1024 : (f.type||"").startsWith("video/") ? 45*1024*1024 : FMAX));
   const big = fs.length - ok.length;
   if(!ok.length) return toast("הקבצים גדולים מדי");
-  if(!confirm(`לשלוח ${ok.length} קבצים לנחמן?` + (big ? `\n(${big} גדולים מדי ולא יישלחו)` : ""))) return;
+  if(!confirm(`לשלוח ${ok.length} קבצים ל${CHM === "one" ? ((S.cfg||{}).name || "ילד") : CHM === "grp" ? "קבוצה" : kidsNm().join(" ול")}?` + (big ? `\n(${big} גדולים מדי ולא יישלחו)` : ""))) return;
   for(let i=0;i<ok.length;i++){ toast(`📤 שולח ${i+1} מתוך ${ok.length}…`); try{ await chatSendFile(ok[i]); }catch(e){} }
   toast(`✅ נשלחו ${ok.length} קבצים`);
 }
 function chatUnpick(){ PEND = null; $("chatPend").classList.add("hide"); $("chatPend").innerHTML = ""; $("chatIn").placeholder = "כתוב הודעה…"; cxSync(); }
 async function chatSendFile(f, ex){
   ex = ex || {};
+  const mode = CHM, ids = sendIds();
   try{
     upl(ex.v ? "🎤 שולח…" : "⏳ מכין…");
     let url = await readUrl(f), mime = /\.apk$/i.test(f.name||"") ? "application/vnd.android.package-archive" : (f.type || "application/octet-stream").split(";")[0], name = ex.name || f.name || "file", th = "";
     if(mime.startsWith("image/") && !mime.includes("gif")){ const big = await shrink(url, 1600, .82); if(big){ url = big; mime = "image/jpeg"; name = name.replace(/\.\w+$/,"")+".jpg"; } th = await shrink(url, 320, .6) || ""; }
     const b64 = url.split(",")[1] || "", n = Math.ceil(b64.length/CHUNK), k = Date.now().toString(36)+Math.random().toString(36).slice(2,6), size = Math.round(b64.length*3/4);
-    await fb("PUT", `d/${ID}/files/${k}`, Object.assign({n:name, m:mime, z:size, c:n, t:Date.now(), from:"p"}, ex.v ? {v:1, d:ex.d} : {}));
-    for(let i=0;i<n;i++){ await fb("PUT", `d/${ID}/fc/${k}/${i}`, b64.slice(i*CHUNK,(i+1)*CHUNK)); upl(`📤 שולח… ${Math.round((i+1)/n*100)}%`); }
+    for(let q=0;q<ids.length;q++){
+      await fb("PUT", `d/${ids[q]}/files/${k}`, Object.assign({n:name, m:mime, z:size, c:n, t:Date.now(), from:"p"}, ex.v ? {v:1, d:ex.d} : {}));
+      for(let i=0;i<n;i++){ await again(() => fb("PUT", `d/${ids[q]}/fc/${k}/${i}`, b64.slice(i*CHUNK,(i+1)*CHUNK))); upl(`📤 שולח… ${Math.round((q*n+i+1)/(n*ids.length)*100)}%`); }
+    }
     let cap = ""; if(!ex.v){ cap = $("chatIn").value.trim(); $("chatIn").value = ""; }
     const msg = {from:"p", txt:cap, f:Object.assign({k, n:name, m:mime, z:size, th}, ex.v ? {v:1, d:ex.d} : {}), t:{".sv":"timestamp"}};
     const re = cxTakeRe(); if(re) msg.re = re;
     if(quietOn()) msg.q = 1;
     if(ONCE){ msg.once = 1; delete msg.f.th; onceSet(false); }
-    await fb("POST", `d/${ID}/chat`, msg);
-    upl(""); toast(ex.v ? "🎤 ההודעה הקולית נשלחה" : "✅ נשלח"); pollAll(true); cxSync();
+    const bad = await chatPost(msg, mode);
+    upl(""); sentToast(bad, (ex.v ? "🎤 ההודעה הקולית נשלחה" : "✅ נשלח") + (mode === "all" ? " ל" + kidsNm().join(" ול") : mode === "grp" ? " לקבוצה" : "")); pollAll(true); cxSync();
   }catch(e){ upl(""); toast("❌ השליחה נכשלה: "+e.message); if(!ex.v){ PEND = f; $("chatPend").classList.remove("hide"); } }
 }
 
@@ -2172,10 +2284,10 @@ function tab(t){
   try{ renderPtt(); }catch(e){}
   ["home","apps","chat","secure","time","sulam","set"].forEach(x=>$("t-"+x).classList.toggle("hide", x!==t));
   $("chatBar").classList.toggle("hide", t!=="chat");
-  if(t!=="chat"){ try{ cxRecStop(true); cxNoReply(); }catch(e){} }
+  if(t!=="chat"){ if(CHM === "all") CHM = "one"; try{ cxRecStop(true); cxNoReply(); }catch(e){} }
   $("chatPend").classList.toggle("hide", t!=="chat" || !PEND);
   if(t==="secure") setTimeout(() => { try{ if(lcMap){ lcMap.invalidateSize(); lcSig=""; if(S.loc && S.loc.lat!=null) locMapShow(S.loc); } if(trMap){ trMap.invalidateSize(); if(trBounds) trMap.fitBounds(trBounds, {maxZoom:17}); } }catch(e){} }, 120);
-  if(t==="chat"){ fsPoll(true); markRead(); setTimeout(()=>scrollTo(0, document.body.scrollHeight),50); return; }
+  if(t==="chat"){ document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.t===t)); if(CHM === "one" && grpOn() && unreadG() && !unreadP()) CHM = "grp"; chatHtml = ""; renderChat(); grpSeenPoll(); fsPoll(true); markRead(); setTimeout(()=>scrollTo(0, document.body.scrollHeight),50); return; }
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.t===t));
   if(t==="time") dchLoad();
   if(t==="sulam"){ SUL.editing=false; Promise.resolve(pollSulam(true)).then(()=>setTimeout(sulFocus, 150)); }

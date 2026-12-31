@@ -6,6 +6,9 @@
 const css = `
 .cxmom{background:linear-gradient(135deg,#db2777,#f472b6)!important;color:#fff!important}
 .cxmom small{color:rgba(255,255,255,.85)!important}
+.cxsib{background:linear-gradient(135deg,#0f766e,#14b8a6)!important;color:#fff!important}
+.cxwho{display:block;font-size:12.5px;font-weight:800;margin-bottom:2px;color:#fde68a}.cm.p .cxwho{color:#b45309}
+.cxb:has(.vc){min-width:218px!important}
 .cxr{display:flex;align-items:flex-end;gap:6px;max-width:88%}
 .cxr.st{align-self:flex-start}.cxr.en{align-self:flex-end}
 .cxr>.cxb{max-width:none!important;align-self:auto!important;min-width:70px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -57,6 +60,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp
 const C = () => window.CX;
 const fmt = s => { s = Math.max(0, Math.round(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
 window.cxFmt = fmt;
+// 👨‍👦‍👦 בקבוצה: הודעה של אח/אחות (from:"s") מגיעה עם השם והתמונה שלו
+const nameOf = m => m.sn || C().names[m.from] || "";
+const avOf = m => m.from === "s" ? (m.sa === "daniel" ? "img/av_daniel.png" : "img/av_kid.png") : C().av[m.from];
 
 function snippet(m){
   if(!m) return "";
@@ -89,7 +95,7 @@ window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const d = m.t ? new Date(m.t).toLocaleDateString("he-IL",{day:"numeric",month:"numeric"}) : "";
   let q = "";
   if(m.re && m.re.k === "req") q = `<span class="cxq" style="border-color:#f59e0b"><b>📩 תגובה לבקשה</b>${esc(m.re.s)}</span>`;   // אבא עונה על בקשת אפליקציה/משחק
-  else if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
+  else if(m.re){ q = `<span class="cxq" onclick="event.stopPropagation();cxJump('${esc(m.re.k)}')"><b>${esc(m.re.n||c.names[m.re.from]||"")}</b>${esc(m.re.s)}</span>`; }
   let body = "";
   if(m.ptt) body = `<div class="cxptt">${PTT_SVG(18)} <b>מכשיר קשר</b></div><div class="vc pt" id="vc_ptt${esc(m.ptt)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.ptt)}', true)">▶️</button><div class="vb"><i></i></div><span>${fmt(m.d)}</span></div>`;
   else if(m.f && m.f.v) body = `<div class="vc" id="vc_${esc(m.f.k)}"><button onclick="event.stopPropagation();cxPlay('${esc(m.f.k)}')">▶️</button><div class="vb"><i></i></div><span>${fmt(m.f.d)}</span></div>`;
@@ -107,8 +113,8 @@ window.cxRow = function(k, m, prevFrom, seenKey, dlvKey){
   const canEd = mine && m.txt && !m.ptt && !m.once && c.canEdit && c.canEdit(k, m);
   const edb = canEd ? ` <button class="mdel" onclick="event.stopPropagation();cxEdit('${k}')" title="עריכה">✏️</button>` : "";
   const edl = (m.ed ? ` · <i style="opacity:.75">נערך</i>` : "") + (m.q ? ` · <span title="נשלח בשקט">🌙</span>` : "");
-  const bub = `<div class="${c.cls} ${m.from==="p"?"p":m.from==="m"?"p cxmom":"k"} cxb" data-k="${esc(k)}">${q}${body}${m.txt && !m.once ? cxLink(m.txt, m.from) : ""}<small>${esc(c.names[m.from]||"")} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
-  const av = `<img class="av" src="${c.av[m.from]}" alt="">`;
+  const bub = `<div class="${c.cls} ${m.from==="p"?"p":m.from==="m"?"p cxmom":m.from==="s"?"k cxsib":"k"} cxb" data-k="${esc(k)}">${m.g && !mine ? `<b class="cxwho">${esc(nameOf(m))}</b>` : ""}${q}${body}${m.txt && !m.once ? cxLink(m.txt, m.from) : ""}<small>${m.g && c.tagG ? "👨‍👦‍👦 בקבוצה · " : ""}${esc(nameOf(m))} · ${d} ${t}${edl}${tick}${edb}${del}</small></div>`;
+  const av = `<img class="av" src="${avOf(m)}" alt="">`;
   const row = `<div class="cxr ${side} ${prevFrom === m.from ? "gap" : ""}" id="cx_${esc(k)}">${side === "st" ? av + bub : bub + av}</div>`;
   const r = m.r || {}, rs = Object.keys(r).filter(x => r[x]);
   const reacts = rs.length ? `<div class="cxre" onclick="cxMenu('${esc(k)}')">${rs.map(x => `<span title="${esc(c.names[x]||"")}">${esc(r[x])}</span>`).join("")}</div>` : "";
@@ -294,11 +300,11 @@ window.cxReact = async function(k, e, onlyAdd){
 let RE = null;
 window.cxReply = function(k){
   const c = C(), m = (c.msgs()||{})[k]; if(!m) return;
-  RE = {k, from: m.from, s: snippet(m).slice(0, 90)};
+  RE = {k, from: m.from, n: nameOf(m), s: snippet(m).slice(0, 90)};
   let b = document.getElementById("cxRB");
   if(!b){ b = document.createElement("div"); b.id = "cxRB"; b.className = "cxrb"; document.body.appendChild(b); }
   b.style.bottom = (c.barBottom ? c.barBottom() : 120) + "px";
-  b.innerHTML = `<div class="q"><b>↩️ תגובה ל${esc(c.names[m.from]||"")}</b>${esc(RE.s)}</div><button onclick="cxNoReply()">✕</button>`;
+  b.innerHTML = `<div class="q"><b>↩️ תגובה ל${esc(nameOf(m))}</b>${esc(RE.s)}</div><button onclick="cxNoReply()">✕</button>`;
   try{ const bb = document.querySelector(`#cx_${CSS.escape(k)} .cxb`); if(bb){ bb.classList.remove("cxfl"); void bb.offsetWidth; bb.classList.add("cxfl"); } }catch(_){}
   try{ document.getElementById(c.input).focus(); }catch(_){}
 };
@@ -443,7 +449,7 @@ window.cxRec = async function(){
   };
   mr.start(250);
   const bar = document.createElement("div"); bar.id = "cxRec"; bar.className = "cxrec";
-  bar.style.bottom = (c.barBottom ? c.barBottom() - 62 : 60) + "px";
+  bar.style.bottom = (c.recBottom ? c.recBottom() : c.barBottom ? c.barBottom() - 62 : 60) + "px";
   bar.innerHTML = `<div class="dot"></div><div class="tm">0:00</div><button class="x" onclick="cxRecStop(true)">🗑️ בטל</button><button class="s" onclick="cxRecStop(false)">➤ שלח</button>`;
   document.body.appendChild(bar);
   REC.iv = setInterval(() => { const s = (Date.now() - t0)/1000; bar.querySelector(".tm").textContent = "🎤 " + fmt(s); if(s >= 180) cxRecStop(false); }, 250);
@@ -553,7 +559,7 @@ function pttUi(on, lbl){
   const b = $id(C().pttBtn); if(b) b.classList.toggle("pttOn", on);
   let bar = $id("pttBar");
   if(!on){ if(bar) bar.remove(); return; }
-  if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().barBottom ? C().barBottom() - 62 : 60) + "px"; document.body.appendChild(bar); }
+  if(!bar){ bar = document.createElement("div"); bar.id = "pttBar"; bar.className = "cxrec"; bar.style.bottom = (C().recBottom ? C().recBottom() : C().barBottom ? C().barBottom() - 62 : 60) + "px"; document.body.appendChild(bar); }
   const tap = PT && PT.tap;
   bar.innerHTML = `<div class="dot"></div><div class="tm" id="pttLbl">${lbl || "🔴 משדר…"}</div>` +
     (tap ? `<button class="x" onclick="pttStop(true)">🗑️</button><button class="s" onclick="pttStop(false)">➤ שלח</button>` : `<span style="font-size:13px;opacity:.8">עוזבים = נשלח</span>`);
