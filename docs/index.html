@@ -1240,7 +1240,7 @@ function renderDev(fromPoll){
     <button class="g" style="width:100%;margin-top:8px" onclick="devApply()">✅ החל בנגן</button>
     <div class="muted" style="margin-top:6px">${esc(st.devMsg||"")}${dv.vol ? ` · עכשיו בנגן: 🎵${dv.vol.m}% 📞${dv.vol.r}% ⏰${dv.vol.a}%${dv.ring===0?" · 🔕 מצב שקט":dv.ring===1?" · 📳 רטט":""}` : ""}</div>`;
 }
-const DNS_OPT = [["child-noads.joindns4.eu","מומלץ: DNS4EU – חוסם פרסומות + מבוגרים, יוטיוב רגיל"],["family.adguard-dns.com","AdGuard משפחתי – חוסם פרסומות + מבוגרים, מכריח מצב מוגבל ביוטיוב"],["adult-filter-dns.cleanbrowsing.org","CleanBrowsing מבוגרים – חוסם מבוגרים בלבד, יוטיוב רגיל, לא חוסם פרסומות"],["family.freedns.controld.com","Control D משפחתי – מכריח מצב מוגבל חמור ביוטיוב"]];
+const DNS_OPT = [["family.adguard-dns.com","מומלץ: AdGuard משפחתי – חוסם הכי הרבה פרסומות, גם במשחקים + מבוגרים. ביוטיוב מצב מוגבל"],["child-noads.joindns4.eu","DNS4EU – חוסם מבוגרים + חלק מהפרסומות (לא את כל אלה שבמשחקים), יוטיוב רגיל"],["adult-filter-dns.cleanbrowsing.org","CleanBrowsing – חוסם מבוגרים בלבד, לא חוסם פרסומות, יוטיוב רגיל"],["family.freedns.controld.com","Control D משפחתי – חוסם פרסומות + מבוגרים, מצב מוגבל חמור ביוטיוב"]];
 function dnsWant(){ return (S.cfg||{}).dnsHost || "family.adguard-dns.com"; }
 function adsBlockHtml(st){
   const d = st.dns, want = dnsWant();
@@ -1252,7 +1252,7 @@ function adsBlockHtml(st){
   const ask = `<button class="g" style="width:100%;margin:6px 0" onclick="patchCfg({dnsAsk: Date.now()}, '📲 נשלח – פתח את הסולם בנגן, יקפוץ חלון')">📲 תקפיץ לי חלון בנגן – ישר להגדרה</button>`;
   if(!d) return head + `<div class="muted">⏳ צריך לעדכן את הנגן כדי לראות את המצב</div>`;
   if(d.on && (!d.host || d.host === want)) return head + `<div class="row" style="margin:4px 0"><span style="flex:1;color:#86efac">🟢 דולק${d.host ? ` · <span dir="ltr">${esc(d.host)}</span>` : ""}</span></div>
-    <div class="muted">המסך "DNS פרטי" נעול לנחמן – אם הוא יכבה, תקבל התראה</div>`;
+    <div class="muted">המסך "DNS פרטי" נעול בנגן – אם הוא יכבה, תקבל התראה</div>`;
   if(d.on) return head + `<div style="color:#fde68a;margin:4px 0">🟡 בנגן עדיין <span dir="ltr">${esc(d.host)}</span> – צריך להחליף</div>` + go + ask +
     `<div class="muted" style="line-height:1.6">בנגן (עם הקוד): DNS פרטי ← "שם מארח" ← למחוק ולהדביק:</div>` + copy;
   return head + `<div style="color:#fca5a5;margin:4px 0">🔴 כבוי</div>` + go + ask + `
