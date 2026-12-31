@@ -82,8 +82,10 @@ font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9;border:1p
 .pend img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}.pend .pi{width:52px;height:52px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .pend .pn{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pend button{flex:none;padding:8px 12px}
 .chatbar input{flex:1}
-.chatto{position:fixed;left:0;right:0;bottom:calc(125px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:6px;padding:6px 10px 3px;background:rgba(15,27,61,.98);border-top:1px solid var(--line)}
-.chatto button{flex:1;min-width:0;padding:7px 4px;font-size:13px;border-radius:99px;background:rgba(255,255,255,.1);color:#cbd5e1;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.chatto{position:fixed;left:0;right:0;bottom:calc(116px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:8px;padding:6px 10px 12px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain;background:rgba(15,27,61,.98);border-top:1px solid var(--line)}
+.chatto::-webkit-scrollbar{display:none}
+#toTop{bottom:calc(140px + env(safe-area-inset-bottom))}body.multi:has(#t-chat:not(.hide)) #toTop{bottom:calc(184px + env(safe-area-inset-bottom))}
+.chatto button{flex:1 0 auto;padding:7px 14px;font-size:14px;border-radius:99px;background:rgba(255,255,255,.1);color:#cbd5e1;border:0;white-space:nowrap}
 .chatto button.on{background:var(--blue);color:#fff;font-weight:800}.chatto button.on.all{background:#d97706}.chatto button.on.grp{background:#0d9488}
 .chatto i{display:inline-block;min-width:17px;background:#ef4444;color:#fff;border-radius:99px;font-size:11px;font-style:normal;margin-inline-start:4px;padding:0 4px}
 body.multi .chatbar{border-top:0}body.multi .pend{bottom:calc(168px + env(safe-area-inset-bottom))}body.multi .chatbox{padding-bottom:200px}
@@ -1675,9 +1677,12 @@ function renderChatTo(){
   if(n < 2) CHM = "one";
   el.classList.toggle("hide", n < 2);
   const me = ((S.cfg||{}).name || "הילד").split(" ")[0], u = unreadG(), up = unreadP();
-  el.innerHTML = `<button class="${CHM==="one"?"on":""}" onclick="chatMode('one')">💬 ${esc(me)}${CHM!=="one" && up ? `<i>${up}</i>` : ""}</button>
+  const th = `<button class="${CHM==="one"?"on":""}" onclick="chatMode('one')">💬 ${esc(me)}${CHM!=="one" && up ? `<i>${up}</i>` : ""}</button>
     <button class="all ${CHM==="all"?"on":""}" onclick="chatMode('all')">📢 ${n === 2 ? "לשניהם" : "לכולם"} בנפרד</button>
     <button class="grp ${CHM==="grp"?"on":""}" onclick="chatMode('grp')">👨‍👦‍👦 קבוצה${CHM!=="grp" && u ? `<i>${u}</i>` : ""}</button>`;
+  // בונים מחדש רק כשהשתנה משהו – כדי שהגלילה ימינה/שמאלה לא תקפוץ
+  if(el._h !== th){ const x = el.scrollLeft, sw = el._m !== CHM; el._h = th; el._m = CHM; el.innerHTML = th; el.scrollLeft = x;
+    const on = el.querySelector(".on"); if(sw && on) setTimeout(() => { const a = on.getBoundingClientRect(), b = el.getBoundingClientRect(); if(a.left < b.left + 8) el.scrollLeft -= b.left + 8 - a.left; else if(a.right > b.right - 8) el.scrollLeft += a.right - b.right + 8; }, 30); }
   $("chatBar").classList.toggle("toall", CHM === "all");
   const i = $("chatIn"); if(i && !PEND && !ONCE) i.placeholder = quietOn() ? "🌙 הודעה שקטה…" : CHM === "all" ? (n === 2 ? "לשניהם…" : "לכולם…") : CHM === "grp" ? "הודעה לקבוצה…" : "כתוב הודעה…";
   const g = $("grpCard"), on = CHM === "grp"; g.classList.toggle("hide", !on);
@@ -2666,7 +2671,7 @@ if(!DB || DB.includes("REPLACE")) document.body.innerHTML = '<main><div class="c
 else if(ID) start(); else $("connect").classList.remove("hide");
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
-<button id="toTop" onclick="toTopGo()" title="לראש המסך" style="position:fixed;left:14px;bottom:170px;z-index:60;width:52px;height:52px;border-radius:50%;padding:0;font-size:24px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)">⬆️</button>
+<button id="toTop" onclick="toTopGo()" title="לראש המסך" style="position:fixed;left:14px;z-index:60;width:52px;height:52px;border-radius:50%;padding:0;font-size:24px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)">⬆️</button>
 <script>function toTopGo(){ try{ document.scrollingElement.scrollTop = 0; document.documentElement.scrollTop = 0; document.body.scrollTop = 0; scrollTo(0,0); }catch(e){} }
 addEventListener("scroll", () => { const b = document.getElementById("toTop"); if(b) b.style.display = scrollY > 500 ? "block" : "none"; }, {passive:true});</script>
 </body>
