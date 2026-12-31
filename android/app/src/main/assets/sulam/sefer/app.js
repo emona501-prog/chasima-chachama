@@ -65,7 +65,11 @@ function show() {
 }
 function go(o) { leave(); const c = top_(); const b = document.querySelector(".scr.on .body"); if (b) c.y = b.scrollTop; NAV.push(o); if (!EMB) try { history.pushState(NAV.length, ""); } catch (e) {} show(); }
 function leave() { if (top_().s === "rd") { micOff(); saveProg(); } }
+// "האש שלי": מסע בתלת-ממד במסך מלא. "חזרה" הולכת קודם צעד אחורה בתוך המסע
+function esh() { if ($("eshF")) return; const f = document.createElement("iframe"); f.id = "eshF"; f.src = "esh/index.html"; f.title = "האש שלי"; document.body.appendChild(f); if (!EMB) try { history.pushState(0, ""); } catch (e) {} }
+addEventListener("message", (e) => { const f = $("eshF"); if (f && e.source === f.contentWindow && e.data && e.data.eshClose) f.remove(); });
 function back(fromPop) {
+  if ($("eshF")) { $("eshF").contentWindow.postMessage({ eshBack: 1 }, "*"); if (fromPop) try { history.pushState(NAV.length, ""); } catch (e) {} return true; }
   if ($("ov").classList.contains("on")) { close_(); if (fromPop) try { history.pushState(NAV.length, ""); } catch (e) {} return true; }
   if (NAV.length < 2) { try { if (window.parent !== window) window.parent.postMessage({ seferClose: 1 }, "*"); } catch (e) {} return false; }
   leave(); NAV.pop(); show();
@@ -88,6 +92,7 @@ function home() {
     (lb ? `<button class="cont" data-a="open" data-k="${last.k}" data-u="${last.u}"><img src="ic/bookmark.webp" alt=""><span><b>ממשיכים לקרוא</b><small>${esc(unitName(lb, last.u))}</small></span></button>` : "") +
     `<h2>היום שלי</h2><div class="day">` + D4.map((d) => `<button data-a="d4" data-k="${d[0]}" class="${d[3]() ? "d" : ""}"><i><img src="ic/${d[2]}.webp" alt=""></i>${d[1]}</button>`).join("") + `</div>` +
     `<h2>${esc(NAME)}</h2><div class="tiles">` + SEC.map((s) => `<button data-a="sec" data-k="${s[0]}"><img src="ic/${s[2]}.webp" alt="">${s[1]}</button>`).join("") + `<button data-a="log"><img src="ic/chart.webp" alt="">הקריאות שלי</button></div>` +
+    `<button class="esh" data-a="esh"><img src="ic/esh.webp" alt=""><span><b>האש שלי</b><small>מסע בתלת־ממד: הכותל, בית המקדש, רבנו והכוכבים</small></span></button>` +
     (!T.length ? "" : `<button class="sum" data-a="log"><img src="ic/chart.webp" alt=""><span>${T.length ? `היום קראתי ${mins(T) || "פחות מ־1"} דק׳` + (cnt(T, "teh") ? ` · ${cnt(T, "teh")} פרקי תהילים` : "") + (cnt(T, "mish") ? ` · ${cnt(T, "mish")} פרקי משנה` : "") : ""}</span></button>`);
 }
 
@@ -337,7 +342,7 @@ function log() {
 
 /* ---------- לחיצות ---------- */
 const ACT = {
-  back: () => back(), close: close_, log: () => go({ s: "lg" }), set: parent_, aa,
+  back: () => back(), esh, close: close_, log: () => go({ s: "lg" }), set: parent_, aa,
   sec: (d) => openSec(d.k), open: (d) => openU(d.k, +d.u),
   bk: (d) => (BK[d.k].u.length === 1 ? openU(d.k, 0) : go({ s: "ct", k: BK[d.k].sec, b: d.k })),
   tab: (d) => { const L = CAT[d.k]; const o = { s: "ct", k: d.k, b: L.length === 1 ? L[0].k : null }; while (NAV.length > 2) NAV.pop(); NAV[1] = o; show(); $("ctB").scrollTop = 0; },
