@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151042">
+<title>הספרים שלי</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="f.css">
+<style>
+:root{--n0:#120d38;--n1:#1d1656;--n2:#2c2280;--gold:#f6c453;--gold2:#ffe3a0;--dim:#c9c3ee;--ok:#3ecf8e;--line:rgba(246,196,83,.32);
+--pg:#fbf3df;--ink:#2a1c0c;--vn:#a5701a;--sm:#80654a;--hit:#0f7a4d;--hitbg:rgba(62,207,142,.17);--bar:#f3e6c6;--fs:25px}
+.t-white{--pg:#fff;--ink:#14141c;--vn:#5b4bb5;--sm:#6a6a7c;--bar:#f0f0f6}
+.t-dark{--pg:#0e0c1c;--ink:#f6f1e4;--vn:#f6c453;--sm:#a9a3c4;--hit:#7ff0bd;--hitbg:rgba(62,207,142,.14);--bar:#1b1733}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--n0);color:#fff;font-family:Heebo,system-ui,Arial,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;background:radial-gradient(120% 60% at 50% -10%,#4335a8 0,transparent 70%),linear-gradient(180deg,var(--n1),var(--n0));padding-top:env(safe-area-inset-top)}
+.scr.on{display:flex}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+.body>*{max-width:640px;margin-inline:auto}
+/* בית */
+.hi{display:flex;align-items:center;gap:12px;padding:8px 2px 14px}
+.hi b{display:block;font:700 30px/1.1 "Frank Ruhl Libre",serif;color:var(--gold2)}
+.hi span{color:var(--dim);font-size:15px}
+.hi .g{margin-inline-start:auto;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center}
+.hi .g img{width:32px}
+.cont{display:flex;width:100%;align-items:center;gap:12px;text-align:start;background:linear-gradient(100deg,#f6c453,#ffdf93);color:#2f1f02;border-radius:20px;padding:13px 16px;margin-bottom:14px}
+.cont img{width:44px}.cont b{display:block;font-size:19px}.cont small{font-size:14.5px}
+h2{font-size:17px;font-weight:700;color:var(--gold2);margin:18px 2px 10px}
+.day{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.day button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13.5px;line-height:1.2;color:#fff}
+.day i{position:relative;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid var(--line);display:grid;place-items:center}
+.day i img{width:36px}
+.day .d i{border-color:var(--ok);background:rgba(62,207,142,.2)}
+.day .d i::after,.chip.d::after,.row.d .ck::after{content:"";position:absolute;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4.5 4.5L19 7'/%3E%3C/svg%3E") center/68% no-repeat;border-radius:50%}
+.day .d i::after{width:24px;height:24px;left:-3px;bottom:-3px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tiles button{border-radius:22px;padding:14px 4px 12px;background:linear-gradient(165deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border:1.5px solid var(--line);font-weight:700;font-size:16.5px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:8px}
+.tiles img{width:54px;height:54px;object-fit:contain}
+.tiles button:active,.row:active,.chip:active{transform:scale(.96)}
+.sum{display:flex;width:100%;align-items:center;gap:12px;margin-top:16px;border-radius:18px;background:rgba(0,0,0,.24);padding:12px 14px;font-size:16px;text-align:start}
+.sum img{width:36px}
+/* ראש מסך */
+.hd{display:flex;align-items:center;gap:6px;padding:8px 8px 6px;min-height:58px}
+.hd h1{font:700 23px/1.15 "Frank Ruhl Libre",serif;margin:0;flex:1;color:var(--gold2)}
+.bk{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}
+.bk svg{width:28px;height:28px}
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 12px 10px;scrollbar-width:none;flex:none;border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;display:flex;align-items:center;gap:6px;padding:7px 14px 7px 12px;border-radius:99px;background:rgba(255,255,255,.08);font-size:15.5px;font-weight:700}
+.tabs button.on{background:var(--gold);color:#2f1f02}
+.tabs img{width:24px;height:24px;object-fit:contain}
+.bks{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.bks button{position:relative;min-height:74px;border-radius:9px 16px 16px 9px;padding:8px 10px;background:linear-gradient(100deg,#5a2c17,#7d4122 14%,#5f2f18);border:1.5px solid #c98f3c;color:#ffe6ae;font:700 19px/1.15 "Frank Ruhl Libre",serif;box-shadow:inset -6px 0 0 -3px rgba(255,226,160,.3)}
+.bks small{display:block;font:400 12.5px Heebo;color:#f0cf97;margin-top:4px}
+.grp{border-radius:18px;background:rgba(255,255,255,.055);margin-bottom:9px;overflow:hidden}
+.grp>button{width:100%;display:flex;align-items:center;gap:8px;text-align:start;padding:14px 15px;font-weight:700;font-size:18px}
+.grp>button em{margin-inline-start:auto;font-style:normal;font-size:14px;color:var(--dim);font-weight:400;white-space:nowrap}
+.grp .in{display:none;padding:2px 12px 14px}.grp.o .in{display:block}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:9px}
+.chip{position:relative;height:54px;border-radius:16px;background:rgba(255,255,255,.1);font:700 21px "Frank Ruhl Libre",serif}
+.chip.d{background:rgba(62,207,142,.24)}
+.chip.d::after{width:18px;height:18px;left:-3px;top:-3px}
+.chip.c{outline:2.5px solid var(--gold)}
+.row{display:flex;width:100%;text-align:start;align-items:center;gap:12px;padding:15px;border-radius:17px;background:rgba(255,255,255,.085);margin-bottom:8px;font-size:18px;line-height:1.3}
+.row .ck{position:relative;width:26px;height:26px;border:2px solid var(--line);border-radius:50%;flex:none}
+.row.d .ck{border-color:transparent}.row.d .ck::after{inset:-2px}
+.row small{display:block;color:var(--dim);font-size:13.5px}
+.row em{margin-inline-start:auto;font-style:normal;color:var(--dim);font-size:14px;white-space:nowrap}
+/* קריאה */
+#rd{background:var(--pg);color:var(--ink)}
+#rd .hd{background:var(--bar)}#rd .hd h1{color:var(--ink);font-size:20px}
+#rd .hd small{display:block;font:400 13.5px Heebo;color:var(--sm)}
+#txt{padding:18px 20px 40px;font:400 var(--fs)/1.72 "Frank Ruhl Libre",serif;scroll-padding:80px}
+#txt p{margin:0 0 .42em}
+#txt .n{color:var(--vn);font-size:.66em;font-weight:700;margin-inline-end:.4em}
+#txt h3{font:700 .86em/1.3 "Frank Ruhl Libre",serif;color:var(--vn);margin:1.1em 0 .35em;text-align:center}
+#txt small{font-size:.68em;color:var(--sm);font-family:Heebo}
+#txt .cd{border-inline-start:4px solid var(--vn);padding-inline-start:12px}
+#txt .cd u{display:block;text-decoration:none;font:700 .56em Heebo;color:var(--vn)}
+#txt details{border:1.5px dashed var(--vn);border-radius:14px;padding:6px 14px;margin:.5em 0}
+#txt summary{font:700 .7em/2 Heebo;color:var(--vn);cursor:pointer}
+#txt .h{color:var(--hit);background:var(--hitbg);border-radius:6px}
+#txt .m{text-decoration:underline dotted #d1493f 3px;text-underline-offset:6px}
+.nx{display:flex;gap:10px;margin-top:26px;font-family:Heebo}
+.nx button{flex:1;padding:14px 8px;border-radius:16px;background:var(--bar);font-size:17px;font-weight:700}
+.bar{background:var(--bar);padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;flex:none;box-shadow:0 -6px 22px rgba(0,0,0,.12)}
+.mic{position:relative;width:70px;height:70px;border-radius:50%;flex:none;background:linear-gradient(160deg,#3a2da0,#1d1656);display:grid;place-items:center;border:3px solid var(--gold)}
+.mic img{width:40px}
+.mic.on{background:linear-gradient(160deg,#17a86b,#0b6b43);border-color:#8df0c4}
+.mic.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid #17a86b;animation:pu 1.5s infinite}
+@keyframes pu{to{transform:scale(1.45);opacity:0}}
+.st{flex:1;min-width:0;font-size:14.5px;line-height:1.35}
+.st b{display:block;font-size:16.5px}
+.pb{height:9px;border-radius:9px;background:rgba(120,90,40,.22);margin-top:6px;overflow:hidden;position:relative}
+.pb i{display:block;height:100%;width:0;background:#17a86b;border-radius:9px;transition:width .4s}
+.pb s{position:absolute;top:0;bottom:0;width:2.5px;background:var(--vn)}
+.fin{flex:none;padding:15px 16px;border-radius:18px;background:#8b7e6a;color:#fff;font-weight:700;font-size:17px}
+.fin.ok{background:linear-gradient(160deg,#1fbf7c,#0f8a56);animation:gl 1.3s infinite alternate}
+@keyframes gl{to{box-shadow:0 0 0 7px rgba(31,191,124,.28)}}
+/* חלונות */
+.ov{position:fixed;inset:0;background:rgba(8,5,30,.66);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.on{display:flex}.ov.mid{align-items:center;padding:20px}
+.sh{width:100%;max-width:560px;background:#241b68;border-radius:26px 26px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom));max-height:88%;overflow:auto}
+.mid .sh{border-radius:26px;text-align:center}
+.sh h3{margin:0 0 8px;font:700 25px/1.2 "Frank Ruhl Libre",serif;color:var(--gold2)}
+.sh p{margin:0 0 14px;font-size:17px;line-height:1.5;color:#ece8ff}
+.big{display:block;width:100%;padding:15px;border-radius:17px;background:var(--gold);color:#2f1f02;font-weight:700;font-size:18px;margin-top:9px}
+.big.q{background:rgba(255,255,255,.12);color:#fff}
+.seg{display:flex;gap:7px;margin:6px 0 16px}
+.seg button{flex:1;padding:12px 4px;border-radius:14px;background:rgba(255,255,255,.1);font-weight:700;font-size:15.5px}
+.seg button.on{background:var(--gold);color:#2f1f02}
+.sh label{font-size:15px;color:var(--dim)}
+input[type=range]{width:100%;accent-color:var(--gold);height:34px}
+input.pin{width:150px;font:700 28px Heebo;letter-spacing:8px;text-align:center;border-radius:14px;border:2px solid var(--gold);background:#120d38;color:#fff;padding:10px}
+.wk{display:flex;align-items:flex-end;gap:8px;height:130px;margin:6px 0 4px}
+.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%;font-size:13px;color:var(--dim)}
+.wk i{width:100%;max-width:34px;border-radius:9px 9px 3px 3px;background:var(--gold);min-height:3px}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.tot div{background:rgba(255,255,255,.08);border-radius:18px;text-align:center;padding:12px 4px;font-size:14px;color:var(--dim)}
+.tot b{display:block;font-size:29px;color:var(--gold2)}
+.cf{position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden}
+.cf i{position:absolute;top:-20px;width:11px;height:17px;border-radius:3px;animation:fa linear forwards}
+@keyframes fa{to{transform:translateY(110vh) rotate(720deg)}}
+#to{position:fixed;bottom:120px;left:50%;transform:translate(-50%,30px);background:#120d38;color:#fff;padding:12px 20px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:20;font-size:16px;max-width:90%;text-align:center}
+#to.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+@media (min-width:600px){.tiles{gap:14px}.bks{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<section class="scr on" id="hm"><div class="body" id="hmB"></div></section>
+<section class="scr" id="ct"><div class="hd"><button class="bk" data-a="back" aria-label="חזרה"></button><h1 id="ctT"></h1></div><nav class="tabs" id="tabs"></nav><div class="body" id="ctB"></div></section>
+<section class="scr" id="lg"><div class="hd"><button class="bk" data-a="back" aria-label="חזרה"></button><h1>הקריאות שלי</h1></div><div class="body" id="lgB"></div></section>
+<section class="scr" id="rd"><div class="hd"><button class="bk" data-a="back" aria-label="חזרה"></button><h1 id="rdT"></h1><button class="bk" data-a="aa" aria-label="גודל אותיות וצבע" style="font:700 25px 'Frank Ruhl Libre',serif">א</button></div>
+<div class="body" id="txt"></div>
+<div class="bar"><button class="mic" id="mic" data-a="mic" aria-label="קריאה בקול"><img src="ic/mic.webp" alt=""></button><div class="st"><b id="stA"></b><span id="stB"></span><div class="pb"><i id="pbI"></i><s id="pbS"></s></div></div><button class="fin" id="fin" data-a="fin">סיימתי</button></div></section>
+<div class="ov" id="ov"><div class="sh" id="sh"></div></div>
+<div id="to" role="status"></div>
+<script src="data/cat.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

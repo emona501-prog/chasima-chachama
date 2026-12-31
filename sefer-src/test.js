@@ -1,0 +1,31 @@
+const {chromium}=require('playwright');(async()=>{
+const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
+const ctx=await b.newContext({viewport:{width:393,height:800},deviceScaleFactor:2,userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile'});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>{window.EV=[];window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.SRI=this}abort(){}stop(){}};
+window.saySR=(t,f)=>{const i=window.SRI;const r=[{0:{transcript:t},isFinal:f,length:1}];i.onresult({resultIndex:0,results:r});if(f)i.onend()};});
+await p.goto('http://localhost:8911/');await p.waitForTimeout(500);await p.screenshot({path:'/tmp/s1.png'});
+const cl=async s=>{await p.click(s);await p.waitForTimeout(350)};
+await cl('.tiles [data-k=navi]');await p.screenshot({path:'/tmp/s2.png'});
+await cl('#tabs [data-k=teh]');await p.screenshot({path:'/tmp/s3.png'});
+await cl('.chip[data-u="0"]');await cl('#mic');
+const say=async(t)=>{const w=t.split(' ');for(let i=2;i<w.length;i+=3)await p.evaluate(x=>saySR(x,false),w.slice(0,i).join(' '));await p.evaluate(x=>saySR(x,true),t);await p.waitForTimeout(250);return p.evaluate(()=>pct()+'% ptr'+R.ptr+'/'+R.W.length)};
+console.log('unrelated',await say('אני רוצה ללכת לשחק כדורגל עם החברים שלי בחצר ואחר כך לאכול ארוחת ערב'));
+console.log(await say('אשרי האיש אשר לא הלך בעצת רשעים ובדרך חוטאים לא עמד ובמושב לצים לא ישב'));
+await p.screenshot({path:'/tmp/s4.png'});
+await p.evaluate(()=>{R.secs=30});await cl('#fin');await p.screenshot({path:'/tmp/s5.png'});await cl('#sh .big');
+console.log(await say('כי אם בתורת השם חפצו ובתורתו יגע יומם ולילה והיה כעץ שתול על פלגי מים אשר פריו יתן בעיתו ועלהו לא יבול וכל אשר יעשה יצליח'));
+console.log(await say('לא כן הרשעים כי אם קמוץ אשר תדפנו רוח על כן לא יקומו רשעים במשפט וחטאים בעדת צדיקים כי יודע אדוני דרך צדיקים ודרך רשעים תאבד'));
+await cl('#fin');await p.waitForTimeout(300);await p.screenshot({path:'/tmp/s6.png'});
+console.log('log',await p.evaluate(()=>JSON.stringify(LOG)));
+await cl('#sh .big:last-child');await p.screenshot({path:'/tmp/s7.png'});await cl('#ct .bk');await cl('.tiles [data-a=log]');await p.screenshot({path:'/tmp/s8.png'});await cl('#lg .bk');
+await p.evaluate(()=>openU('bhm',0));await p.waitForTimeout(500);await p.screenshot({path:'/tmp/s9.png'});await p.evaluate(()=>back());
+await p.evaluate(()=>openU('ham',0));await p.waitForTimeout(500);await p.screenshot({path:'/tmp/s10.png'});await p.evaluate(()=>back());
+await p.evaluate(()=>openU('to59',11));await p.waitForTimeout(500);await cl('[data-a=aa]');await p.screenshot({path:'/tmp/s11.png'});await cl('[data-a=close]');await p.evaluate(()=>back());
+await cl('.tiles [data-k=hal]');await p.screenshot({path:'/tmp/s12.png'});await cl('#ct .bk');
+await cl('.g');await p.fill('#pn','1234');await cl('#pnB');await p.screenshot({path:'/tmp/s13.png'});await cl('[data-a=close]');
+await cl('.tiles [data-k=mish]');await p.screenshot({path:'/tmp/s14.png'});
+// כל היחידות נטענות ומציגות מילים
+console.log(await p.evaluate(async()=>{let n=0,z=[];for(const k in BK){const D=await load(k);if(D.length!==BK[k].u.length)z.push(k+' len');D.forEach((u,i)=>{R={W:[]};u[1].map(render);n+=R.W.length;if(!R.W.length)z.push(k+':'+u[0])})}R=null;return n+' words; bad '+z.join(' | ')}));
+await p.evaluate(()=>openU('shr',CAT.tfi[1].u.findIndex(x=>/עמידה/.test(x))));await p.waitForTimeout(400);await p.screenshot({path:'/tmp/s15.png'});await p.setViewportSize({width:320,height:568});await p.evaluate(()=>{NAV=[{s:'hm'}];show()});await p.waitForTimeout(300);await p.screenshot({path:'/tmp/s16.png'});await p.evaluate(()=>openU('ksm',0));await p.waitForTimeout(400);await p.screenshot({path:'/tmp/s17.png'});
+const h=await ctx.newPage();await h.goto('http://localhost:8911/manifest.webmanifest');await h.evaluate(()=>{document.body.innerHTML='';window.M=[];addEventListener('message',e=>M.push(e.data));const f=document.createElement('iframe');f.src='/index.html#teh';f.style='width:380px;height:700px';document.body.append(f);window.f=f});await h.waitForTimeout(900);await h.evaluate(()=>f.contentWindow.postMessage({srHost:1},'*'));const fr=h.frames()[1];await fr.click('.chip[data-u="116"]');await h.waitForTimeout(300);await fr.click('#mic');await h.waitForTimeout(100);await h.evaluate(()=>f.contentWindow.postMessage({sr:{t:'הללו את השם כל גויים שבחוהו כל האומים כי גבר עלינו חסדו ואמת השם לעולם הללויה',f:true,end:1}},'*'));await h.waitForTimeout(300);await fr.evaluate(()=>{R.secs=20});await fr.click('#fin');await h.waitForTimeout(200);console.log('host got',await h.evaluate(()=>JSON.stringify(M)));
+console.log('errs',errs);await b.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});
