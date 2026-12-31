@@ -1194,7 +1194,7 @@ function libDx(x){
   const o = [], wpm = x.secs ? Math.round(x.words/x.secs*60) : 0;
   let top;
   if(x.ok === "quiet") top = ["#38bdf8", "תפילה בלחש – נמדד הזמן בלבד"];
-  else if(x.ok === "voice") top = x.pct >= 70 ? ["#22c55e", "קריאה טובה מאוד – כמעט הכול נשמע"] : ["#84cc16", `קריאה מאושרת – מעל הרף (${x.lvl}%)`];
+  else if(x.ok === "voice") top = x.got >= 15 && x.hit != null && x.hit/x.got < .3 ? ["#f59e0b", "קרא, אבל הרבה ממה שנשמע לא מהטקסט – כדאי להקשיב לו"] : x.pct >= 55 ? ["#22c55e", "קריאה יפה מאוד – נשמע שהוא באמת קורא"] : ["#22c55e", "קריאה טובה – שומעים שהוא קורא מהטקסט"];
   else if(x.err === "none") top = ["#f59e0b", "לא אומת – בנגן אין זיהוי דיבור"];
   else if(/^(9|not-allowed)$/.test(x.err||"")) top = ["#f59e0b", "לא אומת – המיקרופון לא מאושר בנגן"];
   else if(/^([124]|network)$/.test(x.err||"") && !x.got) top = ["#f59e0b", "לא אומת – לא היה אינטרנט להקשבה"];
@@ -1204,7 +1204,6 @@ function libDx(x){
   if(x.ok !== "quiet") o.push(`🎤 המיקרופון היה דלוק ${libT(x.mic||0)} · נשמעו <b>${x.heard||0} מתוך ${x.words}</b> מילים (${x.pct}%)`);
   if(x.ok === "time") o.push(`🏃 כדי לקרוא הכול בזמן הזה צריך ${wpm} מילים בדקה${wpm > 130 ? " – <b style='color:#fca5a5'>מהר מדי לילד</b>" : ""}`);
   else if(x.ok === "voice") o.push(`🏃 קצב: ${wpm} מילים בדקה${wpm > 130 ? " – <b style='color:#fca5a5'>מהיר מדי, כדאי לבדוק</b>" : wpm < 25 ? " – לאט" : " – תקין"}`);
-  if(x.miss && x.ok !== "quiet" && x.got) o.push(`❔ לא נשמעו, למשל: ${esc(x.miss)}`);
   if(x.rep) o.push("🔁 כבר קרא את זה היום – לכן מוצע 0");
   if(x.man) o.push(`⚠️ היום סימן גם ידנית בסולם ${x.man} פרקי תהילים – לשים לב שלא מקבל פעמיים`);
   return {top, o};

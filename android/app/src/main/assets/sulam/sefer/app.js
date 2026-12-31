@@ -41,7 +41,8 @@ const unitName = (b, u) => { const t = b.u[u], g = b.g.find((x) => u >= x[1] && 
 
 /* ---------- יומן ---------- */
 let LOG = LS.g("log", []), DONE = LS.g("done", {});
-const SET = Object.assign({ fs: 25, th: "", lvl: 45, novoice: true, pin: "" }, LS.g("set", {}));
+const SET = Object.assign({ fs: 25, th: "", lvl: 35, novoice: true, pin: "" }, LS.g("set", {}));
+if (!SET.v2) { SET.v2 = 1; SET.lvl = 35; } // ילד לא קורא מדויק: מספיק שנשמע שהוא באמת קורא מהטקסט
 const saveSet = () => LS.s("set", SET);
 const today = () => { const d = dk(); return LOG.filter((x) => x.dk === d); };
 const isDone = (k, u) => !!(DONE[k] && DONE[k][u]);
@@ -133,7 +134,7 @@ function key(p) {
 }
 function expKey(w) { const p = plain(w); if (!p) return null; if (/^(ו|ב|ל|מ|כ|ש)?(יי|ה)$/.test(p) && (p.endsWith("יי") || /[׳']/.test(w))) return { p, k: DIV }; return { p, k: key(p) }; }
 function lev1(a, b) { const d = a.length - b.length; if (d > 1 || d < -1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; let x = a.length, y = b.length; while (x > i && y > i && a[x - 1] === b[y - 1]) x--, y--; return x - i <= 1 && y - i <= 1; }
-const eq = (a, b) => (a.p === b.p || (a.k === b.k && (a.k.length > 1 || a.p.length < 3)) || (a.k.length > 3 && b.k.length > 3 && lev1(a.k, b.k)) ? (a.k.length > 2 ? 3 : 2) : 0);
+const eq = (a, b) => (a.p === b.p || (a.k === b.k && (a.k.length > 1 || a.p.length < 3)) || (a.k.length > 3 && b.k.length > 3 && lev1(a.k, b.k)) ? (a.k.length > 2 ? 3 : 2) : a.k.length > 2 && b.k.length > 2 && a.k[0] === b.k[0] && lev1(a.k, b.k) ? 1.5 : 0);
 
 function wrap(html, opt) {
   // כל מילה מקבלת <span>; הערות קטנות לא נספרות
@@ -157,7 +158,7 @@ const PK = () => R.k + ":" + R.u;
 function saveProg() {
   if (!R || R.over) return;
   const P = LS.g("prog", {}); if (P.dk !== dk()) { for (const x in P) delete P[x]; P.dk = dk(); }
-  P[PK()] = { s: R.secs, h: [...R.H], v: R.voice, m: R.mic, t: R.t0, g: R.got }; LS.s("prog", P);
+  P[PK()] = { s: R.secs, h: [...R.H], v: R.voice, m: R.mic, t: R.t0, g: R.got, i: R.hit }; LS.s("prog", P);
   LS.s("last", { k: R.k, u: R.u, y: $("txt").scrollTop });
 }
 async function read(t) {
@@ -166,14 +167,14 @@ async function read(t) {
   $("txt").innerHTML = ""; R = null; look();
   let D; try { D = await load(t.k); } catch (e) { $("txt").innerHTML = "<p>הספר לא נטען. בדקו שיש אינטרנט ונסו שוב.</p>"; return; }
   if (top_() !== t) return;
-  R = { k: t.k, u: t.u, W: [], H: new Set(), secs: 0, ptr: 0, voice: 0, act: Date.now(), mic: 0, got: 0, t0: Date.now() };
+  R = { k: t.k, u: t.u, W: [], H: new Set(), secs: 0, ptr: 0, voice: 0, act: Date.now(), mic: 0, got: 0, hit: 0, t0: Date.now() };
   const body = D[t.u][1].map(render).join(""), P = LS.g("prog", {}), p = P.dk === dk() && P[PK()], L = LS.g("last", null);
   $("txt").innerHTML = body + `<div class="nx">${t.u > 0 ? '<button data-a="prv">הקודם</button>' : ""}${t.u < b.u.length - 1 ? '<button data-a="nxt">הבא</button>' : ""}</div>`;
   R.quiet = /עמידה/.test(b.u[t.u]); // תפילת עמידה נאמרת בלחש – בלי מיקרופון, לפי הזמן בלבד
   $("mic").style.display = R.quiet ? "none" : ""; document.querySelector(".pb").style.display = R.quiet ? "none" : "";
   R.el = $("txt").querySelectorAll("[data-w]");
   R.min = Math.max(4, Math.round(R.W.length / 3.3));
-  if (p) { R.secs = p.s; R.voice = p.v || 0; R.mic = p.m || 0; R.got = p.g || 0; R.t0 = p.t || R.t0; p.h.forEach((i) => R.el[i] && (R.H.add(i), R.el[i].classList.add("h"))); R.ptr = p.h.length ? Math.max(...p.h) : 0; }
+  if (p) { R.secs = p.s; R.voice = p.v || 0; R.mic = p.m || 0; R.got = p.g || 0; R.hit = p.i || 0; R.t0 = p.t || R.t0; p.h.forEach((i) => R.el[i] && (R.H.add(i), R.el[i].classList.add("h"))); R.ptr = p.h.length ? Math.max(...p.h) : 0; }
   $("txt").scrollTop = L && L.k === t.k && L.u === t.u ? L.y || 0 : 0;
   saveProg(); stat();
 }
@@ -203,8 +204,9 @@ function hear(txt, fin) {
   let r = align(h, Math.max(0, REC.lo - 4), Math.min(R.W.length, Math.max(R.ptr, REC.lo) + 70));
   if (!r && h.length >= 5) { r = align(h, 0, R.W.length); if (r && r.n < 4) r = null; }
   if (r) {
-    r.m.forEach((i, j) => { mark(i); const q = r.m[j + 1]; if (q === i + 2) mark(i + 1); }); // מילה אחת שנבלעה בין שתיים שנשמעו
+    r.m.forEach((i, j) => { mark(i); const q = r.m[j + 1]; if (q > i + 1 && q <= i + 3) for (let z = i + 1; z < q; z++) mark(z); }); // עד שתי מילים שנבלעו באמצע רצף
     R.ptr = r.m[r.m.length - 1];
+    if (fin) R.hit += r.m.length;
   }
   if (fin) { REC.lo = R.ptr; saveProg(); }
   const g0 = R.g; R.g = good(); if (R.g && !g0) { vib(60); chime(1); }
@@ -274,10 +276,9 @@ function finish() {
   if (!R) return;
   if (R.secs < R.min) return ask("רגע, צדיק!", "עוד לא עבר מספיק זמן כדי לקרוא את הכול. קוראים לאט ויפה, ואז לוחצים סיימתי.", [["חוזרים לקרוא", close_]]);
   if (good()) return complete(R.quiet ? "quiet" : "voice");
-  R.el.forEach((e, i) => e.classList.toggle("m", R.H.size > 5 && !R.H.has(i)));
   const B = [["ממשיכים לקרוא בקול", () => { close_(); REC.on || micOn(); }]];
   if (SET.novoice) B.push(["קראתי, לסיים בלי ההקשבה", () => complete("time"), 1]);
-  ask(R.H.size ? `שמעתי ${pct()}% מהמילים` : "עוד לא שמעתי אותך", R.H.size ? "המילים שלא שמעתי מסומנות בקו אדום. קוראים אותן שוב בקול, והן נצבעות בירוק." : "לוחצים על המיקרופון וקוראים בקול, והמילים נצבעות בירוק.", B);
+  ask(R.H.size ? "יפה! עוד קצת" : "עוד לא שמעתי אותך", R.H.size ? "ממשיכים לקרוא בקול, קצת יותר חזק וקרוב, ומה שאני שומע נצבע בירוק." : "לוחצים על המיקרופון וקוראים בקול, והמילים נצבעות בירוק.", B);
 }
 /* כמה נקודות מציעים לאבא. בלי אימות בקול – חצי; קריאה חוזרת של אותו פרק באותו יום – 0. אבא מחליט */
 const PTS = { teh: 5, mish: 5, tora: 5, navi: 5, ktuv: 5, hal: 5, sip: 5, tzd: 5, tik: 3 }, PTK = { ksm: 10, bsh: [1, 6, 3], shr: 1, bhm: 5, ham: 3, brn: 2, bhn: 2 };
@@ -287,8 +288,7 @@ function complete(ok) {
   const b = BK[R.k], v = (DATA[R.k][R.u][1] || []).filter((x) => x[0]).length;
   const ev = { v: 1, id: Date.now().toString(36), at: Date.now(), dk: dk(), sec: b.sec, key: R.k, u: R.u, n: unitName(b, R.u), ok, pct: pct(), secs: R.secs, words: R.W.length, items: v,
     // לאבחון של אבא
-    t0: R.t0, mic: R.mic, got: R.got, heard: R.H.size, lvl: SET.lvl, err: hasSR() ? REC.err || "" : "none", rep: doneToday(R.k, R.u) ? 1 : 0,
-    miss: R.quiet ? "" : [...R.el].filter((_, i) => !R.H.has(i)).slice(0, 14).map((e) => nik(e.textContent).replace(/[^א-ת]/g, "")).filter(Boolean).join(" ") };
+    t0: R.t0, mic: R.mic, got: R.got, hit: R.hit, heard: R.H.size, lvl: SET.lvl, err: hasSR() ? REC.err || "" : "none", rep: doneToday(R.k, R.u) ? 1 : 0 };
   ev.pts = points(ev);
   LOG.push(ev); if (LOG.length > 1500) LOG = LOG.slice(-1500); LS.s("log", LOG);
   ((DONE[R.k] = DONE[R.k] || {})[R.u] = ev.dk); LS.s("done", DONE);
@@ -324,7 +324,7 @@ function parent_() { // הגדרות – נעולות בקוד
   $("pn").focus();
 }
 function settings() {
-  sheet(`<h3>להורים</h3><label>כמה מהמילים צריך לשמוע כדי לאשר קריאה</label>${seg("lvl", [[35, "קל · 35%"], [45, "רגיל · 45%"], [65, "מדויק · 65%"]], SET.lvl)}<label>לסיים גם בלי שהאפליקציה שמעה</label>${seg("nv", [[1, "מותר, ומסומן"], [0, "רק בקול"]], SET.novoice ? 1 : 0)}<p style="font-size:14.5px;color:var(--dim)">זיהוי הדיבור נעשה דרך גוגל וצריך אינטרנט. הוא לא שומע כל מילה של ילד, לכן לא דורשים 100%. הוא בודק מילים, לא דיוק בניקוד.</p><button class="big" data-a="close">סגירה</button>`);
+  sheet(`<h3>להורים</h3><label>כמה מהמילים צריך לשמוע כדי לאשר קריאה</label>${seg("lvl", [[25, "קל · 25%"], [35, "רגיל · 35%"], [55, "מדויק · 55%"]], SET.lvl)}<label>לסיים גם בלי שהאפליקציה שמעה</label>${seg("nv", [[1, "מותר, ומסומן"], [0, "רק בקול"]], SET.novoice ? 1 : 0)}<p style="font-size:14.5px;color:var(--dim)">זיהוי הדיבור נעשה דרך גוגל וצריך אינטרנט. הוא לא שומע כל מילה של ילד, לכן לא דורשים 100%. הוא בודק מילים, לא דיוק בניקוד.</p><button class="big" data-a="close">סגירה</button>`);
 }
 /* ---------- הקריאות שלי ---------- */
 function log() {

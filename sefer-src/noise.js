@@ -1,0 +1,9 @@
+// ילד שקורא לא מדויק מול קשקוש: כמה אחוז נקלט
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});const p=await b.newPage();
+await p.goto('http://localhost:8912/android/app/src/main/assets/sulam/sefer/index.html');await p.waitForTimeout(500);
+console.log(await p.evaluate(async()=>{let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,L='אבגדהוזחטיכלמנסעפצקרשת',out=[];
+const talk='אתמול הלכתי עם חבר שלי לגן השעשועים ואכלנו גלידה טעימה מאוד ואז חזרנו הביתה ואמא הכינה ארוחת ערב עם חביתה וסלט ואני שיחקתי במחשב ואחר כך צחצחתי שיניים והלכתי לישון כי היה מאוחר ובבוקר קמתי ונסעתי לתלמוד תורה באוטובוס עם כל הילדים והמורה סיפר לנו סיפור יפה על מלך שהיה לו בן אחד'.split(' ');
+const garb=w=>{w=[...w];const r=rn(),i=Math.floor(rn()*w.length);if(r<.45)w[i]=L[Math.floor(rn()*22)];else if(r<.75&&w.length>2)w.splice(i,1);else w.splice(i,0,L[Math.floor(rn()*22)]);return w.join('')};
+const run=async(k,u,mode,bad,drop)=>{openU(k,u);await new Promise(r=>setTimeout(r,250));const T=[...R.el].map(e=>plain(e.textContent)).filter(Boolean);let S=mode==='talk'?Array.from({length:T.length},(_,i)=>talk[(i*3+Math.floor(rn()*9))%talk.length]):mode==='mum'?T.map(()=>Array.from({length:2+Math.floor(rn()*4)},()=>L[Math.floor(rn()*22)]).join('')):T.filter(()=>rn()>drop).map(w=>rn()<bad?garb(garb(w)):w);
+for(let i=0;i<S.length;i+=9){REC.lo=R.ptr;hear(S.slice(i,i+9).join(' '),true)}const r=pct()+'% ('+(R.got?Math.round(R.hit/R.got*100):0)+')';back();LS.s("prog",{});return r};
+for(const [k,u] of [['teh',0],['teh',22],['teh',19],['ms197',0],['to59',0],['ksm',0]])out.push(unitName(BK[k],u)+' | קריאה טובה '+await run(k,u,'r',.15,.1)+' | חצי שגוי '+await run(k,u,'r',.45,.15)+' | גרוע '+await run(k,u,'r',.6,.3)+' | דיבור רגיל '+await run(k,u,'talk')+' | קשקוש '+await run(k,u,'mum'));return out.join('\n')}));await b.close()})()
