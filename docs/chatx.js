@@ -8,7 +8,7 @@ const css = `
 .cxmom small{color:rgba(255,255,255,.85)!important}
 .cxsib{background:linear-gradient(135deg,#0f766e,#14b8a6)!important;color:#fff!important}
 .cxwho{display:block;font-size:12.5px;font-weight:800;margin-bottom:2px;color:#fde68a}.cm.p .cxwho{color:#b45309}
-.cxb:has(.vc){min-width:218px!important}.cxw:has(.vc){min-width:260px}
+.cxw>.cxr{max-width:100%}
 .cxr{display:flex;align-items:flex-end;gap:6px;max-width:88%}
 .cxr.st{align-self:flex-start}.cxr.en{align-self:flex-end}
 .cxr>.cxb{max-width:none!important;align-self:auto!important;min-width:70px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
