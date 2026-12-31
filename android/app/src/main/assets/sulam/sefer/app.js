@@ -8,6 +8,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const dk = (d) => ((d = d || new Date()), d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()));
 const NB = (() => { try { return window.Sulam || null; } catch (e) { return null; } })();
 const KID = (() => { try { return (NB && JSON.parse(NB.kid()).name.split(" ")[0]) || ""; } catch (e) { return ""; } })();
+const EMB = window.parent !== window; // בתוך הסולם
+const NAME = KID ? "הספרייה של " + KID : "הספרים שלי";
 const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 document.querySelectorAll('[data-a="back"]').forEach((b) => (b.innerHTML = BACK));
 
@@ -60,7 +62,7 @@ function show() {
   document.querySelectorAll(".scr").forEach((e) => e.classList.toggle("on", e.id === t.s));
   ({ hm: home, ct: cat, lg: log, rd: read })[t.s](t);
 }
-function go(o) { leave(); const c = top_(); const b = document.querySelector(".scr.on .body"); if (b) c.y = b.scrollTop; NAV.push(o); try { history.pushState(NAV.length, ""); } catch (e) {} show(); }
+function go(o) { leave(); const c = top_(); const b = document.querySelector(".scr.on .body"); if (b) c.y = b.scrollTop; NAV.push(o); if (!EMB) try { history.pushState(NAV.length, ""); } catch (e) {} show(); }
 function leave() { if (top_().s === "rd") { micOff(); saveProg(); } }
 function back(fromPop) {
   if ($("ov").classList.contains("on")) { close_(); if (fromPop) try { history.pushState(NAV.length, ""); } catch (e) {} return true; }
@@ -81,10 +83,10 @@ function home() {
   const D4 = [["bsh", "ברכות השחר", "sunrise", () => CAT.tfi[0].u.every((_, u) => doneToday("bsh", u))], ["teh", "תהילים", "harp", () => T.some((x) => x.sec === "teh" || x.sec === "tik")], ["mish", "משניות", "books", () => T.some((x) => x.sec === "mish")], ["ksm", "קריאת שמע", "moon", () => doneToday("ksm", 0)]];
   const hd = hebDate(h).replace(/(\d+)/, (m) => { const n = G[+m]; return n.length > 1 ? n[0] + "״" + n[1] : n + "׳"; });
   $("hmB").innerHTML =
-    `<div class="hi"><div><b>${h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : "ערב טוב"}${KID ? ", " + esc(KID) : ""}!</b><span>${esc(hd)}</span></div><button class="g" data-a="set" aria-label="הגדרות להורים"><img src="ic/gear.webp" alt=""></button></div>` +
+    `<div class="hi">${EMB ? `<button class="bk" data-a="back" aria-label="חזרה לסולם">${BACK}</button>` : ""}<div><b>${h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : "ערב טוב"}${KID ? ", " + esc(KID) : ""}!</b><span>${esc(hd)}</span></div><button class="g" data-a="set" aria-label="הגדרות להורים"><img src="ic/gear.webp" alt=""></button></div>` +
     (lb ? `<button class="cont" data-a="open" data-k="${last.k}" data-u="${last.u}"><img src="ic/bookmark.webp" alt=""><span><b>ממשיכים לקרוא</b><small>${esc(unitName(lb, last.u))}</small></span></button>` : "") +
     `<h2>היום שלי</h2><div class="day">` + D4.map((d) => `<button data-a="d4" data-k="${d[0]}" class="${d[3]() ? "d" : ""}"><i><img src="ic/${d[2]}.webp" alt=""></i>${d[1]}</button>`).join("") + `</div>` +
-    `<h2>הספרים שלי</h2><div class="tiles">` + SEC.map((s) => `<button data-a="sec" data-k="${s[0]}"><img src="ic/${s[2]}.webp" alt="">${s[1]}</button>`).join("") + `<button data-a="log"><img src="ic/chart.webp" alt="">הקריאות שלי</button></div>` +
+    `<h2>${esc(NAME)}</h2><div class="tiles">` + SEC.map((s) => `<button data-a="sec" data-k="${s[0]}"><img src="ic/${s[2]}.webp" alt="">${s[1]}</button>`).join("") + `<button data-a="log"><img src="ic/chart.webp" alt="">הקריאות שלי</button></div>` +
     (!T.length ? "" : `<button class="sum" data-a="log"><img src="ic/chart.webp" alt=""><span>${T.length ? `היום קראתי ${mins(T) || "פחות מ־1"} דק׳` + (cnt(T, "teh") ? ` · ${cnt(T, "teh")} פרקי תהילים` : "") + (cnt(T, "mish") ? ` · ${cnt(T, "mish")} פרקי משנה` : "") : ""}</span></button>`);
 }
 
@@ -155,7 +157,7 @@ const PK = () => R.k + ":" + R.u;
 function saveProg() {
   if (!R || R.over) return;
   const P = LS.g("prog", {}); if (P.dk !== dk()) { for (const x in P) delete P[x]; P.dk = dk(); }
-  P[PK()] = { s: R.secs, h: [...R.H], v: R.voice }; LS.s("prog", P);
+  P[PK()] = { s: R.secs, h: [...R.H], v: R.voice, m: R.mic, t: R.t0, g: R.got }; LS.s("prog", P);
   LS.s("last", { k: R.k, u: R.u, y: $("txt").scrollTop });
 }
 async function read(t) {
@@ -164,14 +166,14 @@ async function read(t) {
   $("txt").innerHTML = ""; R = null; look();
   let D; try { D = await load(t.k); } catch (e) { $("txt").innerHTML = "<p>הספר לא נטען. בדקו שיש אינטרנט ונסו שוב.</p>"; return; }
   if (top_() !== t) return;
-  R = { k: t.k, u: t.u, W: [], H: new Set(), secs: 0, ptr: 0, voice: 0, act: Date.now() };
+  R = { k: t.k, u: t.u, W: [], H: new Set(), secs: 0, ptr: 0, voice: 0, act: Date.now(), mic: 0, got: 0, t0: Date.now() };
   const body = D[t.u][1].map(render).join(""), P = LS.g("prog", {}), p = P.dk === dk() && P[PK()], L = LS.g("last", null);
   $("txt").innerHTML = body + `<div class="nx">${t.u > 0 ? '<button data-a="prv">הקודם</button>' : ""}${t.u < b.u.length - 1 ? '<button data-a="nxt">הבא</button>' : ""}</div>`;
   R.quiet = /עמידה/.test(b.u[t.u]); // תפילת עמידה נאמרת בלחש – בלי מיקרופון, לפי הזמן בלבד
   $("mic").style.display = R.quiet ? "none" : ""; document.querySelector(".pb").style.display = R.quiet ? "none" : "";
   R.el = $("txt").querySelectorAll("[data-w]");
   R.min = Math.max(4, Math.round(R.W.length / 3.3));
-  if (p) { R.secs = p.s; R.voice = p.v || 0; p.h.forEach((i) => R.el[i] && (R.H.add(i), R.el[i].classList.add("h"))); R.ptr = p.h.length ? Math.max(...p.h) : 0; }
+  if (p) { R.secs = p.s; R.voice = p.v || 0; R.mic = p.m || 0; R.got = p.g || 0; R.t0 = p.t || R.t0; p.h.forEach((i) => R.el[i] && (R.H.add(i), R.el[i].classList.add("h"))); R.ptr = p.h.length ? Math.max(...p.h) : 0; }
   $("txt").scrollTop = L && L.k === t.k && L.u === t.u ? L.y || 0 : 0;
   saveProg(); stat();
 }
@@ -188,7 +190,7 @@ function stat(msg) {
   $("fin").classList.toggle("ok", good());
 }
 ["touchstart", "scroll", "pointerdown"].forEach((e) => $("txt").addEventListener(e, () => R && (R.act = Date.now()), { passive: true }));
-setInterval(() => { if (!R || R.over || top_().s !== "rd" || document.hidden || $("ov").classList.contains("on")) return; if (Date.now() - R.act > 75e3) return; R.secs++; R.secs % 5 || saveProg(); stat(REC.msg); }, 1000);
+setInterval(() => { if (!R || R.over || top_().s !== "rd" || document.hidden || $("ov").classList.contains("on")) return; if (Date.now() - R.act > 75e3) return; R.secs++; REC.on && R.mic++; R.secs % 5 || saveProg(); stat(REC.msg); }, 1000);
 addEventListener("visibilitychange", () => { if (document.hidden) { micOff(); saveProg(); } });
 
 /* ---------- השוואת מה ששמענו לטקסט ---------- */
@@ -196,7 +198,7 @@ function hear(txt, fin) {
   if (!R || R.over) return;
   const T = txt.split(/[\s־-]+/).map(plain).filter(Boolean).map((p) => ({ p, k: key(p) }));
   if (!T.length) return;
-  R.act = Date.now();
+  R.act = Date.now(); if (fin) R.got += T.length;
   const h = T.slice(-45);
   let r = align(h, Math.max(0, REC.lo - 4), Math.min(R.W.length, Math.max(R.ptr, REC.lo) + 70));
   if (!r && h.length >= 5) { r = align(h, 0, R.W.length); if (r && r.n < 4) r = null; }
@@ -229,7 +231,7 @@ function align(h, lo, hi) {
 /* ---------- מיקרופון: בסולם – הזיהוי של אנדרואיד; בדפדפן – של כרום ---------- */
 const REC = { on: false, r: null, lo: 0, msg: "", fails: 0 };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const NSR = !!(NB && NB.srStart); // גשר מקומי (כשהאפליקציה בתוך הסולם)
+const NSR = !!(NB && NB.srStart && NB.srOk()); // גשר מקומי (כשהאפליקציה בתוך הסולם)
 const hasSR = () => NSR || !!SR || window.__srHost;
 function micOn() {
   if (!R) return;
@@ -239,6 +241,7 @@ function micOn() {
 function micOff() { if (!REC.on) return; REC.on = false; clearTimeout(REC.t); try { NSR ? NB.srStop() : window.__srHost ? parent.postMessage({ seferSR: "stop" }, "*") : REC.r && REC.r.abort(); } catch (e) {} REC.r = null; wake(0); stat(); }
 function again(ms) { clearTimeout(REC.t); if (REC.on) REC.t = setTimeout(startSR, ms || 150); }
 function srErr(c) {
+  if (!/^[67]$|no-speech|aborted/.test(c)) REC.err = c;
   if (/not-allowed|service|perm|9/.test(c)) { micOff(); return ask("צריך לאשר את המיקרופון", "כדי שאשמע אותך קורא, אבא או אמא צריכים לאשר את המיקרופון.", [["הבנתי", close_]]); }
   if (/network|^[124]$/.test(c)) { if (++REC.fails > 3) { micOff(); toast("אין אינטרנט – הזמן ממשיך להיספר"); } else REC.msg = "אין אינטרנט, מנסה שוב…"; }
 }
@@ -276,10 +279,17 @@ function finish() {
   if (SET.novoice) B.push(["קראתי, לסיים בלי ההקשבה", () => complete("time"), 1]);
   ask(R.H.size ? `שמעתי ${pct()}% מהמילים` : "עוד לא שמעתי אותך", R.H.size ? "המילים שלא שמעתי מסומנות בקו אדום. קוראים אותן שוב בקול, והן נצבעות בירוק." : "לוחצים על המיקרופון וקוראים בקול, והמילים נצבעות בירוק.", B);
 }
+/* כמה נקודות מציעים לאבא. בלי אימות בקול – חצי; קריאה חוזרת של אותו פרק באותו יום – 0. אבא מחליט */
+const PTS = { teh: 5, mish: 5, tora: 5, navi: 5, ktuv: 5, hal: 5, sip: 5, tzd: 5, tik: 3 }, PTK = { ksm: 10, bsh: [1, 6, 3], shr: 1, bhm: 5, ham: 3, brn: 2, bhn: 2 };
+function points(e) { if (e.rep) return 0; let p = PTK[e.key] ?? PTS[e.sec] ?? 3; if (Array.isArray(p)) p = p[e.u] ?? 1; return e.ok === "time" ? Math.floor(p / 2) : p; }
 function complete(ok) {
   micOff();
   const b = BK[R.k], v = (DATA[R.k][R.u][1] || []).filter((x) => x[0]).length;
-  const ev = { v: 1, id: Date.now().toString(36), at: Date.now(), dk: dk(), sec: b.sec, key: R.k, u: R.u, n: unitName(b, R.u), ok, pct: pct(), secs: R.secs, words: R.W.length, items: v };
+  const ev = { v: 1, id: Date.now().toString(36), at: Date.now(), dk: dk(), sec: b.sec, key: R.k, u: R.u, n: unitName(b, R.u), ok, pct: pct(), secs: R.secs, words: R.W.length, items: v,
+    // לאבחון של אבא
+    t0: R.t0, mic: R.mic, got: R.got, heard: R.H.size, lvl: SET.lvl, err: hasSR() ? REC.err || "" : "none", rep: doneToday(R.k, R.u) ? 1 : 0,
+    miss: R.quiet ? "" : [...R.el].filter((_, i) => !R.H.has(i)).slice(0, 14).map((e) => nik(e.textContent).replace(/[^א-ת]/g, "")).filter(Boolean).join(" ") };
+  ev.pts = points(ev);
   LOG.push(ev); if (LOG.length > 1500) LOG = LOG.slice(-1500); LS.s("log", LOG);
   ((DONE[R.k] = DONE[R.k] || {})[R.u] = ev.dk); LS.s("done", DONE);
   const P = LS.g("prog", {}); delete P[PK()]; LS.s("prog", P);
@@ -291,7 +301,7 @@ function complete(ok) {
   if (nx) LS.s("last", { k: R.k, u: R.u + 1, y: 0 }); else LS.s("last", null);
   chime(3); vib(120); confetti();
   const T = today(), c = cnt(T, b.sec);
-  ask(set ? `סיימת ${set}!` : "כל הכבוד!", `${esc(ev.n)} · ${mmss(ev.secs)} דק׳${ok === "voice" ? "<br>שמעתי אותך קורא, מאושר!" : ""}${b.sec === "teh" ? `<br>היום כבר ${c === 1 ? "פרק אחד" : c + " פרקים"} של תהילים` : b.sec === "mish" ? `<br>היום כבר ${c === 1 ? "פרק אחד" : c + " פרקים"} של משניות` : ""}`,
+  ask(set ? `סיימת ${set}!` : "כל הכבוד!", `${esc(ev.n)} · ${mmss(ev.secs)} דק׳${ok === "voice" ? "<br>שמעתי אותך קורא, מאושר!" : ""}${b.sec === "teh" ? `<br>היום כבר ${c === 1 ? "פרק אחד" : c + " פרקים"} של תהילים` : b.sec === "mish" ? `<br>היום כבר ${c === 1 ? "פרק אחד" : c + " פרקים"} של משניות` : ""}${EMB ? `<br><b>${ev.pts ? `${ev.pts} נקודות נשלחו לאבא לאישור` : "הקריאה נשלחה לאבא"}</b>` : ""}`,
     (nx ? [["ממשיכים ל" + b.u[R.u + 1], () => { $("ov").className = "ov"; openU(R.k, R.u + 1, 1); }]] : []).concat([["חזרה לספרים", close_, nx ? 1 : 0]]), 1);
 }
 function confetti() { const d = document.createElement("div"); d.className = "cf"; const C = ["#f6c453", "#3ecf8e", "#8f7bff", "#ff8a7a", "#fff3cf"]; for (let i = 0; i < 46; i++) d.innerHTML += `<i style="left:${Math.random() * 100}%;background:${C[i % 5]};animation-duration:${1.6 + Math.random() * 1.8}s;animation-delay:${Math.random() * 0.5}s"></i>`; document.body.appendChild(d); setTimeout(() => d.remove(), 4300); }
@@ -340,8 +350,7 @@ const ACT = {
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) { ACT[b.dataset.a](b.dataset, b); return; } if (e.target === $("ov")) close_(); });
 new MutationObserver(() => { if (!$("ov").classList.contains("on")) $("ov").style.background = ""; }).observe($("ov"), { attributes: true, attributeFilter: ["class"] });
-look(); show();
+document.title = NAME; look(); show();
 // כניסה ישירה מהסולם: #teh / #ksm / #mish …
 { const h = location.hash.slice(1); if (SN[h]) openSec(h); else if (BK[h]) ACT.bk({ k: h }); }
 try { if (window.parent !== window) window.parent.postMessage({ seferReady: 1 }, "*"); } catch (e) {}
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

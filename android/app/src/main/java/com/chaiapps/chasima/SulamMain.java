@@ -116,6 +116,9 @@ public class SulamMain extends Activity {
     }
 
     @Override
+    protected void onStop() { super.onStop(); Reader.stop(this); }
+
+    @Override
     protected void onDestroy() {
         try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
         if (web != null) web.destroy();
@@ -505,6 +508,24 @@ public class SulamMain extends Activity {
             });
         }
 
+        /** 📚 הספרייה: הקשבה לקריאה בקול */
+        @JavascriptInterface
+        public boolean srOk() { return Reader.available(SulamMain.this); }
+
+        @JavascriptInterface
+        public void srStart(String lang) {
+            runOnUiThread(() -> {
+                if (web == null || isFinishing()) return;
+                String st = Perm.state(SulamMain.this, "mic");
+                if ("granted".equals(st)) Reader.start(SulamMain.this, web);
+                else if ("ask".equals(st)) Perm.ask(SulamMain.this, "mic", 56);
+                else web.evaluateJavascript("window.onSR&&onSR({err:9})", null);   // חסום – אבא מאשר ממסך ההורה
+            });
+        }
+
+        @JavascriptInterface
+        public void srStop() { Reader.stop(SulamMain.this); }
+
         @JavascriptInterface
         public boolean hasVoice() { return ttsOk; }
 
@@ -590,6 +611,11 @@ public class SulamMain extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == 56 && web != null) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) Reader.start(this, web);
+            else web.evaluateJavascript("window.onSR&&onSR({err:9})", null);
+            return;
+        }
         if (req == 55 && pendingMic != null) {
             if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 pendingMic.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});

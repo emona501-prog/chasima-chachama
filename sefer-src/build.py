@@ -1,6 +1,6 @@
 # בונה את הנתונים של "הספרים שלי" מתוך ספרי ברסלב PRO (טקסט מילה במילה, בלי מפרשים)
 import json,re,glob,sys,os
-W='/home/claude/breslever-pro/www/';O='/home/claude/sefer/data/'
+W='/home/claude/breslever-pro/www/';O=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../android/app/src/main/assets/sulam/sefer/data/')
 s=open('/home/claude/breslever-pro/devsrc/shell.html',encoding='utf-8').read()
 urls=json.loads(re.search(r'window\.BOOK_DATA_URLS=(\[.*?\])',s).group(1))
 B=json.loads(re.search(r'id="bookcfg">(.*?)</script>',s,re.S)[1])['books']
@@ -109,7 +109,7 @@ g=[]
 for c in D[6][0]['c']: g.append((heb(c['t']),parts(heb(c['t']),verses(c,False),300)))
 book('tzd','tzd','שמות הצדיקים',put('tzd',g))
 # הלכות – שולחן ערוך אורח חיים, סימנים שמתאימים לילד
-HAL=json.load(open('/home/claude/sefer_hal.json')) if os.path.exists('/home/claude/sefer_hal.json') else {}
+HAL=json.load(open(''+os.path.dirname(os.path.abspath(__file__))+'/hal.json')) if os.path.exists(''+os.path.dirname(os.path.abspath(__file__))+'/hal.json') else {}
 sim={re.match(r'סימן (\S+)',heb(c['t']))[1]:c for q in D[136] for c in q['c']}
 if HAL:
     g=[]

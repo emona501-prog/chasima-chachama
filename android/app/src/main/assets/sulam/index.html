@@ -54,6 +54,9 @@ main{padding:12px;max-width:620px;margin:auto}
 .kid img,.kid svg{width:100%;display:block;filter:drop-shadow(0 6px 8px #0007)}
 .kid.photo{width:40%}
 .kid.photo.top{width:62%}
+.libBtn{display:flex;align-items:center;gap:14px;width:100%;text-align:start;padding:12px 16px;margin-bottom:12px;border-radius:22px;background:linear-gradient(110deg,#6b3318,#8a4a24);border:2px solid #f6c453;color:#ffe6ae}
+.libBtn img{width:58px;height:58px;object-fit:contain}.libBtn b{display:block;font-size:20px}.libBtn small{font-size:14px;font-weight:600;color:#f3d6a4}
+#libF{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9000;background:#120d38}
 .isD .noD{display:none}html:not(.isD) .onlyD{display:none}.isD .kid.photo{width:47%}.isD .kid.photo.top{width:60%}
 .box .e img{height:170px;display:block;margin:auto;filter:drop-shadow(0 6px 10px #0008)}
 .kid.climb .kbody{animation:climb .28s 4 alternate ease-in-out}
@@ -353,6 +356,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
         </div>
       </div>
     </div>
+    <button class="onlyD libBtn" onclick="libOpen()"><img src="sefer/ic/books.webp" alt=""><span><b>הספרייה של <span class="kidN">דניאל</span></b><small>קוראים בקול ומקבלים נקודות</small></span></button>
     <div id="chalBox"></div>
     <div id="wheelBox"></div>
     <div id="table"></div>
@@ -372,6 +376,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:70}
       <li class="noD"><b>תפילה</b> – בוחרים: לא התפללתי / התפללתי / בכוונה 🔥. בכוונה שווה כמעט כפול.</li>
       <li><b>לימוד וקריאה</b> – לוחצים +1 או +5 לפי הדקות (או לוחצים על המספר ומקלידים).</li>
       <li><b>עשיתי / לא עשיתי</b> – לוחצים על השורה ומופיע ✓.</li>
+      <li class="onlyD"><b>📚 הספרייה שלי</b> – פותחים ספר, לוחצים על המיקרופון וקוראים בקול. כל מילה שנשמעת נצבעת בירוק. בסוף לוחצים "סיימתי", וכשאבא מאשר הנקודות נכנסות לסולם.</li>
       <li class="onlyD"><b>🏅 בונוס ידיעות</b> – אבא או אמא בוחנים אותך בתורה, נביא, הלכה או פרשת שבוע. ידעת? מסמנים!</li>
       <li class="noD"><b>שורות אדומות</b> מורידות נקודות – מסמנים אותן בכנות.</li>
     </ul>
@@ -793,6 +798,7 @@ function syncInfo(){ const e=$("syncInfo"); if(e) e.textContent = !NB ? "מצב 
 
 async function pull(first){
   if(!NB) return;
+  if($("libF") && !first){ flush(); return; }   // באמצע קריאה – לא מקפיצים ולא משמיעים כלום
   try{
     const set = await fb("GET","set");
     if(set && (set.at||0) > (D.set.at||0) && !(IS_D && (set.prof !== "d" || set.dv !== 2))) {
@@ -835,7 +841,8 @@ function notifyKupa(beforeJson){
   let b = {}; try{ b = JSON.parse(beforeJson); }catch(e){}
   for(const k in D.kupa){
     const n = D.kupa[k], o = b[k];
-    if(n.k==="gift" && !o){ celebrate(); showModal("🎁", "מתנה מאבא!", `${n.pts>0?"+":""}${n.pts} נקודות ${n.day?"נכנסו לנקודות של היום":"נכנסו לקופה"}${n.txt? "<br><b>"+esc(n.txt)+"</b>":""}`, "יששש! תודה אבא ❤️"); say(`${FIRST}, אבא שלח לך מתנה לקופה! ${n.txt||""}`); }
+    if(n.k==="gift" && n.lib && !o){ window.LIBOK = Date.now(); celebrate(); showModal('<img src="sefer/ic/books.webp" style="height:110px">', "אבא אישר את הקריאה!", `<b>${esc(n.txt||"")}</b><br>+${+n.pts||0} נקודות נכנסו לסולם`, "יששש!"); say(`${FIRST}, אבא אישר את הקריאה שלך! כל הכבוד!`); }
+    else if(n.k==="gift" && !o){ celebrate(); showModal("🎁", "מתנה מאבא!", `${n.pts>0?"+":""}${n.pts} נקודות ${n.day?"נכנסו לנקודות של היום":"נכנסו לקופה"}${n.txt? "<br><b>"+esc(n.txt)+"</b>":""}`, "יששש! תודה אבא ❤️"); say(`${FIRST}, אבא שלח לך מתנה לקופה! ${n.txt||""}`); }
     if(n.k==="redeem" && o && o.st!=="ok" && n.st==="ok"){ celebrate(); showModal("✅", "אבא אישר!", `הפרס <b>${esc(n.n)}</b> אושר 🎉`, "מעולה!"); say(`אבא אישר לך את הפרס, ${n.n}. מגיע לך!`); }
   }
 }
@@ -1567,6 +1574,23 @@ function tellDad(txt){
   if(!NB) return;
   try{ NB.chat(txt); }catch(e){}
 }
+/* 📚 הספרייה: מסך הקריאה (sefer/). כל סיום נשלח לאבא עם אבחון; הנקודות נכנסות רק אחרי שהוא מאשר */
+function libPost(m){ try{ $("libF").contentWindow.postMessage(m, "*"); }catch(e){} }
+function libOpen(h){ if($("libF")) return; try{ if(curAudio) curAudio.pause(); }catch(e){} const f = document.createElement("iframe"); f.id = "libF"; f.src = "sefer/index.html" + (h ? "#"+h : ""); f.allow = "microphone; screen-wake-lock"; document.body.appendChild(f); }
+function libClose(){ const f = $("libF"); if(!f) return; try{ NB && NB.srStop && NB.srStop(); }catch(e){} f.remove(); renderAll(); pull(false); }
+window.onSR = e => libPost({sr:e});      // מה שהמיקרופון של הנגן שמע → למסך הקריאה
+const libMin = s => s < 60 ? s + " שניות" : Math.floor(s/60) + ":" + pad(s%60) + " דק׳";
+addEventListener("message", ev => {
+  const f = $("libF"); if(!f || ev.source !== f.contentWindow || !ev.data) return;
+  if(ev.data.seferClose) return libClose();
+  const x = ev.data.sefer; if(!x || x.set) return;
+  const man = ((D.days[x.dk]||{}).v||{}).tehilim;
+  if(x.sec === "teh" && man) x.man = man;
+  x.st = "wait";
+  enqueue("PUT", "lib/" + x.id, x);
+  try{ NB && NB.markDay(x.dk); }catch(e){}
+  tellDad(`📚 ${FIRST} קרא בספרייה: ${x.n}\n⏱️ ${libMin(x.secs)}${x.ok === "voice" ? ` · 🎤 נשמעו ${x.pct}% מהמילים` : x.ok === "quiet" ? " · תפילה בלחש" : " · ⚠️ לא אומת בקול"}\n⭐ מוצע: ${x.pts} נק׳ – האבחון והאישור במסך הבית`);
+});
 function daySummary(){
   const st = calc(VIEW), d = fromDk(VIEW), h = heb(d), v = (st.day.v||{});
   const done = items().filter(it => itemPts(it, v[it.id]) > 0).map(it => `${it.e} ${it.n}${it.t==="min"?` (${v[it.id]} ${uMany(it)})`:""}`);
@@ -2344,7 +2368,7 @@ function dchMark(k){
   }
   renderChal();
 }
-function dchPop(){
+function dchPop(){ if($("libF")) return true;
   if(CUR !== "today" || $("modal").innerHTML || !$("intro").classList.contains("hide")) return false;
   const seen = JSON.parse(LS.get("dchSeen") || "{}"), o = dchActive().find(x => !seen[x.k]);
   if(!o) return false;
@@ -2452,7 +2476,7 @@ function chalAuto(id){
   chalDone(c.id);
 }
 // חלון קופץ כשנפתח אתגר חדש
-function chalPop(){
+function chalPop(){ if($("libF") || (window.LIBOK && Date.now() - LIBOK < 15000 && $("modal").innerHTML)) return;
   if(CUR !== "today" || $("modal").innerHTML || !$("intro").classList.contains("hide")) return;
   try{ if(dchPop()) return; }catch(e){}
   // 📜 דבר תורה לשבת – פעם אחת בשישי (מהאתגר הראשון), ופעם אחת במוצאי שבת
@@ -2569,7 +2593,7 @@ function chatOnly(on){
   document.body.classList.toggle("chatonly", CHATONLY);
   if(CHATONLY){ try{ introEnd(); }catch(e){} if(CUR !== "chat") go("chat"); }
 }
-window.onBack = () => { if(CHATONLY) return false; if(!$("intro").classList.contains("hide")){ introEnd(); return true; } if($("modal").innerHTML){ closeModal(); return true; } if(CUR==="help"){ go("set"); return true; } if(CUR==="box"||CUR==="chat"){ go("today"); return true; } if(CUR!=="today"){ go("today"); return true; } if(VIEW!==dk(new Date())){ VIEW=dk(new Date()); renderToday(); return true; } return false; };
+window.onBack = () => { if(CHATONLY) return false; if($("libF")){ libPost({seferBack:1}); return true; } if(!$("intro").classList.contains("hide")){ introEnd(); return true; } if($("modal").innerHTML){ closeModal(); return true; } if(CUR==="help"){ go("set"); return true; } if(CUR==="box"||CUR==="chat"){ go("today"); return true; } if(CUR!=="today"){ go("today"); return true; } if(VIEW!==dk(new Date())){ VIEW=dk(new Date()); renderToday(); return true; } return false; };
 
 /* ---------- סולם קטן צף ---------- */
 const MR = k => 178 - k*16;   // גובה שלב k בסולם הקטן
