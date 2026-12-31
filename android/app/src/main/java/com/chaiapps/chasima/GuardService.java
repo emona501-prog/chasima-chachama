@@ -154,6 +154,7 @@ public class GuardService extends AccessibilityService {
             if (!isHome(pkg)) return;
         }
         maybePrank();
+        maybeBug();
         if (pkg.toLowerCase(java.util.Locale.US).contains("bluetooth")) main.postDelayed(() -> { try { btCheck(screenText()); } catch (Exception ignored) {} }, 350);
         boolean changed = !pkg.equals(current);
         // 📖 מאיפה הגיע חלון ההתקנה (ברסלב פרו פותח אותו בעצמו כשהוא מתעדכן)
@@ -369,6 +370,36 @@ public class GuardService extends AccessibilityService {
             }
             final long t = System.currentTimeMillis();
             io.execute(() -> { try { Fb.patch("d/" + Cfg.deviceId(this) + "/st", "{\"prankAt\":" + t + "}"); } catch (Exception ignored) {} });
+        } catch (Exception ignored) {}
+    }
+
+    /** 🌀 מתיחת הבאג: מחכה עד שהילד משתמש בנגן (עד 3 שעות מהלחיצה של אבא) */
+    private void maybeBug() {
+        try {
+            android.content.SharedPreferences sp = Cfg.p(this);
+            long now = System.currentTimeMillis(), pend = sp.getLong("bugPend", 0), talk = sp.getLong("bugTalk", 0);
+            if (pend != 0 && now - pend > 3 * 3600000L) { sp.edit().putLong("bugPend", 0).apply(); pend = 0; }
+            if (talk != 0 && now - talk > 10 * 60000L) { sp.edit().putLong("bugTalk", 0).apply(); talk = 0; }
+            boolean free = Cfg.setupDone(this) && Bug.awake(this) && !Bug.running() && !PrankActivity.running && !Bug.inCall(this)
+                    && !punished(this) && !Pin.locked(this) && !Rules.isPhone(current);
+            JSONObject lost = Cfg.cfg(this).optJSONObject("lost");
+            if (!free || (lost != null && lost.optBoolean("on", false))) return;
+            if (talk != 0) { Bug.talk(this); return; }
+            if (pend != 0) {
+                sp.edit().putLong("bugPend", 0).apply();
+                java.util.List<String> games = new java.util.ArrayList<>();
+                for (String p : launchable) if (games.size() < 5 && !p.equals(getPackageName()) && Apps.isGame(this, p)
+                        && Rules.check(this, p, "", launchable, exempt) == null) games.add(p);
+                java.util.Collections.shuffle(games);
+                Bug.go(this, games);
+                return;
+            }
+            // 🎤 אחרי עדכון: אם המיקרופון לא מאושר – מסך אחד עם כפתור "אשר" (פעם אחת לכל גרסה)
+            if (sp.getInt("micAskVc", 0) != BuildConfig.VERSION_CODE
+                    && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                sp.edit().putInt("micAskVc", BuildConfig.VERSION_CODE).apply();
+                startActivity(new Intent(this, MicActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
         } catch (Exception ignored) {}
     }
 
@@ -842,7 +873,10 @@ public class GuardService extends AccessibilityService {
         }
         if (fresh("prank2", cfg.optLong("prank2", 0))) { Cfg.p(this).edit().putBoolean("prankPend", true).apply(); main.post(this::maybePrank); }
         if (fresh("prankUpd", cfg.optLong("prankUpd", 0))) { Cfg.p(this).edit().putBoolean("prankUpdPend", true).apply(); main.post(this::maybePrank); }
+        if (fresh("bug", cfg.optLong("bug", 0))) { Cfg.p(this).edit().putLong("bugPend", System.currentTimeMillis()).apply(); main.post(this::maybeBug); }
+        if (fresh("bugStop", cfg.optLong("bugStop", 0))) Bug.stop(this, "⏹ נעצרה");
         if (fresh("punOff", cfg.optLong("punOff", 0))) {
+            Bug.stop(this, "⏹ נעצרה");
             // 🔓 שחרור מלא: עונש + מתיחה (גם אם נתקעה)
             Cfg.p(this).edit().putLong("punishUntil", 0).putBoolean("prankActive", false).putBoolean("prankPend", false)
                     .putBoolean("prankUpdPend", false).putBoolean("prankAfterUpd", false).apply();
@@ -1650,6 +1684,7 @@ public class GuardService extends AccessibilityService {
                 st.put("guard", true);
                 flushAct();
                 st.put("punUntil", punished(this) ? Cfg.p(this).getLong("punishUntil", 0) : 0);   // 😤 עונש פעיל – שאבא יראה ויוכל לשחרר
+                st.put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
                 st.put("prankOn", Cfg.p(this).getBoolean("prankActive", false));
                 DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
                 st.put("admin", dpm.isAdminActive(AdminReceiver.name(this)));

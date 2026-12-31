@@ -111,6 +111,22 @@
             android:taskAffinity="com.chaiapps.chasima.prank" />
 
         <activity
+            android:name=".BugActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:taskAffinity="com.chaiapps.chasima.bug" />
+
+        <activity
+            android:name=".MicActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.chaiapps.chasima.mic" />
+
+        <activity
             android:name=".LostActivity"
             android:exported="false"
             android:excludeFromRecents="true"

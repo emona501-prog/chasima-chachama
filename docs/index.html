@@ -564,6 +564,14 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:10px}
           <button class="ghost" style="width:100%" onclick="sendPrank()">😱 שלח מתיחה</button>
           <div id="prankSt" class="muted" style="font-size:13px;margin-top:6px"></div>
         </div>
+        <div style="border-bottom:1px solid rgba(255,255,255,.1);margin:0 0 14px;padding:0 0 12px">
+          <b>🌀 מתיחה: "באג השתלט על הנגן"</b>
+          <div class="muted" style="font-size:13px;margin:4px 0 8px">המסך מזגזג, מתהפך ורועד, ומשחקים נפתחים ונסגרים לבד. זה נעצר רק כשאומרים: <b>"אני תלמיד של רבי נחמן מברסלב"</b>. פועל רק כשאתה לוחץ, נגמר לבד אחרי 3 דקות, ולא מוחק כלום. אצל דניאל זו גרסה קצרה ומצחיקה.<br>📸 כמה תמונות של התגובה יחכו לך ב🔍 איתור.</div>
+          <div class="row" style="margin-bottom:8px"><span style="flex:1">💡 רמז למשפט על המסך<div class="muted" style="font-size:12px">כבוי = כתוב לו לשאול את אבא</div></span><label class="sw"><input type="checkbox" id="bugHintSw" onchange="bugHint(this.checked)"><i></i></label></div>
+          <div class="grid2"><button class="p" id="bugOne" onclick="sendBug(false)">🌀 הפעל</button><button class="ghost" id="bugAll" onclick="sendBug(true)">🌀 לשניהם</button></div>
+          <button class="ghost sm" style="width:100%;margin-top:8px" onclick="stopBug()">⏹ עצור את המתיחה</button>
+          <div id="bugSt" class="muted" style="font-size:13px;margin-top:6px"></div>
+        </div>
         <h2>🔄 הנגן הותקן מחדש?</h2>
         <p class="muted">אם חסימה חכמה נמחקה מהנגן והתקנת אותה שוב – מקישים כאן את הקוד החדש שמופיע בנגן, וכל מה שהיה חוזר: ההגדרות, האפליקציות המאושרות, הנקודות והקופה בסולם, והצ'אט.</p>
         <div style="display:flex;gap:6px"><input id="reCode" inputmode="numeric" maxlength="6" placeholder="הקוד החדש מהנגן (6 ספרות)" style="flex:1;min-width:0;text-align:center;font-size:18px">
@@ -878,7 +886,7 @@ async function pollAll(force){
 /* ---------- תצוגה ---------- */
 function render(node){
   if(node==="cfg"||node==="st"){ renderWake(); renderDch(); }
-  if(node==="st") renderDev(true);
+  if(node==="st") renderDev(true); if(node==="st") renderBugSt();
   if(node==="st" && $("ownerSt")){ const o = (S.st||{}).owner;
     $("ownerSt").innerHTML = o === true ? `<b style="color:#86efac">🛡️ מיגון מלא פעיל</b> – אנדרואיד עצמו חוסם מחיקה של חסימה חכמה מכל מקום, וגם איפוס ומצב בטוח.`
       : `<b style="color:#fca5a5">⚠️ מיגון מלא כבוי</b> – חסימה חכמה חוסמת ניסיונות מחיקה שהיא מזהה, אבל לא מכל מקום. להגנה מלאה צריך מחשב, פעם אחת (ההוראות אצל Claude).`; }
@@ -958,6 +966,31 @@ async function sendPrank(){
   const now = Date.now(), old = vNum((S.st||{}).v) < vNum(PRANK_V);
   await patchCfg(old ? {alarm: now, updateReq: now, prank2: now} : {prank2: now, prankUpd: now},
     old ? "😱 נשלח! בנגן: סירנה + חלון \"עדכון\". ברגע שיעדכן – המתיחה מתחילה" : "😱 המתיחה תקפוץ ברגע שנחמן ייכנס לנגן");
+}
+// 🌀 מתיחת הבאג
+const BUG_V = "3.9.0";
+const bugIds = all => [ID, ...(all ? others().map(k => k.id) : [])];
+async function bugHint(on){ S.cfg.bugHint = on; try{ await Promise.all(bugIds(true).map(id => fb("PATCH", `d/${id}/cfg`, {bugHint: on}))); toast(on ? "💡 יופיע רמז" : "בלי רמז – הוא ישאל אותך"); }catch(e){ toast("❌ " + e.message); } }
+async function sendBug(all){
+  const ok = [], old = [];
+  try{
+    for(const id of bugIds(all)){ const n = ((kidsGet().find(k => k.id === id) || {}).n || "הילד").split(" ")[0];
+      const v = id === ID ? (S.st||{}).v : await fb("GET", `d/${id}/st/v`); (vNum(v) < vNum(BUG_V) ? old : ok).push([id, n]); }
+    if(!ok.length) return alert("קודם צריך לעדכן את הנגן של " + old.map(x => x[1]).join(" ושל ") + "\n(\"📲 עדכון הנגן מרחוק\" כאן למטה)");
+    if(!confirm("להפעיל את מתיחת הבאג אצל " + ok.map(x => x[1]).join(" ו") + "?" + (old.length ? "\n(הנגן של " + old.map(x => x[1]).join(", ") + " עוד לא מעודכן)" : ""))) return;
+    const t = Date.now();
+    for(const [id] of ok) await fb("PATCH", `d/${id}/cfg`, {bug: t});
+    if(ok.some(x => x[0] === ID)){ S.cfg.bug = t; renderBugSt(); }
+    toast("🌀 נשלח! יתחיל כשהנגן בשימוש");
+  }catch(e){ toast("❌ " + e.message); }
+}
+async function stopBug(){ try{ const t = Date.now(); await Promise.all(bugIds(true).map(id => fb("PATCH", `d/${id}/cfg`, {bugStop: t}))); S.cfg.bugStop = t; renderBugSt(); toast("⏹ עוצר…"); }catch(e){ toast("❌ " + e.message); } }
+function renderBugSt(){
+  const el = $("bugSt"); if(!el) return; const c = S.cfg||{}, st = S.st||{}, nm = (c.name || "הילד").split(" ")[0];
+  $("bugOne").textContent = "🌀 הפעל אצל " + nm; $("bugAll").classList.toggle("hide", kidsN() < 2); $("bugAll").textContent = kidsN() > 2 ? "🌀 אצל כולם" : "🌀 אצל שניהם";
+  $("bugHintSw").checked = c.bugHint !== false;
+  const wait = c.bug && c.bug > (st.bugT||0) && c.bug > (c.bugStop||0) && Date.now() - c.bug < 3*3600e3;
+  el.innerHTML = (vNum(st.v) < vNum(BUG_V) ? "📲 צריך קודם לעדכן את הנגן<br>" : st.mic === false ? "🎤 המיקרופון בנגן לא מאושר – הוא יצטרך לכתוב את המשפט<br>" : "") + (wait ? "⏳ ממתינה – תתחיל כשהוא ישתמש בנגן" : st.bugMsg ? esc(st.bugMsg) + " · " + hmTime(st.bugT) : "");
 }
 // 🔓 כפתור אחד בבית: משחרר עונש (ניסיון מחיקה), נעילת קוד (3 קודים שגויים) ומתיחה שנתקעה
 /* ---------- 📅 הסכם שעות עם נחמן ---------- */
@@ -1470,6 +1503,7 @@ function renderApps(){
   if($("locAlways")) $("locAlways").checked = !!(S.cfg||{}).locAlways;
   if($("punishSw")) $("punishSw").checked = (S.cfg||{}).punish !== false;
   if($("punishPrankSw")) $("punishPrankSw").checked = (S.cfg||{}).punishPrank !== false;
+  renderBugSt();
   if($("prankSt")){ const c=S.cfg||{}, st=S.st||{}; $("prankSt").textContent = c.prank2 ? ((st.prankAt||0) >= c.prank2 ? "✅ המתיחה הוצגה ב-"+hmTime(st.prankAt) : "⏳ ממתינה – תקפוץ כשנחמן ייכנס לנגן") : ""; }
   if($("hideIcon")){ const c = S.cfg||{}, st = S.st||{}; $("hideIcon").checked = c.hideIcon !== undefined ? !!c.hideIcon : !!st.hidden; }
   $("chips").innerHTML = Object.keys(labels).map(f=>`<span class="chip ${filter===f?"on":""}" onclick="filter='${f}';renderApps()">${labels[f]} ${cnt[f]}</span>`).join("");

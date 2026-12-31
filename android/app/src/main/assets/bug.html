@@ -1,0 +1,85 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#box{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);background:rgba(8,10,28,.93);border:2px solid #f43f5e;border-radius:22px;padding:22px 16px;text-align:center;display:none;box-shadow:0 0 40px #f43f5e66}
+#box.d{border-color:#4ade80;box-shadow:0 0 40px #4ade8066}
+h1{font-size:25px;margin:0 0 8px}p{font-size:18px;line-height:1.5;margin:8px 0}
+#hint{font-size:21px;font-weight:800;color:#fde68a;min-height:32px}
+#mic{font-size:44px;display:inline-block;animation:pu 1.4s infinite ease-in-out}@keyframes pu{50%{transform:scale(1.18)}}
+#heard{font-size:15px;color:#cbd5e1;min-height:22px}
+button{font:inherit;font-size:16px;border:0;border-radius:14px;padding:12px 18px;background:#ffffff22;color:#fff}
+input{width:100%;font:inherit;font-size:18px;padding:12px;border-radius:12px;border:1px solid #64748b;background:#0f172a;color:#fff;text-align:center;margin-bottom:8px}
+#win{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;background:radial-gradient(circle at 50% 35%,#fde68a,#f59e0b 38%,#7c2d12)}
+#win h1{font-size:34px;text-shadow:0 3px 12px #7c2d12}#win p{font-size:21px;font-weight:700;text-shadow:0 2px 8px #7c2d12}#win .big{font-size:84px;animation:pu 1.6s infinite ease-in-out}
+#win button{background:#16a34a;font-weight:800;font-size:20px;padding:15px 34px;margin-top:14px}
+</style></head><body><canvas id="c"></canvas>
+<div id="box"><h1 id="tt"></h1><p id="sub"></p><div id="hint"></div><div id="mic">🎤</div><p id="say">תגיד אותו בקול</p><div id="heard"></div>
+<div id="typ" style="display:none"><input id="inp" placeholder="כתוב כאן את המשפט"><button id="ok" style="background:#2563eb">✅ זה המשפט</button></div><button id="kb" style="margin-top:6px">⌨️ לכתוב במקום</button></div>
+<div id="win"><div class="big" id="wi">✨</div><h1 id="wt"></h1><p id="wp"></p><p style="font-size:17px" id="wq"></p><button id="wb"></button></div>
+<script>
+const $=i=>document.getElementById(i),c=$("c"),x=c.getContext("2d"),R=n=>Math.random()*n,P=a=>a[Math.random()*a.length|0];
+let O={mode:"over",daniel:false,hint:true},IM=null,FB=null,W=0,H=0,run=false,sc=0,scT=0,T0=0,F0=0,done=false,AC=null,last="";
+function size(){ W=c.width=Math.round(innerWidth*.75); H=c.height=Math.round(innerHeight*.75); FB=null; } addEventListener("resize",size); size();
+const ERR=["שגיאה 0x7F3A","??????","באג באג באג","ERROR 404","לא מגיב…","₪#@!%&","המסך ברח","איפה אני?!"], FUN=["🐛","🐞","🙃","🤪","👾","🦗"], ICO=["🎮","📷","🎵","📖","🪜","⚙️","💬","🗺️","📞","🧮","🎬","🕹️"];
+/* אין צילום מסך – מסך בית מזויף */
+function fake(){ if(FB) return FB; const k=document.createElement("canvas"); k.width=W; k.height=H; const y=k.getContext("2d"), g=y.createLinearGradient(0,0,W,H); g.addColorStop(0,"#1e3a8a"); g.addColorStop(1,"#6d28d9"); y.fillStyle=g; y.fillRect(0,0,W,H);
+  y.textAlign="center"; y.textBaseline="middle"; y.font=W*.13+"px sans-serif"; for(let i=0;i<20;i++) y.fillText(ICO[i%12],W*(.14+.24*(i%4)),H*(.14+.17*(i/4|0))); return FB=k; }
+/* כל "סצנה" היא עיוות אחר. בלי הבהובי מסך מלא – רק תזוזה (בטוח לעיניים) */
+const N=7;
+function frame(t){
+  if(!run) return; setTimeout(()=>requestAnimationFrame(frame),45);
+  if(t-scT>(O.daniel?1100:800)){ scT=t; let n; do n=R(N)|0; while(n===sc); sc=n; if(O.mode==="over"||t-F0<3500) zap(); }
+  const calm=O.mode==="talk", a=calm?.55:1, im=IM||(O.mode==="talk"?fake():null);
+  x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,W,H);
+  if(im){
+    x.fillStyle="#05060f"; x.fillRect(0,0,W,H); x.save(); x.translate(W/2,H/2);
+    if(sc===1) x.rotate(Math.sin(t/170)*.13*a);
+    if(sc===2) x.scale(1,Math.cos(Math.min(1,(t-scT)/350)*Math.PI));                 // מתהפך
+    if(sc===3) x.translate(R(26*a)-13*a,R(26*a)-13*a);
+    if(sc===4){ const s=1+Math.sin(t/130)*.16*a; x.scale(s,2-s); }                   // גומי
+    if(sc===5) x.scale(-1,1);
+    x.translate(-W/2,-H/2);
+    const n=sc===6?14:26, h=H/n, iw=im.width, ih=im.height/n;
+    for(let i=0;i<n;i++){
+      let dx=Math.sin(t/110+i*.75)*W*.07*a; if(sc===0) dx=(i%2?1:-1)*W*.12*a*Math.sin(t/160); if(sc===3||sc===5) dx*=.35; if(R(18)<1) dx+=R(W*.4)-W*.2;
+      const j=sc===6?(i*5+(t/600|0)*3)%n:i;                                           // בלוקים מתחלפים
+      x.drawImage(im,0,j*ih,iw,ih,dx,i*h,W,h+1);
+      if(dx>0) x.drawImage(im,0,j*ih,iw,ih,dx-W,i*h,W,h+1); else x.drawImage(im,0,j*ih,iw,ih,dx+W,i*h,W,h+1);
+    }
+    x.restore();
+  }
+  for(let i=0;i<(calm?3:7);i++){ x.fillStyle=P(["#22d3ee","#f43f5e","#a3e635","#fbbf24","#c084fc"])+(im?"40":"77"); x.fillRect(R(W)-W*.3,R(H),W*(.2+R(.8)),2+R(H*.022)); }
+  x.textAlign="center"; x.font="bold "+W*.055+"px sans-serif";
+  if(R(3)<1){ x.fillStyle="#fff"; x.fillText(P(ERR),R(W),R(H)); }
+  const nb=O.daniel?7:4; x.font=W*(O.daniel?.15:.1)+"px sans-serif"; for(let i=0;i<nb;i++) x.fillText(FUN[i%6],(W*.5+Math.sin(t/(500+i*90)+i*2)*W*.45),(H*((i+.5)/nb)+Math.cos(t/(300+i*40))*H*.06));
+  if(calm){ x.fillStyle="rgba(5,6,15,.35)"; x.fillRect(0,0,W,H);
+    $("box").style.transform=`translateY(-50%) translate(${Math.sin(t/140)*4}px,${Math.cos(t/110)*3}px) rotate(${Math.sin(t/260)*1.1}deg)`; }
+}
+function ac(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state!=="running") AC.resume(); }catch(e){} return AC; }
+function tone(f,f2,at,d,ty,v){ const A=ac(); if(!A) return; const o=A.createOscillator(),g=A.createGain(),t=A.currentTime+at; o.type=ty; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f2,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g); g.connect(A.destination); o.start(t); o.stop(t+d+.02); }
+function zap(){ if(O.daniel) tone(200+R(300),500+R(900),0,.25,"sine",.3); else { tone(60+R(100),50+R(700),0,.3,"sawtooth",.18); tone(900+R(900),100,.12,.16,"square",.08); } }
+/* המשפט: מספיק "תלמיד" + נחמן / ברסלב / רבינו, כי הזיהוי לא תמיד מדויק */
+function good(s){ s=String(s||"").replace(/[\u0591-\u05C7"'׳״.,!?־-]/g,""); return /תלמיד/.test(s)&&/(נחמן|ברסלב|ברסלו|רבינו|רבנו)/.test(s); }
+function heard(L){ if(done) return; L=[].concat(L||[]); if(!L.length) return; if(L.some(good)) return win(false); $("heard").textContent="שמעתי: ״"+L[0]+"״ – לא זה…"; }
+function hints(){
+  const s=(Date.now()-T0)/1000, h=$("hint"); if(done) return;
+  if(s>170) return win(true);
+  if(!O.hint){ h.textContent=s<8?"":s<100?"אבא יודע את המשפט 😉":"״אני תלמיד של רבי נ… מ…״"; return; }
+  h.textContent=s<10?"":s<28?"רמז: ״אני ת… של ר… נ…״":s<55?"״אני תלמיד של רבי נ… מ…״":"״אני תלמיד של רבי נחמן מברסלב״";
+}
+function win(late){
+  if(done) return; done=true; run=false; $("box").style.display="none"; $("win").style.display="flex"; x.clearRect(0,0,W,H);
+  $("wi").textContent=late?"🏃💨":"🔥"; $("wt").textContent=late?"הבאג ברח!":"✨ הנגן ניצל! ✨";
+  $("wp").textContent=late?"פעם הבאה תגיד: ״אני תלמיד של רבי נחמן מברסלב״!":"אשריך! תלמיד של רבי נחמן מברסלב!";
+  $("wq").textContent="😄 זו הייתה מתיחה מאבא. הכול בסדר, ושום דבר לא נמחק"; $("wb").textContent=O.daniel?"😂 חחח, הבנתי!":"😂 תפסת אותי";
+  [523,659,784,1047,1319].forEach((f,i)=>tone(f,f*1.001,i*.14,.7,"triangle",.3)); try{ BugB.won(!!late); }catch(e){}
+}
+$("kb").onclick=()=>typ(); $("ok").onclick=()=>{ const v=$("inp").value; good(v)?win(false):($("heard").textContent="לא זה המשפט… נסה שוב"); }; $("wb").onclick=()=>{ try{ BugB.close(); }catch(e){} };
+function typ(){ $("typ").style.display="block"; $("kb").style.display="none"; try{ BugB.typing(); }catch(e){} }
+window.BUG={ start(o){ O=Object.assign(O,o); F0=performance.now(); run=true; if(O.mode==="talk"){ T0=Date.now(); $("box").style.display="block"; $("box").classList.toggle("d",!!O.daniel);
+    $("tt").textContent=O.daniel?"🐛 אופס! באג מצחיק נכנס לנגן":"⚠️ באג השתלט על הנגן"; $("sub").textContent="רק משפט אחד יכול לעצור אותו…"; setInterval(hints,500); if(O.mic===false) this.noMic(); }
+    requestAnimationFrame(frame); },
+  img(u){ const i=new Image(); i.onload=()=>{ IM=i; }; i.src=u; }, heard, noMic(){ $("mic").style.display="none"; $("say").textContent="כתוב את המשפט"; if(!done) typ(); } };
+try{ BugB.ready(); }catch(e){}
+</script></body></html>
